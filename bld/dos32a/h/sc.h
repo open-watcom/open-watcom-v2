@@ -1,3 +1,15 @@
+/****************************************************************************
+*
+*                            Open Watcom Project
+*
+* Copyright (c) 2026      The Open Watcom Contributors. All Rights Reserved.
+*
+*  ========================================================================
+*
+* Description:  WHEN YOU FIGURE OUT WHAT THIS FILE DOES, PLEASE DESCRIBE IT HERE!
+*
+****************************************************************************/
+
 /*
  * Copyright (C) 1996-2006 by Narech K. All rights reserved.
  *
@@ -53,20 +65,20 @@
 
 extern  int app_num_objects;
 
-extern  int get_exec_type(void);
+extern  int get_exec_type( void );
 
-extern  int open_exec(char *);
-extern  void close_exec(void);
+extern  int open_exec( char * );
+extern  void close_exec( void );
 
-extern  int create_temp(void);
-extern  int close_temp(void);
+extern  int create_temp( void );
+extern  int close_temp( void );
 
-extern  int create_lc_header(void);
-extern  int create_lc_object(long);
-extern  int create_lc_fixups(void);
+extern  int create_lc_header( void );
+extern  int create_lc_object( long );
+extern  int create_lc_fixups( void );
 
-extern  int relocate_exec(char *);
-extern  int write_oem_to_temp(int, char *, int);
+extern  int relocate_exec( char * );
+extern  int write_oem_to_temp( int, char *, int );
 
 extern  unsigned short exec_handle;
 extern  unsigned short temp_handle;
@@ -80,5 +92,5 @@ extern  byte app_obj_iscode;
 extern  byte app_obj_is32bit;
 extern  long app_obj_seekattr[];
 
-extern  void ShowCount(int count);
+extern  void ShowCount( int count );
 

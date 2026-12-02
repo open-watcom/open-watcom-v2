@@ -1,3 +1,15 @@
+/****************************************************************************
+*
+*                            Open Watcom Project
+*
+* Copyright (c) 2026      The Open Watcom Contributors. All Rights Reserved.
+*
+*  ========================================================================
+*
+* Description:  WHEN YOU FIGURE OUT WHAT THIS FILE DOES, PLEASE DESCRIBE IT HERE!
+*
+****************************************************************************/
+
 /*
  * Copyright (C) 1996-2006 by Narech K. All rights reserved.
  *
@@ -49,15 +61,15 @@
 #include <typedefs.h>
 //#include <debug.h>
 
-extern  int open_exec(char *);
-extern  void close_exec(void);
+extern  int open_exec( char * );
+extern  void close_exec( void );
 
-extern  int check_if_unbound_exec(void);
-extern  int get_exec_start(void);
-extern  int get_exec_type(void);
-extern  int get_extender_type(void);
-extern  int unbind_exec(void);
-extern  int bind_exec(int, int, int, int);
-extern  char *find_oem_info(void);
+extern  int check_if_unbound_exec( void );
+extern  int get_exec_start( void );
+extern  int get_exec_type( void );
+extern  int get_extender_type( void );
+extern  int unbind_exec( void );
+extern  int bind_exec( int, int, int, int );
+extern  char *find_oem_info( void );
 
 extern  short exec_handle;

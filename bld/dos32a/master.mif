@@ -4,6 +4,8 @@ dos32a_autodepends = .AUTODEPEND
 
 additional_clean = *.map
 
+dos32a_dos_extender = dos32a
+
 !include cproj.mif
 !include defrule.mif
 !include deftarg.mif
@@ -24,14 +26,14 @@ all : $(targets_$(host_os)) $(targets) .SYMBOLIC
 
 inc_dirs = -I. -I"../h" -I"$(dos32a_dir)/h32" -I"$(dos32a_dir)/src/ss"
 
+#
+# OBJs
+#
 kernel.obj : $(d32_src)/dos32a/kernel.asm
     $(as) $(wasm_16_flags) -fo=$@ $[@
 
 dos32a.obj : $(d32_src)/dos32a/dos32a.asm
     $(as) $(wasm_16_flags) -fo=$@ $[@
-
-dos32a.exe : dos32a.obj kernel.obj
-    $(linker) system dos op q, map, fullheader, packcode=0, packdata=0 name $@ file dos32a.obj, kernel.obj
 
 stub32a.obj : $(d32_src)/stub32a/stub32a.asm
     $(as) -bt=dos -wx -we -zld -zq -DEXEC_TYPE=0 -I"$(d32_src)/sutils/misc" -I"$(d32_src)/stub32a" -fo=$@ $[@
@@ -39,44 +41,48 @@ stub32a.obj : $(d32_src)/stub32a/stub32a.asm
 stub32c.obj : $(d32_src)/stub32a/stub32c.asm
     $(as) -bt=dos -wx -we -zld -zq -DEXEC_TYPE=0 -I"$(d32_src)/sutils/misc" -I"$(d32_src)/stub32a" -fo=$@ $[@
 
+sbind.obj : $(d32_src)/sb/sbind.asm
+    $(as) $(wasm_32_flags) -I"$(d32_src)/sb" -fo=$@ $<
+
+setup.obj : $(d32_src)/ss/setup.asm
+    $(as) $(wasm_32_flags) -I"$(d32_src)/ss" -fo=$@ $<
+
+scomp.obj : $(d32_src)/sc/scomp.asm
+    $(as) $(wasm_32_flags) -I"$(d32_src)/sc" -fo=$@ $<
+
+sload.obj : $(d32_src)/sc/sload.asm
+    $(as) $(wasm_32_flags) -I"$(d32_src)/sc" -fo=$@ $<
+
+sd.obj : $(d32_src)/sd/sd.asm
+    $(as) $(wasm_32_flags) -fpi87 -DSVR=0 -I"$(d32_src)/sd" -I"$(d32_src)/sd/sdlib" -fo=$@ $<
+
+#
+# EXE
+#
+dos32a.exe : dos32a.obj kernel.obj
+    $(linker) system dos op q, map, fullheader, packcode=0, packdata=0 name $@ file dos32a.obj, kernel.obj
+
 stub32a.exe : stub32a.obj
     $(linker) system dos op q, map name $@ file stub32a.obj
 
 stub32c.exe : stub32c.obj
     $(linker) system dos op q, map name $@ file stub32c.obj
 
-sb.exe : dos32a.exe $(d32_src)/sb/sbind.asm common.obj sb.obj
-    $(as) $(wasm_32_flags) -I"$(d32_src)/sb" -fo=sbind.obj $(d32_src)/sb/sbind.asm
-    $(linker) system dos32a op q, map, stack=65536 name $@ file sbind.obj, sb.obj
-
-#$(cc_386) $(wcc386_flags) -I"$(d32_src)/sb" -fo=sb_main.obj sb.c
-
-ss.exe : dos32a.exe $(d32_src)/ss/setup.asm common.obj ss.obj
-    $(as) $(wasm_32_flags) -I"$(d32_src)/ss" -fo=setup.obj $(d32_src)/ss/setup.asm
-    $(linker) system dos32a op q, map, stack=65536 name $@ file setup.obj, ss.obj
-
-#$(cc_386) $(wcc386_flags) -I"$(d32_src)/ss" -fo=ss_main.obj ss.c
-
-sc.exe : dos32a.exe $(d32_src)/sc/scomp.asm $(d32_src)/sc/sload.asm encode.obj common.obj sc.obj
-    $(as) $(wasm_32_flags) -I"$(d32_src)/sc" -fo=scomp.obj $(d32_src)/sc/scomp.asm
-    $(as) $(wasm_32_flags) -I"$(d32_src)/sc" -fo=sload.obj $(d32_src)/sc/sload.asm
-    $(linker) system dos32a op q, map, stack=65536 name $@ file scomp.obj, sload.obj, encode.obj, sc.obj
-
-#$(cc_386) $(wcc386_flags) -I"$(d32_src)/sc" -fo=sc_main.obj sc.c
-
-sd.exe : dos32a.exe $(d32_src)/sd/sd.asm
-    $(as) $(wasm_32_flags) -fpi87 -DSVR=0 -I"$(d32_src)/sd" -I"$(d32_src)/sd/sdlib" -fo=sd.obj $(d32_src)/sd/sd.asm
+sd.exe : sd.obj
     $(linker) system dos32a op q, map name $@ file sd.obj
 
-#
-# EXE
-#
+exetarg_objs = sb.obj common.obj sbind.obj
+exetarg_name = sb
+!include exetarg.mif
+
+exetarg_objs = sc.obj common.obj encode.obj sload.obj scomp.obj
+exetarg_name = sc
+!include exetarg.mif
+
+exetarg_objs = ss.obj common.obj setup.obj
+exetarg_name = ss
+!include exetarg.mif
+
 exetarg_objs = sver.obj common.obj
 exetarg_name = sver
 !include exetarg.mif
-
-!if 0
-sver.exe : sver.c common.obj
-    $(cc_i86) -zq -oneatx -bt=dos -ms $(d32_inc) $(inc_path) -fo=sver.obj $[@
-    $(linker) system dos op q, map, fullheader name $@ file sver.obj, common.obj
-!endif

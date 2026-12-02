@@ -1,6 +1,20 @@
+/****************************************************************************
+*
+*                            Open Watcom Project
+*
+* Copyright (c) 2026      The Open Watcom Contributors. All Rights Reserved.
+*
+*  ========================================================================
+*
+* Description:  Open Watcom banner for DOS32A definition
+*
+****************************************************************************/
+
+
 #include <ctype.h>
 #include <string.h>
 #include "common.h"
+
 
 bool opt_equals( const char *arg, const char *name )
 {
@@ -20,7 +34,7 @@ bool opt_equals_value( const char **arg, const char *prefix )
         if( tolower( (unsigned char)**arg ) != tolower( (unsigned char)*prefix ) ) {
             return( false );
         }
-        (*arg)++;
+        ( *arg )++;
         ++prefix;
     }
     return( true );

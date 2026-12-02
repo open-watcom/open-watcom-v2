@@ -1,3 +1,15 @@
+/****************************************************************************
+*
+*                            Open Watcom Project
+*
+* Copyright (c) 2026      The Open Watcom Contributors. All Rights Reserved.
+*
+*  ========================================================================
+*
+* Description:  WHEN YOU FIGURE OUT WHAT THIS FILE DOES, PLEASE DESCRIBE IT HERE!
+*
+****************************************************************************/
+
 /*
  * Copyright (C) 1996-2006 by Narech K. All rights reserved.
  *
@@ -50,6 +62,9 @@
 #include <sys/stat.h>
 //#include <debug.h>
 
+#define VERSION     "9.1.2"
+#define VERSION2    0x090C
+
 #define BLACK           0
 #define BLUE            1
 #define GREEN           2
@@ -88,61 +103,61 @@
 #define F9              0x43
 #define F10             0x44
 
-void Print(char *, ...);
-void Print_At(int, int, char *, ...);
-void CloseAllWindows(void);
-void ShowSysInfo(void);
-void ShowEnvInfo(void);
-void ShowHelp(int, int);
-void ShowCopyright(int, char *[]);
-void AskExit(void);
-void ApplyExit(void);
-void DiscardExit(void);
-char *InputString(int, int, int, char *);
+extern  void Print( char *, ... );
+extern  void Print_At( int, int, char *, ... );
+extern  void CloseAllWindows( void );
+extern  void ShowSysInfo( void );
+extern  void ShowEnvInfo( void );
+extern  void ShowHelp( int, int );
+extern  void ShowCopyright( int, char *[] );
+extern  void AskExit( void );
+extern  void ApplyExit( void );
+extern  void DiscardExit( void );
+extern  char *InputString( int, int, int, char * );
 
-void ShowKernelMenu(void);
-void ShowKernelConfig(void);
-void SelectKernelMenu(void);
+extern  void ShowKernelMenu( void );
+extern  void ShowKernelConfig( void );
+extern  void SelectKernelMenu( void );
 
-void ShowExtenderMenu(void);
-void ShowExtenderConfig(void);
-void SelectExtenderMenu(void);
+extern  void ShowExtenderMenu( void );
+extern  void ShowExtenderConfig( void );
+extern  void SelectExtenderMenu( void );
 
-void ShowMainMenu(void);
-void SelectMainMenu(void);
-unsigned long Input(int, int, int, unsigned long);
-void ShowMemory(void);
+extern  void ShowMainMenu( void );
+extern  void SelectMainMenu( void );
+extern  unsigned long Input( int, int, int, unsigned long );
+extern  void ShowMemory( void );
 
 
-extern  void VideoInit(void);
-extern  void VideoReset(void);
-extern  void DrawBackground(void);
-extern  void SetPos(char, char);
-extern  void SetColor(char);
-extern  void SetBackColor(char);
-extern  void SetBlink(char);
-extern  void PrintC(char);
-extern  void Prints(char *);
-extern  void PrintHelp(char *);
-extern  short int GetKey(void);
-extern  void OpenWindow(char, char, char, char);
-extern  void DrawWindow(char, char, char, char);
-extern  void CloseWindow(void);
-extern  void ShowCursor(char, char, char);
-extern  dword get_cpu_type(void);
-extern  dword get_fpu_type(void);
-extern  dword get_sys_type(void);
-extern  dword get_himem_size(void);
-extern  dword get_lomem_size(void);
-extern  dword test_cpu(void);
-extern  dword get_dosmem_used(int);
-extern  dword get_total_mem(void);
-extern  dword get_dpmi_bufsize(void);
-extern  int ReadHeader(char *, void *);
-extern  int WriteHeader(void *);
-extern  void CloseFile(void);
-extern  int GetFileType(void);
-extern  int GetExtenderType(void);
+extern  void VideoInit( void );
+extern  void VideoReset( void );
+extern  void DrawBackground( void );
+extern  void SetPos( char, char );
+extern  void SetColor( char );
+extern  void SetBackColor( char );
+extern  void SetBlink( char );
+extern  void PrintC( char );
+extern  void Prints( char * );
+extern  void PrintHelp( char * );
+extern  short int GetKey( void );
+extern  void OpenWindow( char, char, char, char );
+extern  void DrawWindow( char, char, char, char );
+extern  void CloseWindow( void );
+extern  void ShowCursor( char, char, char );
+extern  dword get_cpu_type( void );
+extern  dword get_fpu_type( void );
+extern  dword get_sys_type( void );
+extern  dword get_himem_size( void );
+extern  dword get_lomem_size( void );
+extern  dword test_cpu( void );
+extern  dword get_dosmem_used( int );
+extern  dword get_total_mem( void );
+extern  dword get_dpmi_bufsize( void );
+extern  int ReadHeader( char *, void * );
+extern  int WriteHeader( void * );
+extern  void CloseFile( void );
+extern  int GetFileType( void );
+extern  int GetExtenderType( void );
 
 extern  char keychar;
 extern  char keycode;
@@ -176,47 +191,39 @@ extern  char keycode;
                 char    dos32a_buildtime[0x09];
         };
 
-        char*   version =       "9.1.2";
-        int     version2 =      0x090C;
-        int     changed =       0;
-        int     hexmode =       0;
+        int     changed = 0;
+        int     hexmode = 0;
 
         char    startdir[80];
 
         char    cfgfilename[80];
 
-        int     systype =       0;
-        int     memtotal =      0;
-        int     mem_dos32a =    0x75D0;
-        int     mem_kernel =    0x27A0;
-        int     file_type =     0;
-        int     extn_type =     0;
-
-        int     silent = FALSE;
-        int     modified_flag = FALSE;
+        int     systype = 0;
+        int     memtotal = 0;
+        int     mem_dos32a = 0x75D0;
+        int     mem_kernel = 0x27A0;
+        int     file_type = 0;
+        int     extn_type = 0;
 
         struct  header id32;
         struct  header id32_old;
 
-        int     mainmenu_sel=0;
-        int     mainmenu_xpos[7] = { 36,36,36,36, 36,36,36 };
-        int     mainmenu_ypos[7] = { 3, 4, 5, 6,  8, 9, 10 };
-        int     mainmenu_xlen[7] = { 40,40,40,40, 40,40,40 };
+        int     mainmenu_sel = 0;
+        int     mainmenu_xpos[7] = { 36, 36, 36, 36, 36, 36, 36 };
+        int     mainmenu_ypos[7] = { 3, 4, 5, 6, 8, 9, 10 };
+        int     mainmenu_xlen[7] = { 40, 40, 40, 40, 40, 40, 40 };
 
-        int     kernelmenu_sel=0;
-        int     kernelmenu_xpos[16] = { 9, 9, 9, 9, 9, 9, 9,  9, 9, 9, 9,  39,39,39,39, 19 };
-        int     kernelmenu_ypos[16] = { 3, 4, 5, 6, 7, 8, 9, 11,12,13,14, 11,12,13,14, 15 };
-        int     kernelmenu_xlen[16] = { 62,62,62,62,62,62,62,28,28,28,28, 32,32,32,32, 30 };
+        int     kernelmenu_sel = 0;
+        int     kernelmenu_xpos[16] = { 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 39, 39, 39, 39, 19 };
+        int     kernelmenu_ypos[16] = { 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 11, 12, 13, 14, 15 };
+        int     kernelmenu_xlen[16] = { 62, 62, 62, 62, 62, 62, 62, 28, 28, 28, 28, 32, 32, 32, 32, 30 };
 
-        int     extendermenu_sel=0;
-        int     extendermenu_xpos[13] = { 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9,  18 };
-        int     extendermenu_ypos[13] = { 3, 4, 5, 6, 7, 8, 9, 10,11,12,13,14, 15 };
-        int     extendermenu_xlen[13] = { 62,62,62,62,62,62,62,62,62,62,62,62, 35 };
+        int     extendermenu_sel = 0;
+        int     extendermenu_xpos[13] = { 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 18 };
+        int     extendermenu_ypos[13] = { 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
+        int     extendermenu_xlen[13] = { 62, 62, 62, 62, 62, 62, 62, 62, 62, 62, 62, 62, 35 };
 
-        char*   errstr="SS/32A fatal:";
-
-
-        char*   mainhlp[]={
+        char   *mainhlp[] = {
 
 "Configure DOS/32 Advanced built-in DPMI Server.",
 
@@ -242,7 +249,7 @@ of your DOS/32 Advanced programs from the command line.",
 };
 
 
-        char*   kernelhlp[]={
+        char   *kernelhlp[] = {
 /*
 "Controls  the  order of <VCPI/DPMI detection>.  When set to VCPI/DPMI, the\n\
 DOS  Extender  will  try to detect,  and  if succeeded initialize a VCPI\n\
@@ -336,7 +343,7 @@ allocate all the extended memory available in the machine."
 };
 
 
-        char*   extenderhlp[]={
+        char   *extenderhlp[] = {
 
 "When turned off, no warnings will be displayed on the screen. Only fatal\n\
 and run-time errors will be reported to the user.",
