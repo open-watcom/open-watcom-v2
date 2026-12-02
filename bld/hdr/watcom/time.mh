@@ -77,40 +77,36 @@ using std::time;
 
 #define CLOCKS_PER_SEC   1000
 
-:segment DOS | RDOS
 ::
 :: Begin of extension section
 ::
-:include ext.sp
-
-#define CLK_TCK          1000
-
-:include extepi.sp
-
-:elsesegment LINUX | QNX
+:segment LINUX | DOS
 :include extunix.sp
+:elsesegment RDOS | QNX
+:include ext.sp
+:endsegment
 
 #define CLK_TCK          1000
+:segment LINUX | QNX | DOS
 
 /*  Clock types */
 #define CLOCK_REALTIME              0
-:segment LINUX
+: segment LINUX | DOS
 #define CLOCK_MONOTONIC             1
+: endsegment
+: segment LINUX
 #define CLOCK_PROCESS_CPUTIME_ID    2
 #define CLOCK_THREAD_CPUTIME_ID     3
 #define CLOCK_MONOTONIC_RAW         4
-:endsegment
-
+: endsegment
+: segment LINUX | QNX
 /* Timer settime flags */
 #define TIMER_ABSTIME           0x0001
 #define TIMER_ADDREL            0x0100
 #define TIMER_PRESERVE_EXEC     0x0200
 #define TIMER_AUTO_RELEASE      0x0400
-
-:include extepi.sp
-
-:segment QNX
-:include ext.sp
+: endsegment
+: segment QNX
 
 /* QNX msg notify types */
 #define _TNOTIFY_SLEEP          0
@@ -122,14 +118,14 @@ using std::time;
 #define _TICKSIZE_STANDARD      0
 #define _TICKSIZE_CLOSEST       1
 #define _TICKSIZE_EXTERNAL      2
+: endsegment
+:endsegment
 
 :include extepi.sp
-
-:endsegment
 ::
 :: End of extension section
 ::
-:endsegment
+
 :include wchar_t.sp
 :include size_t.sp
 
@@ -148,18 +144,18 @@ using std::time;
 ::
 :: Begin of extension section
 ::
-:segment LINUX | QNX | RDOS
 :include extunix.sp
+:include clockidt.sp
+:segment LINUX | QNX | RDOS
 
 :include timer_t.sp
-:include clockidt.sp
 
 struct sigevent;
 
 /* 1003.4/D12 Clocks and Timers */
+
 #ifndef __POSIX_TIMERS
 #define __POSIX_TIMERS
-
 struct itimerspec {
     struct timespec it_interval;
     struct timespec it_value;
@@ -167,21 +163,20 @@ struct itimerspec {
     int             timer_type;
     long            data;                   /* Used by gettimer only */
 };
-
 :segment LINUX | QNX
+
 struct itimercb {
     struct /*event*/ {
         long  evt_value;              /* Will hold a proxy or a signal */
     }    itcb_event;
     int  itcb_count;
 };
-
 :endsegment
 #endif /* __POSIX_TIMERS */
 
+:endsegment
 :include extepi.sp
 
-:endsegment
 ::
 :: End of extension section
 ::
@@ -245,16 +240,18 @@ _WCRTLINK extern int    timer_getoverrun( timer_t __timerid );
 _WCRTLINK extern int    timer_gettime( timer_t __timerid, struct itimerspec *__value );
 _WCRTLINK extern int    timer_settime( timer_t __timerid, int __flags, struct itimerspec *__value, struct itimerspec *__ovalue );
 
-: segment LINUX | QNX
+:endsegment
+:segment LINUX | QNX | DOS
 _WCRTLINK extern int    clock_gettime( clockid_t __clock_id, struct timespec *__tp );
 _WCRTLINK extern int    clock_getres( clockid_t __clock_id, struct timespec *__res );
-:  segment QNX
+: segment QNX
 _WCRTLINK extern int    clock_settime( clockid_t __clock_id, struct timespec *__tp );
-:  elsesegment LINUX
+: elsesegment LINUX
 _WCRTLINK extern int    clock_settime( clockid_t __clock_id, const struct timespec *__tp );
 _WCRTLINK extern int    clock_nanosleep( clockid_t __clock_id, int __flags, const struct timespec *__req, struct timespec *__rmdr );
-:  endsegment
+: endsegment
 
+: segment LINUX | QNX
 _WCRTLINK extern int    nanosleep( const struct timespec *__rqtp, struct timespec *__rmtp );
 
 : endsegment
