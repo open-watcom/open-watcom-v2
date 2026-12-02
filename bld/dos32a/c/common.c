@@ -16,6 +16,35 @@
 #include "common.h"
 
 
+file_format identify_format( const unsigned char *data )
+{
+    if( data[0] == 'M' && data[1] == 'Z' ) {
+        return( FORMAT_MZ );
+    }
+    if( data[0] == 'B' && data[1] == 'W' ) {
+        return( FORMAT_BW );
+    }
+    if( data[0] == 'L' && data[1] == 'E' ) {
+        return( FORMAT_LE );
+    }
+    if( data[0] == 'L' && data[1] == 'X' ) {
+        return( FORMAT_LX );
+    }
+    if( data[0] == 'L' && data[1] == 'C' ) {
+        return( FORMAT_LC );
+    }
+    if( data[0] == 'P' && data[1] == 'E'
+      && data[2] == '\0' && data[3] == '\0' ) {
+        return( FORMAT_PE );
+    }
+    if( data[0] == 'P' && data[1] == 'M'
+      && data[2] == 'W' && data[3] == '1' ) {
+        return( FORMAT_PMW1 );
+    }
+    return( FORMAT_UNKNOWN );
+}
+
+
 bool opt_equals( const char *arg, const char *name )
 {
     while( *arg != '\0' && *name != '\0' ) {
