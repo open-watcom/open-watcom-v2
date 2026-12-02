@@ -1495,7 +1495,7 @@ STATIC RET_T handleFor( char *line )
     size_t          cmdlen;         /* strlen( cmd ) - numsubst * varlen    */
     size_t          newlen;         /* size of memory we need               */
     size_t          lastlen;        /* last size of memory we asked for     */
-    char            *exec;          /* line to execute                      */
+    char            *exec_line;     /* line to execute                      */
     size_t          incr;           /* increment to next item during loop   */
 
     assert( line != NULL );
@@ -1525,7 +1525,7 @@ STATIC RET_T handleFor( char *line )
 
     cmdlen = strlen( cmd ) - numsubst * varlen + 1;
     lastlen = 0;
-    exec = NULL;
+    exec_line = NULL;
     for( incr = 1; *(set = SkipWS( set )) != NULLCHAR; set += incr ) {
         subst = set;   /* remember start of subst string */
         set = FindNextWS( set );
@@ -1536,15 +1536,15 @@ STATIC RET_T handleFor( char *line )
             newlen = numsubst * strlen( subst ) + cmdlen;
             if( lastlen < newlen ) {
                 lastlen = newlen;
-                MemFree( exec );
-                exec = MemAllocSafe( newlen );
+                MemFree( exec_line );
+                exec_line = MemAllocSafe( newlen );
             }
 
             /* make variable substitutions */
-            doForSubst( var, varlen, subst, cmd, exec );
+            doForSubst( var, varlen, subst, cmd, exec_line );
 
-            if( !execLine( exec ) ) {
-                MemFree( exec );
+            if( !execLine( exec_line ) ) {
+                MemFree( exec_line );
                 busy = false;
                 /* abandon remaining file entries */
                 DoWildCardClose();
@@ -1553,7 +1553,7 @@ STATIC RET_T handleFor( char *line )
         }
     }
 
-    MemFree( exec );
+    MemFree( exec_line );
     busy = false;
     return( RET_SUCCESS );
 }
