@@ -26,20 +26,28 @@
 #define BIOS_TICK_NANOSECONDS       54925493UL
 #define BIOS_TICKS_PER_DAY          0x1800B0UL
 
+#ifdef __I86__
+
 static void _CLI( void );
 #pragma aux _CLI = "pushf" "cli" __modify __exact []
 
 static void _STI( void );
 #pragma aux _STI = "popf" __modify __exact []
 
+#endif
+
 unsigned long bios_clock_time( void )
 {
+#ifdef __I86__
     unsigned long value;
 
     _CLI();
     value = BIOSData( long, BDATA_SYSTEM_CLOCK );
     _STI();
     return( value );
+#else
+    return( BIOSData( long, BDATA_SYSTEM_CLOCK ) );
+#endif
 }
 
 static int dos_clock_realtime( struct timespec *ts )
