@@ -60,6 +60,7 @@
 
 #define banner21            "Copyright (c) 2002-" _MACROSTR( _CYEAR ) " The Open Watcom Contributors."
 #define banner21w(year)     "Copyright (c) " _DOSTR( year ) "-" _MACROSTR( _CYEAR ) " The Open Watcom Contributors."
+#define banner21w_cyear     "Copyright (c) " _MACROSTR( _CYEAR ) " The Open Watcom Contributors."
 #define banner21a(year)     "Portions Copyright (c) " _DOSTR( year ) "-2002 Sybase, Inc."
 
 #define banner2             banner21 " All Rights Reserved."
