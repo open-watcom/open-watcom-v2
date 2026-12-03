@@ -11,6 +11,7 @@
 ****************************************************************************/
 
 
+#include <stdio.h>
 #include <ctype.h>
 #include <string.h>
 #include "common.h"
@@ -67,4 +68,23 @@ bool opt_equals_value( const char **arg, const char *prefix )
         ++prefix;
     }
     return( true );
+}
+
+long GetFileSize( const char *name )
+{
+    FILE *fp;
+    long size;
+
+    size = 0;
+    fp = fopen( name, "rb" );
+    if( fp != NULL ) {
+        if( fseek( fp, 0L, SEEK_END ) == 0 ) {
+            size = ftell( fp );
+            if( size < 0 ) {
+                size = 0;
+            }
+        }
+        fclose( fp );
+    }
+    return( size );
 }

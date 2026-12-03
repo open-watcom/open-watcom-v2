@@ -523,24 +523,14 @@ static void CreateLCFixups()
     }
 }
 
-static int GetFileSize( char *name )
-{
-    int n, m;
-
-    if( ( n = open( name, O_RDONLY | O_BINARY ) ) == -1 ) {
-        return( 0 );
-    }
-    m = filelength( n );
-    close( n );
-    return( m );
-}
-
 static void AppendTitleFile()
 {
-    int n, m, k;
+    FILE *fp;
+    int k;
     char *ptr;
     char *dirptr;
     char tempbuf[512];
+    long size;
 
     dirptr = inffilename - 1;
     strcpy( inffilename, oldfilename );
@@ -553,31 +543,31 @@ static void AppendTitleFile()
     *( dirptr + 1 ) = 0;
     strcat( inffilename, titlename );
 
-    m = GetFileSize( inffilename );
-    if( m == 0 || m > 512 ) {
+    size = GetFileSize( inffilename );
+    if( size == 0 || size > 512 ) {
         return;
     }
 
-    if( ( n = open( inffilename, O_RDONLY | O_BINARY ) ) != -1 ) {
+    if( ( fp = fopen( inffilename, "rb" ) ) != NULL ) {
         k = 0;
         Print( "+ Appending OEM Info :   " );
         memset( tempbuf, 0, 512 );
-        if( read( n, &tempbuf, m ) == -1 ) {
+        if( fread( &tempbuf, 1, (size_t)size, fp ) != (size_t)size ) {
             k++;
         }
-        if( write_oem_to_temp( temp_handle, &tempbuf, m + 1 ) == -1 ) {
+        if( write_oem_to_temp( temp_handle, tempbuf, size + 1 ) == -1 ) {
             k++;
         }
         if( k == 0 ) {
             Print( "Ok." );
             if( verbose ) {
-                Print( "  (%d bytes)", m );
+                Print( "  (%ld bytes)", size );
             }
             Print( "\n" );
         } else {
             Print( "Error!\n" );
         }
-        close( n );
+        fclose( fp );
     }
 }
 
@@ -760,11 +750,11 @@ void ShowCount( int count )
 
 static bool CheckIfExists( char *name )
 {
-    int n;
+    FILE *n;
 
-    n = open( name, O_RDWR | O_BINARY );
-    if( n != -1 ) {
-        close( n );
+    n = fopen( name, "r+b" );
+    if( n != NULL ) {
+        fclose( n );
         return( true );
     }
     return( false );

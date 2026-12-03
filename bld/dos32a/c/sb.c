@@ -51,9 +51,10 @@
 
 #include "sb.h"
 #include "owbanner.h"
-#include "common.h"
 
 #define VERSION     "9.1.2"
+
+        char   *tempname = "$$SB32$$.TMP";
 
         char    newname[80];
         char    newname2[80];
@@ -65,19 +66,15 @@
         char   *fileptr;
 
         char   *stubname;
-        char   *stubname1 = "DOS32A.EXE";
-        char   *stubname2 = "STUB32A.EXE";
-        char   *stubname3 = "STUB32C.EXE";
-        char   *tempname = "$$SB32$$.TMP";
 
         int     execargn = 1;
-        int     filesize = 0;
-        int     oldfilesize = 0;
-        int     newfilesize = 0;
+        long    filesize = 0;
+        long    oldfilesize = 0;
+        long    newfilesize = 0;
 
-        int     Main_Type = -1;
-        int     Exec_Type = -1;
-        int     Extender_Type = -1;
+        file_format     Main_Type = FORMAT_NONE;
+        file_format     Exec_Type = FORMAT_NONE;
+        extender_type   Extender_Type = EXTENDER_NONE;
 
         bool    bind = false;
         bool    unbind = false;
@@ -261,11 +258,11 @@ static void ArgInit( int argc, char *argv[] )
                 if( opt_equals( p, "bs" ) ) {
                     execargn++;
                     bind = true;
-                    stubname = stubname2;
+                    stubname = "STUB32A.EXE";
                 } else if( opt_equals( p, "bc" ) ) {
                     execargn++;
                     bind = true;
-                    stubname = stubname3;
+                    stubname = "STUB32C.EXE";
                 } else if( opt_equals_value( &p, "bn" ) ) {
                     execargn++;
                     bind_name = true;
@@ -273,12 +270,12 @@ static void ArgInit( int argc, char *argv[] )
                 } else if( opt_equals( p, "rs" ) ) {
                     execargn++;
                     bind = true;
-                    stubname = stubname2;
+                    stubname = "STUB32A.EXE";
                     overwrite = true;
                 } else if( opt_equals( p, "rc" ) ) {
                     execargn++;
                     bind = true;
-                    stubname = stubname3;
+                    stubname = "STUB32C.EXE";
                     overwrite = true;
                 } else if( opt_equals_value( &p, "un" ) ) {
                     execargn++;
@@ -287,11 +284,11 @@ static void ArgInit( int argc, char *argv[] )
                 } else if( opt_equals( p, "b" ) ) {
                     execargn++;
                     bind = true;
-                    stubname = stubname1;
+                    stubname = "DOS32A.EXE";
                 } else if( opt_equals( p, "r" ) ) {
                     execargn++;
                     bind = true;
-                    stubname = stubname1;
+                    stubname = "DOS32A.EXE";
                     overwrite = true;
                 } else if( opt_equals( p, "u" ) ) {
                     execargn++;
@@ -330,104 +327,90 @@ static void ArgInit( int argc, char *argv[] )
 
 static void OpenExec( char *argv[] )
 {
-    int n;
-    //        int m;
+    int rc;
 
     strcpy( filename, argv[execargn] );
-    n = open_exec( filename );
-
-    if( n == -2 ) {
+    rc = open_exec( filename );
+    if( rc == -2 ) {
         err_rdonly( argv[execargn] );
     }
-    if( n != 0 ) {
+    if( rc != 0 ) {
         strcpy( filename, argv[execargn] );
         strcat( filename, ".exe" );
-        n = open_exec( filename );
-        if( n == -2 ) {
+        rc = open_exec( filename );
+        if( rc == -2 ) {
             err_rdonly( argv[execargn] );
         }
-        if( n != 0 ) {
+        if( rc != 0 ) {
             strcpy( filename, argv[execargn] );
             strcat( filename, ".le" );
-            n = open_exec( filename );
-            if( n == -2 ) {
+            rc = open_exec( filename );
+            if( rc == -2 ) {
                 err_rdonly( argv[execargn] );
             }
-            if( n != 0 ) {
+            if( rc != 0 ) {
                 strcpy( filename, argv[execargn] );
                 strcat( filename, ".lx" );
-                n = open_exec( filename );
-                if( n == -2 ) {
+                rc = open_exec( filename );
+                if( rc == -2 ) {
                     err_rdonly( argv[execargn] );
                 }
-                if( n != 0 ) {
+                if( rc != 0 ) {
                     strcpy( filename, argv[execargn] );
                     strcat( filename, ".lc" );
-                    n = open_exec( filename );
-                    if( n == -2 ) {
+                    rc = open_exec( filename );
+                    if( rc == -2 ) {
                         err_rdonly( argv[execargn] );
                     }
                 }
             }
         }
     }
-    if( n == -1 ) {
+    if( rc == -1 ) {
         err_open( argv[execargn] );
     }
 }
 
 
-
-
 /****************************************************************************/
-static int GetExecType( char *argv[] )
+static file_format GetExecType( char *argv[] )
 {
-    int n;
+    file_format filefmt;
 
-    n = check_if_unbound_exec();
-
-    if( n == -1 ) {
+    filefmt = get_exec_type();
+    if( filefmt == -1 ) {
         err_seek( argv[execargn] );
-    } else if( n == -2 ) {
+    } else if( filefmt == -2 ) {
         err_read( argv[execargn] );
-    } else if( n == -3 ) {
+    } else if( filefmt == -3 ) {
         err_support( argv[execargn] );
     }
 
-    return( n );
+    return( filefmt );
 }
 
-static int FindExecType( char *argv[] )
+static file_format FindExtExecType( char *argv[] )
 {
-    int n;
+    file_format filefmt;
 
-    n = get_exec_start();
-    if( n == -1 ) {
+    filefmt = get_exec_ext_type();
+    if( filefmt == -1 ) {
         err_read( argv[execargn] );
-    } else if( n == -2 ) {
-        return( -1 );
+    } else if( filefmt == -2 ) {
+        return( FORMAT_NONE );
     }
-
-    n = get_exec_type();
-    if( n == -1 ) {
-        err_read( argv[execargn] );
-    } else if( n == -2 ) {
-        return( -1 );
-    }
-
-    return( n );
+    return( filefmt );
 }
 
-static int GetExtenderType( char *argv[] )
+static extender_type GetExtenderType( char *argv[] )
 {
-    int n;
+    extender_type   extender;
 
-    n = get_extender_type();
-    if( n == -1 ) {
+    extender = get_extender_type();
+    if( extender == -1 ) {
         err_read( argv[execargn] );
     }
-
-    return( n );
+    return( extender );
 }
 
 static void DisplayOEMInfo()
@@ -450,11 +433,11 @@ static void DisplayOEMInfo()
 
 static void CheckIfExists( char *name )
 {
-    int n;
+    FILE *fp;
 
-    n = open( name, O_RDWR | O_BINARY );
-    if( n != -1 ) {
-        close( n );
+    fp = fopen( name, "rb" );
+    if( fp != NULL ) {
+        fclose( fp );
         if( !overwrite ) {
             err_dest( name );
         }
@@ -482,19 +465,6 @@ static void copy_file( char *f1, char *f2 )
         }
         fclose( src );
     }
-}
-
-static int GetFileSize( char *name )
-{
-    int n;
-    int m = 0;
-
-    n = open( name, O_RDWR | O_BINARY );
-    if( n != -1 ) {
-        m = filelength( n );
-        close( n );
-    }
-    return( m );
 }
 
 static void UnbindExec( char *argv[] )
@@ -529,7 +499,7 @@ static void UnbindExec( char *argv[] )
 
     oldfilesize = GetFileSize( newname );
     if( !quiet ) {
-        printf( "Destination size:   %d bytes (%1.1f%%)\n", oldfilesize, (float)( oldfilesize + 0.01 ) / (float)( filesize + 0.01 ) * 100 );
+        printf( "Destination size:   %ld bytes (%1.1f%%)\n", oldfilesize, (float)( oldfilesize + 0.01 ) / (float)( filesize + 0.01 ) * 100 );
     }
 }
 
@@ -538,16 +508,16 @@ static void BindExec( char *argv[] )
 {
     int n;
     //        int m;
-    int stubsize;
-    int execsize;
-    int stubhandle;
-    int exechandle;
+    long stubsize;
+    long execsize;
+    FILE *stubhandle;
+    FILE *exechandle;
     char *ptr;
     char *envname;
     char envbuf[256];
 
     CheckIfExists( newname2 );
-    if( Main_Type == 0 ) {
+    if( Main_Type == FORMAT_MZ ) {
         UnbindExec( argv );
     }
 
@@ -555,8 +525,8 @@ static void BindExec( char *argv[] )
     Print( "    Binding file:   \"%s\"\n", newname );
     Print( "Destination file:   \"%s\"\n", newname2 );
 
-    stubhandle = open( stubname, O_RDWR | O_BINARY );
-    if( stubhandle == -1 ) {
+    stubhandle = fopen( stubname, "r+b" );
+    if( stubhandle == NULL ) {
         envname = getenv( "DOS32A" );
         if( envname == 0 ) {
             err_nod32a();
@@ -566,27 +536,39 @@ static void BindExec( char *argv[] )
             ptr = strchr( envname, 0 );
         }
         memset( envbuf, 0, 256 );
-        strncpy( envbuf, envname, (dword)ptr - (dword)envname );
+        strncpy( envbuf, envname, (size_t)( ptr - envname ) );
         strcat( envbuf, "\\BINW\\" );
         strcat( envbuf, stubname );
-        stubhandle = open( envbuf, O_RDWR | O_BINARY );
+        stubhandle = fopen( envbuf, "r+b" );
 
-        if( stubhandle == -1 ) {
+        if( stubhandle == NULL ) {
             err_nostub( envbuf );
         }
     }
-    stubsize = filelength( stubhandle );
+    if( fseek( stubhandle, 0L, SEEK_END ) != 0
+      || ( stubsize = ftell( stubhandle ) ) < 0
+      || fseek( stubhandle, 0L, SEEK_SET ) != 0 ) {
+        fclose( stubhandle );
+        err_rdstub();
+    }
 
-    exechandle = open( newname, O_RDWR | O_BINARY );
-    if( exechandle == -1 ) {
+    exechandle = fopen( newname, "r+b" );
+    if( exechandle == NULL ) {
+        fclose( stubhandle );
         err_open( newname );
     }
 
-    execsize = filelength( exechandle );
+    if( fseek( exechandle, 0L, SEEK_END ) != 0
+      || ( execsize = ftell( exechandle ) ) < 0
+      || fseek( exechandle, 0L, SEEK_SET ) != 0 ) {
+        fclose( exechandle );
+        fclose( stubhandle );
+        err_read( newname );
+    }
 
     n = bind_exec( stubhandle, exechandle, stubsize, execsize );
-    close( exechandle );
-    close( stubhandle );
+    fclose( exechandle );
+    fclose( stubhandle );
     remove( newname );
     close_exec();
     switch( n ) {
@@ -610,7 +592,7 @@ static void BindExec( char *argv[] )
 
     newfilesize = GetFileSize( newname2 );
     if( !quiet ) {
-        printf( "Destination size:   %d bytes (%1.1f%%)\n", newfilesize, (float)( newfilesize + 0.01 ) / (float)( filesize + 0.01 ) * 100 );
+        printf( "Destination size:   %ld bytes (%1.1f%%)\n", newfilesize, (float)( newfilesize + 0.01 ) / (float)( filesize + 0.01 ) * 100 );
     }
     if( !quiet ) {
         printf( "  Stub file used:   \"%s\"\n", stubname );
@@ -619,94 +601,90 @@ static void BindExec( char *argv[] )
 
 /****************************************************************************/
 
-void main( int argc, char *argv[] )
+int main( int argc, char *argv[] )
 {
-    int n = -1;
-    int m = -1;
-    int l = -1;
-    //        int e=-1;
-    //        int x;
-    //        int y;
-    //        char buf[80];
+    file_format     filefmt;
+    file_format     ext_filefmt;
+    extender_type   extender;
 
     ArgInit( argc, argv );
     OpenExec( argv );
-    filesize = filelength( exec_handle );
-    n = GetExecType( argv );
-
-    if( n == 0 ) {
-        m = FindExecType( argv );
-        l = GetExtenderType( argv );
+    extender = EXTENDER_NONE;
+    ext_filefmt = FORMAT_NONE;
+    filefmt = GetExecType( argv );
+    if( filefmt == FORMAT_MZ ) {
+        ext_filefmt = FindExtExecType( argv );
+        extender = GetExtenderType( argv );
     }
 
-    Main_Type = n;            /* file format: LE, LX, LC, PE */
-    Exec_Type = m;            /* same as "n" when bound */
-    Extender_Type = l;        /* Stub/Extender type */
+    Main_Type = filefmt;        /* file format: LE, LX, LC, PE */
+    Exec_Type = ext_filefmt;    /* same as filefmt when bound */
+    Extender_Type = extender;   /* Stub/Extender type */
 
     Print( "\n" );
     Print( "Application Name:   \"%s\"\n", argv[execargn] );
-    Print( "Application Size:   %d bytes\n", filesize );
+    Print( "Application Size:   %ld bytes\n", filesize );
     Print( "Application Type:  " );
-    if( n != 0 ) {
-        if( n == 1 ) {
+    if( filefmt != FORMAT_MZ ) {
+        if( filefmt == FORMAT_LE ) {
             Print( " Unbound LE-style file format Linear Executable" );
         }
-        if( n == 2 ) {
+        if( filefmt == FORMAT_LX ) {
             Print( " Unbound LX-style file format Linear Executable" );
         }
-        if( n == 3 ) {
+        if( filefmt == FORMAT_LC ) {
             Print( " Unbound LC-style file format Linear Executable" );
         }
-        if( n == 4 ) {
+        if( filefmt == FORMAT_PE ) {
             Print( " Unbound PE-style file format Linear Executable" );
         }
-        if( n == 5 ) {
+        if( filefmt == FORMAT_PMW1 ) {
             Print( " Unbound PMW1-style file format Linear Executable" );
         }
     } else {
-        if( m == -1 ) {
+        if( ext_filefmt == FORMAT_NONE ) {
             Print( " Standard DOS Executable\n" );
             close_exec();
             exit( 127 );      /* signal error to SC compressor */
         }
-        if( l == 0 ) {
+        if( extender == EXTENDER_UNKNOWN ) {
             Print( " Unknown Stub File bound to\n" );
         }
-        if( l == 1 ) {
+        if( extender == EXTENDER_DOS32A ) {
             Print( " DOS/32 Advanced DOS Extender bound to\n" );
         }
-        if( l == 2 ) {
+        if( extender == EXTENDER_STUB32C ) {
             Print( " STUB/32C Configurable Stub File bound to\n" );
         }
-        if( l == 3 ) {
+        if( extender == EXTENDER_STUB32A ) {
             Print( " STUB/32A Standard Stub File bound to\n" );
         }
-        if( l == 4 ) {
+        if( extender == EXTENDER_DOS4G ) {
             Print( " DOS/4G DOS Extender bound to\n" );
         }
-        if( l == 5 ) {
+        if( extender == EXTENDER_PMODEW ) {
             Print( " PMODE/W DOS Extender bound to\n" );
         }
 
-        if( m == 1 ) {
+        if( ext_filefmt == FORMAT_LE ) {
             Print( "                    LE-style file format Linear Executable" );
         }
-        if( m == 2 ) {
+        if( ext_filefmt == FORMAT_LX ) {
             Print( "                    LX-style file format Linear Executable" );
         }
-        if( m == 3 ) {
+        if( ext_filefmt == FORMAT_LC ) {
             Print( "                    LC-style file format Linear Executable" );
         }
-        if( m == 4 ) {
+        if( ext_filefmt == FORMAT_PE ) {
             Print( "                    PE-style file format Portable Executable" );
         }
-        if( m == 5 ) {
+        if( ext_filefmt == FORMAT_PMW1 ) {
             Print( "                    PMW1-style file format Linear Executable" );
         }
     }
     Print( "\n" );
 
-    if( n == 3 || m == 3 ) {
+    if( filefmt == FORMAT_LC || ext_filefmt == FORMAT_LC ) {
         DisplayOEMInfo();
     }
 
@@ -718,19 +696,19 @@ void main( int argc, char *argv[] )
         if( bufptr != NULL ) {
             strset( bufptr, 0 );
         }
-        if( Main_Type == 1 || Exec_Type == 1 ) {
+        if( Main_Type == FORMAT_LE || Exec_Type == FORMAT_LE ) {
             strcat( newname, ".le" );
         }
-        if( Main_Type == 2 || Exec_Type == 2 ) {
+        if( Main_Type == FORMAT_LX || Exec_Type == FORMAT_LX ) {
             strcat( newname, ".lx" );
         }
-        if( Main_Type == 3 || Exec_Type == 3 ) {
+        if( Main_Type == FORMAT_LC || Exec_Type == FORMAT_LC ) {
             strcat( newname, ".lc" );
         }
-        if( Main_Type == 4 || Exec_Type == 4 ) {
+        if( Main_Type == FORMAT_PE || Exec_Type == FORMAT_PE ) {
             strcat( newname, ".pe" );
         }
-        if( Main_Type == 5 || Exec_Type == 5 ) {
+        if( Main_Type == FORMAT_PMW1 || Exec_Type == FORMAT_PMW1 ) {
             strcat( newname, ".pmw" );
         }
     } else {
@@ -758,7 +736,7 @@ void main( int argc, char *argv[] )
             print_prefix();
             printf( "File \"%s\" has been successfully bound\n", filename );
         }
-    } else if( n == 0 ) {
+    } else if( filefmt == FORMAT_MZ ) {
         if( unbind ) {
             UnbindExec( argv );
             if( !silent ) {

@@ -346,6 +346,7 @@ static void DiskError()
 static void CreateConfig()
 {
     int n;
+    FILE *fp;
     char *name;
     char *ptr;
     char buf[80];
@@ -366,18 +367,24 @@ static void CreateConfig()
         }
         strcpy( cfgfilename, buf );
         strcat( buf, ".D32" );
-        n = open( buf, O_WRONLY | O_CREAT | O_TRUNC | O_BINARY, S_IRWXU );
-        if( n != -1 ) {
-            write( n, &id32, 24 );
-            close( n );
-            SetColor( LIGHTWHITE );
-            SetBackColor( BLUE );
-            strupr( buf );
-            for( n = 0; n < 13; n++ ) {
-                SetPos( 24, 66 + n );
-                PrintC( ' ' );
+        fp = fopen( buf, "wb" );
+        if( fp != NULL ) {
+            n = fwrite( &id32, 1, 24, fp ) != 24;
+            if( fclose( fp ) != 0 ) {
+                n = 1;
             }
-            Print_At( 24, 66, "%.13s", buf );
+            if( n == 0 ) {
+                SetColor( LIGHTWHITE );
+                SetBackColor( BLUE );
+                strupr( buf );
+                for( n = 0; n < 13; n++ ) {
+                    SetPos( 24, 66 + n );
+                    PrintC( ' ' );
+                }
+                Print_At( 24, 66, "%.13s", buf );
+            } else {
+                DiskError();
+            }
         } else {
             DiskError();
         }
@@ -403,6 +410,7 @@ static void ShowBannerStatus()
 static void RestoreConfig()
 {
     int n;
+    FILE *fp;
     char *envname;
     char envbuf[256];
     char *name;
@@ -426,8 +434,8 @@ static void RestoreConfig()
         }
         strcpy( cfgfilename, buf );
         strcat( buf, ".d32" );
-        n = open( buf, O_RDONLY | O_BINARY );
-        if( n == -1 ) {
+        fp = fopen( buf, "rb" );
+        if( fp == NULL ) {
             envname = getenv( "DOS32A" );
             if( envname != NULL ) {
                 ptr = strchr( envname, ' ' );
@@ -438,20 +446,26 @@ static void RestoreConfig()
                 strncpy( envbuf, envname, (dword)ptr - (dword)envname );
                 strcat( envbuf, "\\D32\\" );
                 strcat( envbuf, buf );
-                n = open( envbuf, O_RDWR | O_BINARY );
+                fp = fopen( envbuf, "r+b" );
             }
         }
-        if( n != -1 ) {
-            read( n, &id32, 24 );
-            close( n );
-            SetColor( LIGHTWHITE );
-            SetBackColor( BLUE );
-            strupr( buf );
-            for( n = 0; n < 13; n++ ) {
-                SetPos( 24, 66 + n );
-                PrintC( ' ' );
+        if( fp != NULL ) {
+            n = fread( &id32, 1, 24, fp ) != 24;
+            if( fclose( fp ) != 0 ) {
+                n = 1;
             }
-            Print_At( 24, 66, "%.13s", buf );
+            if( n == 0 ) {
+                SetColor( LIGHTWHITE );
+                SetBackColor( BLUE );
+                strupr( buf );
+                for( n = 0; n < 13; n++ ) {
+                    SetPos( 24, 66 + n );
+                    PrintC( ' ' );
+                }
+                Print_At( 24, 66, "%.13s", buf );
+            } else {
+                DiskError();
+            }
         } else {
             DiskError();
         }
@@ -676,6 +690,7 @@ static void print_usage( void )
 static void ArgInit( int argc, char *argv[] )
 {
     int n;
+    FILE *fp;
     char *ptr;
     char *envname;
     char envbuf[256];
@@ -792,12 +807,12 @@ static void ArgInit( int argc, char *argv[] )
             exit( 0 );
         }
 
-        n = open( argv[2], O_RDONLY | O_BINARY );
-        if( n == -1 ) {
+        fp = fopen( argv[2], "rb" );
+        if( fp == NULL ) {
             strcpy( buf2, argv[2] );
             strcat( buf2, ".d32" );
-            n = open( buf2, O_RDONLY | O_BINARY );
-            if( n == -1 ) {
+            fp = fopen( buf2, "rb" );
+            if( fp == NULL ) {
                 envname = getenv( "DOS32A" );
                 if( envname != NULL ) {
                     ptr = strchr( envname, ' ' );
@@ -808,13 +823,20 @@ static void ArgInit( int argc, char *argv[] )
                     strncpy( envbuf, envname, (dword)ptr - (dword)envname );
                     strcat( envbuf, "\\D32\\" );
                     strcat( envbuf, buf2 );
-                    n = open( envbuf, O_RDWR | O_BINARY );
+                    fp = fopen( envbuf, "r+b" );
                 }
             }
         }
-        if( n != -1 ) {
-            read( n, &id32, 24 );
-            close( n );
+        if( fp != NULL ) {
+            n = fread( &id32, 1, 24, fp ) != 24;
+            if( fclose( fp ) != 0 ) {
+                n = 1;
+            }
+            if( n != 0 ) {
+                print_fatal_prefix();
+                printf( "cannot read configuration file \"%s\"\n", argv[2] );
+                exit( 1 );
+            }
             if( id32.id != '23DI' ) {
                 print_fatal_prefix();
                 printf( "\"%s\" is not a DOS/32A configuration file\n", argv[2] );

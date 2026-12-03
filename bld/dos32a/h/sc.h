@@ -49,10 +49,8 @@
  *
  */
 
-#include <unistd.h>
 #include <env.h>
 #include <math.h>
-#include <fcntl.h>
 #include <ctype.h>
 #include <stdio.h>
 #include <conio.h>

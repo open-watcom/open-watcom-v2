@@ -60,16 +60,4 @@
 #include <string.h>
 #include <typedefs.h>
 //#include <debug.h>
-
-extern  int open_exec( char * );
-extern  void close_exec( void );
-
-extern  int check_if_unbound_exec( void );
-extern  int get_exec_start( void );
-extern  int get_exec_type( void );
-extern  int get_extender_type( void );
-extern  int unbind_exec( void );
-extern  int bind_exec( int, int, int, int );
-extern  char *find_oem_info( void );
-
-extern  short exec_handle;
+#include "sbind.h"

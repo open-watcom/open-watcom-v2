@@ -49,9 +49,7 @@
  *
  */
 
-#include <unistd.h>
 #include <math.h>
-#include <fcntl.h>
 #include <ctype.h>
 #include <stdio.h>
 #include <conio.h>
@@ -59,7 +57,6 @@
 #include <stdarg.h>
 #include <string.h>
 #include <typedefs.h>
-#include <sys/stat.h>
 //#include <debug.h>
 
 #define VERSION     "9.1.2"
