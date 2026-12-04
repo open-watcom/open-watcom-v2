@@ -74,7 +74,6 @@ static int string_at( const unsigned char *data, size_t data_size,
 int open_exec( const char *name )
 {
     FILE    *fp;
-    long    length;
 
     filesize = 0;
     fp = fopen( name, "r+b" );
@@ -88,10 +87,9 @@ int open_exec( const char *name )
             return( -2 );
         }
     } else {
-        length = GetFpSize( fp );
-        if( length != -1 ) {
+        filesize = GetFpSize( fp );
+        if( filesize != -1L ) {
             exec_handle = fp;
-            filesize = length;
             return( 0 );
         }
         fclose( fp );
@@ -332,8 +330,8 @@ int unbind_exec( void )
     uint32_t data_pages;
     long adjustment;
 
-    if( filesize < 0
-      || (long)filesize < exec_start ) {
+    if( filesize == -1L
+      || filesize < exec_start ) {
         return( -2 );
     }
     size = (size_t)filesize;
