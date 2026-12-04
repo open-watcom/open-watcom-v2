@@ -96,37 +96,37 @@ static void print_fatal_prefix( void )
 {
     printf( "SB/32A fatal: " );
 }
-static void err_open( char *str ) {
+static void err_open( const char *str ) {
     print_fatal_prefix();
     printf( "cannot open file \"%s\"\n", str );
     exit( 1 );
 }
-static void err_rdonly( char *str ) {
+static void err_rdonly( const char *str ) {
     print_fatal_prefix();
     printf( "cannot open Read-Only file \"%s\"\n", str );
     exit( 1 );
 }
-static void err_seek( char *str ) {
+static void err_seek( const char *str ) {
     print_fatal_prefix();
     printf( "error seeking in file \"%s\"\n", str );
     exit( 1 );
 }
-static void err_read( char *str ) {
+static void err_read( const char *str ) {
     print_fatal_prefix();
     printf( "error reading from file \"%s\"\n", str );
     exit( 1 );
 }
-static void err_support( char *str ) {
+static void err_support( const char *str ) {
     print_fatal_prefix();
     printf( "unsupported exec format in file \"%s\"\n", str );
     exit( 1 );
 }
-static void err_dest( char *str ) {
+static void err_dest( const char *str ) {
     print_fatal_prefix();
     printf( "destination file \"%s\" already exists\n", str );
     exit( 1 );
 }
-static void err_mem( char *str ) {
+static void err_mem( const char *str ) {
     print_fatal_prefix();
     printf( "not enough memory to load file \"%s\"\n", str );
     exit( 1 );
@@ -156,12 +156,12 @@ static void err_nod32a( void ) {
     printf( "cannot find file \"DOS32A.EXE\"\n" );
     exit( 1 );
 }
-static void err_nostub( char *str ) {
+static void err_nostub( const char *str ) {
     print_fatal_prefix();
     printf( "cannot find file \"%s\"\n", str );
     exit( 1 );
 }
-static void err_arg( char *str ) {
+static void err_arg( const char *str ) {
     print_fatal_prefix();
     printf( "invalid or misplaced command or option \"%s\"\n", str );
     exit( 1 );
@@ -194,7 +194,7 @@ static void CheckEnvironment()
 #endif
 
 /****************************************************************************/
-static void Print( char *format, ... )
+static void Print( const char *format, ... )
 {
     va_list arglist;
     char buffer[1024];
@@ -431,7 +431,7 @@ static void DisplayOEMInfo()
 }
 
 
-static void CheckIfExists( char *name )
+static void CheckIfExists( const char *name )
 {
     FILE *fp;
 
@@ -445,7 +445,7 @@ static void CheckIfExists( char *name )
 }
 
 
-static void copy_file( char *f1, char *f2 )
+static void copy_file( const char *f1, const char *f2 )
 {
     int c;
     FILE *src;
@@ -545,9 +545,8 @@ static void BindExec( char *argv[] )
             err_nostub( envbuf );
         }
     }
-    if( fseek( stubhandle, 0L, SEEK_END ) != 0
-      || ( stubsize = ftell( stubhandle ) ) < 0
-      || fseek( stubhandle, 0L, SEEK_SET ) != 0 ) {
+    stubsize = GetFpSize( stubhandle );
+    if( stubsize == -1L ) {
         fclose( stubhandle );
         err_rdstub();
     }
@@ -558,9 +557,8 @@ static void BindExec( char *argv[] )
         err_open( newname );
     }
 
-    if( fseek( exechandle, 0L, SEEK_END ) != 0
-      || ( execsize = ftell( exechandle ) ) < 0
-      || fseek( exechandle, 0L, SEEK_SET ) != 0 ) {
+    execsize = GetFpSize( exechandle );
+    if( execsize == -1L ) {
         fclose( exechandle );
         fclose( stubhandle );
         err_read( newname );
