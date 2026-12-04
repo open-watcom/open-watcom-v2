@@ -371,6 +371,10 @@ static void OpenExec( char *argv[] )
     }
 }
 
+static void CloseExec( void )
+{
+    close_exec();
+}
 
 /****************************************************************************/
 static file_format GetExecType( char *argv[] )
@@ -642,7 +646,7 @@ int main( int argc, char *argv[] )
     } else {
         if( ext_filefmt == FORMAT_NONE ) {
             Print( " Standard DOS Executable\n" );
-            close_exec();
+            CloseExec();
             exit( 127 );      /* signal error to SC compressor */
         }
         if( extender == EXTENDER_UNKNOWN ) {
@@ -743,7 +747,6 @@ int main( int argc, char *argv[] )
             }
         }
     }
-
-    close_exec();
-    exit( 0 );
+    CloseExec();
+    return( 0 );
 }

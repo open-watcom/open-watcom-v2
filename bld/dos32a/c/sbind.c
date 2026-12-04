@@ -63,7 +63,8 @@ static int string_at( const unsigned char *data, size_t data_size,
     size_t length;
 
     length = strlen( value );
-    if( offset > data_size || length > data_size - offset ) {
+    if( offset > data_size
+      || length > data_size - offset ) {
         return( 0 );
     }
     return( memcmp( data + offset, value, length ) == 0 );
@@ -130,7 +131,8 @@ static int search_for_linear_header( long start )
                 /*
                  * check endianity
                  */
-                if( exec_buffer[index + 2] != 0 || exec_buffer[index + 3] != 0 )
+                if( exec_buffer[index + 2] != 0
+                  || exec_buffer[index + 3] != 0 )
                     break;
                 /* fall through */
             case FORMAT_LC:
@@ -166,7 +168,8 @@ int get_exec_start( void )
     if( filefmt == FORMAT_MZ ) {
         reloc_offset = MGET_LE_U16( exec_buffer + 0x18 );
         next = MGET_LE_U32( exec_buffer + 0x3c );
-        if( reloc_offset == 0x40 && next != 0 ) {
+        if( reloc_offset == 0x40
+          && next != 0 ) {
             exec_start = (long)next;
             app_off_datapages = 0;
             return( 0 );
@@ -180,7 +183,8 @@ int get_exec_start( void )
         if( filefmt < 0 )
             return( filefmt );
 
-        if( filefmt != FORMAT_MZ && filefmt != FORMAT_BW ) {
+        if( filefmt != FORMAT_MZ
+          && filefmt != FORMAT_BW ) {
             break;
         }
 
@@ -327,7 +331,8 @@ int unbind_exec( void )
     uint32_t data_pages;
     long adjustment;
 
-    if( filesize < 0 || (long)filesize < exec_start ) {
+    if( filesize < 0
+      || (long)filesize < exec_start ) {
         return( -2 );
     }
     size = (size_t)filesize;
@@ -348,12 +353,12 @@ int unbind_exec( void )
         return( -3 );
     }
 
-    if( ( Exec_Type == FORMAT_LE || Exec_Type == FORMAT_LX )
+    if( ( Exec_Type == FORMAT_LE
+      || Exec_Type == FORMAT_LX )
       && size - (size_t)exec_start >= 0x84U ) {
         data_pages = MGET_LE_U32( memory + exec_start + 0x80 );
         adjustment = exec_start - app_off_datapages;
-        MPUT_LE_32( memory + exec_start + 0x80,
-                      data_pages - (uint32_t)adjustment );
+        MPUT_LE_32( memory + exec_start + 0x80, data_pages - (uint32_t)adjustment );
     }
 
     if( write_all( output, memory + exec_start, size - (size_t)exec_start ) != 0 ) {
@@ -382,7 +387,8 @@ int bind_exec( FILE *stubhandle, FILE *exechandle, long stubsize, long execsize 
     uint32_t data_pages;
     int write_error;
 
-    if( stubsize < (long)HEADER_SIZE || execsize < 0 ) {
+    if( stubsize < (long)HEADER_SIZE
+      || execsize < 0 ) {
         return( -6 );
     }
     stub_size = (size_t)stubsize;
@@ -401,22 +407,21 @@ int bind_exec( FILE *stubhandle, FILE *exechandle, long stubsize, long execsize 
         return( -2 );
     }
 
+    reloc_count = MGET_LE_U16( memory + 0x06 );
     reloc_offset = MGET_LE_U16( memory + 0x18 );
-    if( reloc_offset > 0x40U || reloc_offset > stub_size ) {
+    if( reloc_offset > 0x40U
+      || reloc_offset > stub_size ) {
         free( memory );
         return( -6 );
     }
     padding = 0x40U - reloc_offset;
-    memmove( memory + 0x40U, memory + reloc_offset,
-             stub_size - reloc_offset );
+    memmove( memory + 0x40U, memory + reloc_offset, stub_size - reloc_offset );
     memset( memory + reloc_offset, 0, padding );
     stub_size += padding;
 
     MPUT_LE_16( memory + 0x02, (uint16_t)( stub_size & 0x1ffU ) );
     MPUT_LE_16( memory + 0x04, (uint16_t)( ( stub_size >> 9 ) + 1U ) );
-    reloc_count = MGET_LE_U16( memory + 0x06 );
-    MPUT_LE_16( memory + 0x08,
-                  (uint16_t)( ( (uint32_t)reloc_count * 4U + 0x4fU ) >> 4 ) );
+    MPUT_LE_16( memory + 0x08, (uint16_t)( ( (uint32_t)reloc_count * 4U + 0x4fU ) >> 4 ) );
     MPUT_LE_16( memory + 0x18, 0x40U );
     MPUT_LE_32( memory + 0x3c, (uint32_t)stub_size );
 
@@ -426,12 +431,14 @@ int bind_exec( FILE *stubhandle, FILE *exechandle, long stubsize, long execsize 
         return( -3 );
     }
 
-    if( ( Main_Type == FORMAT_LE || Main_Type == FORMAT_LX
-       || ( Main_Type == FORMAT_MZ && ( Exec_Type == FORMAT_LE || Exec_Type == FORMAT_LX ) ) )
+    if( ( Main_Type == FORMAT_LE
+      || Main_Type == FORMAT_LX
+      || ( Main_Type == FORMAT_MZ
+      && ( Exec_Type == FORMAT_LE
+      || Exec_Type == FORMAT_LX ) ) )
       && exec_size >= 0x84U ) {
         data_pages = MGET_LE_U32( memory + stub_size + 0x80 );
-        MPUT_LE_32( memory + stub_size + 0x80,
-                      data_pages + (uint32_t)stub_size );
+        MPUT_LE_32( memory + stub_size + 0x80, data_pages + (uint32_t)stub_size );
     }
 
     output = fopen( tempname, "wb" );
