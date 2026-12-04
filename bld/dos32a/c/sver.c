@@ -53,6 +53,7 @@
 #include <stdlib.h>
 #include <stddef.h>
 #include <string.h>
+#include <stdarg.h>
 #include <typedefs.h>
 #include "owbanner.h"
 #include "common.h"
@@ -77,45 +78,54 @@
 #define _P9( x ) x, x, x, x, x, x, x, x, x
         void __far * const _mzpad[] = { _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ) };
 
-static void print_fatal_prefix( void )
+static void print_with_prefix( const char *prefix, const char *format, va_list arglist )
 {
-    printf( "SVER fatal: " );
+    printf( "%s", prefix );
+    vprintf( format, arglist );
+}
+static void print_fatal_prefix( const char *format, ... )
+{
+    va_list arglist;
+
+    va_start( arglist, format );
+    print_with_prefix( "SVER fatal: ", format, arglist );
+    va_end( arglist );
 }
 
-static void err_usage() {
-    print_fatal_prefix();
-    printf( "syntax is SV <execname.xxx>\n" );
+static void err_usage()
+{
+    print_fatal_prefix( "syntax is SV <execname.xxx>\n" );
     printf( "            use -h or -? to get more help\n" );
     exit( 1 );
 }
 
-static void err_open() {
-    print_fatal_prefix();
-    printf( "cannot open file \"%s\"\n", filename );
+static void err_open()
+{
+    print_fatal_prefix( "cannot open file \"%s\"\n", filename );
     exit( 1 );
 }
 
-static void err_read() {
-    print_fatal_prefix();
-    printf( "cannot read from file \"%s\"\n", filename );
+static void err_read()
+{
+    print_fatal_prefix( "cannot read from file \"%s\"\n", filename );
     exit( 1 );
 }
 
-static void err_seek() {
-    print_fatal_prefix();
-    printf( "error seeking in file \"%s\"\n", filename );
+static void err_seek()
+{
+    print_fatal_prefix( "error seeking in file \"%s\"\n", filename );
     exit( 1 );
 }
 
-static void err_format() {
-    print_fatal_prefix();
-    printf( "unsupported exec format in file \"%s\"\n", filename );
+static void err_format()
+{
+    print_fatal_prefix( "unsupported exec format in file \"%s\"\n", filename );
     exit( 1 );
 }
 
-static void err_extender() {
-    print_fatal_prefix();
-    printf( "\"%s\" is not a DOS/32A executable\n", filename );
+static void err_extender()
+{
+    print_fatal_prefix( "\"%s\" is not a DOS/32A executable\n", filename );
     exit( 1 );
 }
 

@@ -198,14 +198,26 @@ static void ShowModified()
     }
 }
 
-static void print_prefix( void )
+static void print_with_prefix( const char *prefix, const char *format, va_list arglist )
 {
-    printf( "SS/32A: " );
+    printf( "%s", prefix );
+    vprintf( format, arglist );
 }
-
-static void print_fatal_prefix( void )
+static void print_prefix( const char *format, ... )
 {
-    printf( "SS/32A fatal: " );
+    va_list arglist;
+
+    va_start( arglist, format );
+    print_with_prefix( "SS/32A: ", format, arglist );
+    va_end( arglist );
+}
+static void print_fatal_prefix( const char *format, ... )
+{
+    va_list arglist;
+
+    va_start( arglist, format );
+    print_with_prefix( "SS/32A fatal: ", format, arglist );
+    va_end( arglist );
 }
 
 /****************************************************************************/
@@ -229,8 +241,7 @@ void AskExit()
     VideoReset();
     if( keycode != ESC && keychar != 'n' && keychar != 'N' ) {
         if( WriteHeader( &id32 ) != 0 ) {
-            print_fatal_prefix();
-            printf( "could not write to file\n" );
+            print_fatal_prefix( "could not write to file\n" );
             exit( 1 );
         }
     }
@@ -243,8 +254,7 @@ void ApplyExit()
     CloseAllWindows();
     VideoReset();
     if( WriteHeader( &id32 ) != 0 ) {
-        print_fatal_prefix();
-        printf( "could not write to file\n" );
+        print_fatal_prefix( "could not write to file\n" );
         exit( 1 );
     }
     CloseFile();
@@ -667,8 +677,7 @@ static void ShowMemReq()
 
 static void print_usage( void )
 {
-    print_fatal_prefix();
-    printf(
+    print_fatal_prefix( "%s",
         "syntax is SS <execname.xxx> [config.d32 | command] [option]\n"
         "\n"
         "Commands:\n"
@@ -742,23 +751,19 @@ static void ArgInit( int argc, char *argv[] )
         n = ReadHeader( buf, &id32 );
     }
     if( n == 1 ) {
-        print_fatal_prefix();
-        printf( "cannot open file \"%s\"\n", argv[1] );
+        print_fatal_prefix( "cannot open file \"%s\"\n", argv[1] );
         exit( 1 );
     }
     if( n == 2 ) {
-        print_fatal_prefix();
-        printf( "cannot read from file \"%s\"\n", argv[1] );
+        print_fatal_prefix( "cannot read from file \"%s\"\n", argv[1] );
         exit( 1 );
     }
     if( n == 3 ) {
-        print_fatal_prefix();
-        printf( "unsupported executable format in file \"%s\"\n", argv[1] );
+        print_fatal_prefix( "unsupported executable format in file \"%s\"\n", argv[1] );
         exit( 1 );
     }
     if( id32.id != '23DI' ) {
-        print_fatal_prefix();
-        printf( "\"%s\" is not a DOS/32A executable\n", argv[1] );
+        print_fatal_prefix( "\"%s\" is not a DOS/32A executable\n", argv[1] );
         exit( 1 );
     }
     id32_old = id32;
@@ -771,11 +776,10 @@ static void ArgInit( int argc, char *argv[] )
               || opt_equals( p, "lock" ) ) {
                 id32.dos32a_misc2 = ( ( id32.dos32a_misc2 & 0x3F ) | 0x40 );
                 if( WriteHeader( &id32 ) == 0 ) {
-                    print_prefix();
                     if( !silent ) {
-                        printf( "Configuration has been successfully locked!\n" );
+                        print_prefix( "Configuration has been successfully locked!\n" );
                     } else {
-                        printf( "Could not lock configuration!\n" );
+                        print_prefix( "Could not lock configuration!\n" );
                     }
                 }
                 CloseFile();
@@ -784,11 +788,10 @@ static void ArgInit( int argc, char *argv[] )
               || opt_equals( p, "unlock" ) ) {
                 id32.dos32a_misc2 = ( ( id32.dos32a_misc2 & 0x3F ) & 0xBF );
                 if( WriteHeader( &id32 ) == 0 ) {
-                    print_prefix();
                     if( !silent ) {
-                        printf( "Configuration has been successfully unlocked!\n" );
+                        print_prefix( "Configuration has been successfully unlocked!\n" );
                     } else {
-                        printf( "Could not unlock configuration!\n" );
+                        print_prefix( "Could not unlock configuration!\n" );
                     }
                 }
                 CloseFile();
@@ -801,8 +804,7 @@ static void ArgInit( int argc, char *argv[] )
             }
         }
         if( ( id32.dos32a_misc2 & 0x40 ) == 0x40 ) {
-            print_prefix();
-            printf( "Configuration in file \"%s\" is locked!\n", buf );
+            print_prefix( "Configuration in file \"%s\" is locked!\n", buf );
             exit( 0 );
         }
 
@@ -832,30 +834,25 @@ static void ArgInit( int argc, char *argv[] )
                 n = 1;
             }
             if( n != 0 ) {
-                print_fatal_prefix();
-                printf( "cannot read configuration file \"%s\"\n", argv[2] );
+                print_fatal_prefix( "cannot read configuration file \"%s\"\n", argv[2] );
                 exit( 1 );
             }
             if( id32.id != '23DI' ) {
-                print_fatal_prefix();
-                printf( "\"%s\" is not a DOS/32A configuration file\n", argv[2] );
+                print_fatal_prefix( "\"%s\" is not a DOS/32A configuration file\n", argv[2] );
                 exit( 1 );
             }
             id32.dos32a_misc2 = ( ( id32.dos32a_misc2 & 0x3F ) | ( id32_old.dos32a_misc2 & 0xC0 ) );
             if( WriteHeader( &id32 ) != 0 ) {
-                print_fatal_prefix();
-                printf( "could not configure file \"%s\"\n", buf );
+                print_fatal_prefix( "could not configure file \"%s\"\n", buf );
                 exit( 1 );
             }
             CloseFile();
             if( !silent ) {
-                print_prefix();
-                printf( "File \"%s\" has been successfully configured\n", buf );
+                print_prefix( "File \"%s\" has been successfully configured\n", buf );
             }
             exit( 0 );
         } else {
-            print_fatal_prefix();
-            printf( "cannot open configuration file \"%s\"\n", argv[2] );
+            print_fatal_prefix( "cannot open configuration file \"%s\"\n", argv[2] );
             exit( 1 );
         }
     }

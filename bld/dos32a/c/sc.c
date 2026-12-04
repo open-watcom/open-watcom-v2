@@ -56,13 +56,12 @@
 
 #define VERSION     "9.1.2"
 
+#define XSTR(s)     # s
+
         char   *bindname = "SB.EXE";
         char   *tempname1 = "$$SC32$$.111";
         char   *tempname2 = "$$SC32$$.222";
         char   *titlename = "OEMTITLE.INF";
-        char   *execstyle[] = { "LE", "LX", "LC", "PE", "PMW1" };
-        char   *stubnames[] = { "DOS32A.EXE", "STUB32A.EXE", "STUB32C.EXE" };
-        char   *encodetype[] = { "Encoded", "Stored" };
         char    dos32aenv[512];
         char    dos32apath[512];
 
@@ -70,13 +69,12 @@
         char    oldfilename[80];
         char    newfilename[80];
         char    inffilename[80];
-        int     Exec_Type = -1;
+file_format     Exec_Type = -1;
 
         int     execargn = 1;
         int     oldfilesize = 0;
         int     newfilesize = 0;
 
-        int     bindtype = 0;
         bool    bind = true;
         bool    smart = true;           // auto-encode depending on size
         bool    strip = true;           // chop off post-zeroes
@@ -88,7 +86,30 @@
         bool    silent = true;
         bool    nocount = false;
 
+static extender_type    bindtype = EXTENDER_DOS32A;
 
+static char     *execstyle[] = {
+    "UNKNOWN",
+    #define pick(e) XSTR( e ),
+    FORMATS( pick )
+    #undef pick
+};
+static char     *stubnames[] = {
+    "UNKNOWN",
+    #define pick(e,i,f,o) XSTR( f ),
+    EXTENDERS( pick )
+    #undef pick
+};
+static char     *sb_options[] = {
+    "UNKNOWN",
+    #define pick(e,i,f,o) XSTR( o ),
+    EXTENDERS( pick )
+    #undef pick
+};
+static char     *encodetype[] = {
+    "Encoded",
+    "Stored"
+};
 
 /****************************************************************************/
 static void DeleteTempFiles()
@@ -98,114 +119,127 @@ static void DeleteTempFiles()
     remove( tempname1 );
     remove( tempname2 );
 }
-static void print_prefix( void )
+static void print_with_prefix( const char *prefix, const char *format, va_list arglist )
 {
-    printf( "SC/32A: " );
+    printf( "%s", prefix );
+    vprintf( format, arglist );
 }
-static void print_fatal_prefix( void )
+static void print_prefix( const char *format, ... )
 {
-    printf( "SC/32A fatal: " );
+    va_list arglist;
+
+    va_start( arglist, format );
+    print_with_prefix( "SC/32A: ", format, arglist );
+    va_end( arglist );
 }
-static void err_open( char *str ) {
-    print_fatal_prefix();
-    printf( "cannot open file \"%s\"\n", str );
+static void print_fatal_prefix( const char *format, ... )
+{
+    va_list arglist;
+
+    va_start( arglist, format );
+    print_with_prefix( "SC/32A fatal: ", format, arglist );
+    va_end( arglist );
+}
+static void err_open( char *str )
+{
+    print_fatal_prefix( "cannot open file \"%s\"\n", str );
     DeleteTempFiles();
     exit( 1 );
 }
-static void err_seek( char *str ) {
-    print_fatal_prefix();
-    printf( "error seeking in file \"%s\"\n", str );
+static void err_seek( char *str )
+{
+    print_fatal_prefix( "error seeking in file \"%s\"\n", str );
     DeleteTempFiles();
     exit( 1 );
 }
-static void err_read( char *str ) {
-    print_fatal_prefix();
-    printf( "error reading from file \"%s\"\n", str );
+static void err_read( char *str )
+{
+    print_fatal_prefix( "error reading from file \"%s\"\n", str );
     DeleteTempFiles();
     exit( 1 );
 }
-static void err_write( char *str ) {
-    print_fatal_prefix();
-    printf( "error writing to file \"%s\"\n", str );
+static void err_write( char *str )
+{
+    print_fatal_prefix( "error writing to file \"%s\"\n", str );
     DeleteTempFiles();
     exit( 1 );
 }
-static void err_temp( char *str ) {
-    print_fatal_prefix();
-    printf( "error creating temp file \"%s\"\n", str );
+static void err_temp( char *str )
+{
+    print_fatal_prefix( "error creating temp file \"%s\"\n", str );
     DeleteTempFiles();
     exit( 1 );
 }
-static void err_mem() {
-    print_fatal_prefix();
-    printf( "not enough extended memory\n" );
+static void err_mem()
+{
+    print_fatal_prefix( "not enough extended memory\n" );
     DeleteTempFiles();
     exit( 1 );
 }
-static void err_support( char *str ) {
-    print_fatal_prefix();
-    printf( "unsupported exec format in file \"%s\"\n", str );
+static void err_support( char *str )
+{
+    print_fatal_prefix( "unsupported exec format in file \"%s\"\n", str );
     DeleteTempFiles();
     exit( 1 );
 }
-static void err_arg( char *str ) {
-    print_fatal_prefix();
-    printf( "invalid or misplaced command or option \"%s\"\n", str );
+static void err_arg( char *str )
+{
+    print_fatal_prefix( "invalid or misplaced command or option \"%s\"\n", str );
     DeleteTempFiles();
     exit( 1 );
 }
-static void err_nosb( void ) {
-    print_fatal_prefix();
-    printf( "cannot spawn SUNSYS Bind Utility \"%s\"\n", bindname );
+static void err_nosb( void )
+{
+    print_fatal_prefix( "cannot spawn SUNSYS Bind Utility \"%s\"\n", bindname );
     DeleteTempFiles();
     exit( 1 );
 }
-static void err_formlc( char *str ) {
-    print_fatal_prefix();
-    printf( "application \"%s\" is already LC-encoded\n", str );
+static void err_formlc( char *str )
+{
+    print_fatal_prefix( "application \"%s\" is already LC-encoded\n", str );
     DeleteTempFiles();
     exit( 1 );
 }
-static void err_formpe( char *str ) {
-    print_fatal_prefix();
-    printf( "compression of PE-style application \"%s\" is not supported\n", str );
+static void err_formpe( char *str )
+{
+    print_fatal_prefix( "compression of PE-style application \"%s\" is not supported\n", str );
     DeleteTempFiles();
     exit( 1 );
 }
-static void err_formpmw1( char *str ) {
-    print_fatal_prefix();
-    printf( "cannot compress PMW1-compressed application \"%s\"\n", str );
+static void err_formpmw1( char *str )
+{
+    print_fatal_prefix( "cannot compress PMW1-compressed application \"%s\"\n", str );
     DeleteTempFiles();
     exit( 1 );
 }
-static void err_linker( char *str ) {
-    print_fatal_prefix();
-    printf( "application \"%s\" was incorrectly linked\n", str );
+static void err_linker( char *str )
+{
+    print_fatal_prefix( "application \"%s\" was incorrectly linked\n", str );
     DeleteTempFiles();
     exit( 1 );
 }
-static void err_lcobjhdr( char *str ) {
-    print_fatal_prefix();
-    printf( "overflow in object header when encoding \"%s\"\n", str );
+static void err_lcobjhdr( char *str )
+{
+    print_fatal_prefix( "overflow in object header when encoding \"%s\"\n", str );
     DeleteTempFiles();
     exit( 1 );
 }
-static void err_objects( char *str ) {
-    print_fatal_prefix();
-    printf( "too many Objects in application \"%s\"\n", str );
+static void err_objects( char *str )
+{
+    print_fatal_prefix( "too many Objects in application \"%s\"\n", str );
     DeleteTempFiles();
     exit( 1 );
 }
-static void err_relocator( int n ) {
-    print_fatal_prefix();
-    printf( "an error (#%04X) had occured while preprocessing exec\n", n );
+static void err_relocator( int n )
+{
+    print_fatal_prefix( "an error (#%04X) had occured while preprocessing exec\n", n );
     DeleteTempFiles();
     exit( 1 );
 }
 #if 0
-static void err_environment( void ) {
-    print_fatal_prefix();
-    printf( "DOS/32A environment variable is not set up properly\n" );
+static void err_environment( void )
+{
+    print_fatal_prefix( "DOS/32A environment variable is not set up properly\n" );
     printf( "You need to reinstall DOS/32 Advanced DOS Extender on this computer\n" );
     exit( 1 );
 }
@@ -215,16 +249,13 @@ static void err_environment( void ) {
 static void Print( char *format, ... )
 {
     va_list arglist;
-    char buffer[1024];
 
     if( !quiet ) {
         va_start( arglist, format );
-        vsprintf( buffer, format, arglist );
-        printf( buffer );
+        vprintf( format, arglist );
         va_end( arglist );
     }
 }
-
 
 static void print_banner()
 {
@@ -237,33 +268,35 @@ static void print_banner()
 
 static void print_usage( void )
 {
-    print_fatal_prefix();
-    Print(
-        "syntax is SC [commands] [options] <execname.xxx>\n"
-        "\n"
-        "Commands:\n"
-        "---------\n"
-        "/B                 Bind DOS/32A to produced LC Executable\n"
-        "/BS                Bind STUB/32A to produced LC Executable\n"
-        "/BC                Bind STUB/32C to produced LC Executable\n"
-        "/U                 Produce Unbound Linear Compressed Executable\n"
-        "\n"
-        "Options:\n"
-        "--------\n"
-        "/D                 Turn off all optimization features\n"
-        "/DA                Disable Advanced preprocessing of Executable\n"
-        "/DE                Disable Encoding of LC Executable (no compression)\n"
-        "/DR                Disable Removing of post-zero areas from Executable\n"
-        "/DS                Disable Smart Encoding when compressing Executable\n"
-        "/V[0|1|2]          Verbose mode (displays additional information)\n"
-        "/Q                 Quiet mode (partially disables console output)\n"
-        "/S                 Silent mode (totally disables console output)\n"
-        "/H or /?           This help\n"
-    );
+    if( !quiet ) {
+        print_fatal_prefix( "%s",
+            "syntax is SC [commands] [options] <execname.xxx>\n"
+            "\n"
+            "Commands:\n"
+            "---------\n"
+            "/B                 Bind DOS/32A to produced LC Executable\n"
+            "/BS                Bind STUB/32A to produced LC Executable\n"
+            "/BC                Bind STUB/32C to produced LC Executable\n"
+            "/U                 Produce Unbound Linear Compressed Executable\n"
+            "\n"
+            "Options:\n"
+            "--------\n"
+            "/D                 Turn off all optimization features\n"
+            "/DA                Disable Advanced preprocessing of Executable\n"
+            "/DE                Disable Encoding of LC Executable (no compression)\n"
+            "/DR                Disable Removing of post-zero areas from Executable\n"
+            "/DS                Disable Smart Encoding when compressing Executable\n"
+            "/V[0|1|2]          Verbose mode (displays additional information)\n"
+            "/Q                 Quiet mode (partially disables console output)\n"
+            "/S                 Silent mode (totally disables console output)\n"
+            "/H or /?           This help\n"
+        );
+    }
 }
 
 /****************************************************************************/
-static void ArgInit( int argc, char *argv[] ) {
+static void ArgInit( int argc, char *argv[] )
+{
     int n;
     const char *p;
 
@@ -276,13 +309,13 @@ static void ArgInit( int argc, char *argv[] ) {
                 p++;
                 if( opt_equals( p, "bs" ) ) {
                     execargn++;
-                    bindtype = 1;
+                    bindtype = EXTENDER_STUB32A;
                 } else if( opt_equals( p, "bc" ) ) {
                     execargn++;
-                    bindtype = 2;
+                    bindtype = EXTENDER_STUB32C;
                 } else if( opt_equals( p, "b" ) ) {
                     execargn++;
-                    bindtype = 0;
+                    bindtype = EXTENDER_DOS32A;
                 } else if( opt_equals( p, "u" ) ) {
                     execargn++;
                     bind = false;
@@ -361,37 +394,40 @@ static void OpenExec()
         }
     }
 }
+
 static void CloseExec()
 {
     close_exec();
 }
+
 static void CreateTemp()
 {
     if( create_temp() == -1 ) {
         err_temp( tempname2 );
     }
 }
-static int FindExecType()
-{
-    int n;
 
-    n = get_exec_type();
-    if( n == -1 ) {
+static file_format FindExecType()
+{
+    file_format     filefmt;
+
+    filefmt = get_exec_type();
+    if( filefmt == -1 ) {
         err_read( tempname1 );
     }
-    if( n == -2 ) {
+    if( filefmt == -2 ) {
         err_support( oldfilename );
     }
-    if( n == 3 ) {
+    if( filefmt == FORMAT_LC ) {
         err_formlc( oldfilename );
     }
-    if( n == 4 ) {
+    if( filefmt == FORMAT_PE ) {
         err_formpe( oldfilename );
     }
-    if( n == 5 ) {
+    if( filefmt == FORMAT_PMW1 ) {
         err_formpmw1( oldfilename );
     }
-    return( n );
+    return( filefmt );
 }
 
 
@@ -651,23 +687,14 @@ static void BindExec()
     char tempname[128];             // passed as *argv[0]
     char tempparm[128];             // -UN name of file
     char tempparm2[128];            // -BN name of file
-    char temptype[8];               // action type, either "-R" or "-RS"
 
     const char *path = temppath;
     const char *arg0 = bindname;
-    const char *arg1 = temptype;
+    const char *arg1 = sb_options[bindtype];
     const char *arg2 = "/S";
     const char *arg3 = tempparm;
     const char *arg4 = tempparm2;
     const char *arg5 = tempname2;
-
-    if( bindtype == 0 ) {
-        strcpy( temptype, "/R" );
-    } else if( bindtype == 1 ) {
-        strcpy( temptype, "/RS" );
-    } else if( bindtype == 2 ) {
-        strcpy( temptype, "/RC" );
-    }
 
     strcpy( temppath, bindname );
     strcpy( tempname, bindname );
@@ -823,7 +850,7 @@ void main( int argc, char *argv[] )
     if( !verbose ) {
         Print( "+ Unbinding Exec     :   Ok.\n" );
     } else {
-        Print( "+ Unbinding Exec     :   Ok.  (%s-style)\n", execstyle[Exec_Type - 1] );
+        Print( "+ Unbinding Exec     :   Ok.  (%s-style)\n", execstyle[Exec_Type] );
     }
     CloseExec();
 
@@ -864,12 +891,11 @@ void main( int argc, char *argv[] )
     DeleteTempFiles();
 
     if( !quiet ) {
-        printf( "\n  Original Exec Stats:   \"%s\", %s-style, %d bytes\n", oldfilename, execstyle[Exec_Type - 1], oldfilesize );
-        printf( "Compressed Exec Stats:   \"%s\", %s-style, %d bytes   (%1.1f%%)\n", newfilename, execstyle[2], newfilesize, (float)( newfilesize + 0.01 ) / (float)( oldfilesize + 0.01 ) * 100 );
+        printf( "\n  Original Exec Stats:   \"%s\", %s-style, %d bytes\n", oldfilename, execstyle[Exec_Type], oldfilesize );
+        printf( "Compressed Exec Stats:   \"%s\", %s-style, %d bytes   (%1.1f%%)\n", newfilename, execstyle[FORMAT_LC], newfilesize, (float)( newfilesize + 0.01 ) / (float)( oldfilesize + 0.01 ) * 100 );
     } else {
         if( !silent ) {
-            print_prefix();
-            printf( "File \"%s\" has been successfully compressed\n", oldfilename );
+            print_prefix( "File \"%s\" has been successfully compressed\n", oldfilename );
         }
     }
     exit( 0 );

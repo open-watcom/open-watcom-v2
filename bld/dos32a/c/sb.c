@@ -87,102 +87,113 @@
         bool    unbind_name = false;
 
 
-
-
 /****************************************************************************/
-static void print_prefix( void )
+static void print_with_prefix( const char *prefix, const char *format, va_list arglist )
 {
-    printf( "SB/32A: " );
+    printf( "%s", prefix );
+    vprintf( format, arglist );
 }
-static void print_fatal_prefix( void )
+static void print_prefix( const char *format, ... )
 {
-    printf( "SB/32A fatal: " );
+    va_list arglist;
+
+    va_start( arglist, format );
+    print_with_prefix( "SB/32A: ", format, arglist );
+    va_end( arglist );
 }
-static void err_open( const char *str ) {
-    print_fatal_prefix();
-    printf( "cannot open file \"%s\"\n", str );
+static void print_fatal_prefix( const char *format, ... )
+{
+    va_list arglist;
+
+    va_start( arglist, format );
+    print_with_prefix( "SB/32A fatal: ", format, arglist );
+    va_end( arglist );
+}
+static void err_open( const char *str )
+{
+    print_fatal_prefix( "cannot open file \"%s\"\n", str );
     exit( 1 );
 }
-static void err_rdonly( const char *str ) {
-    print_fatal_prefix();
-    printf( "cannot open Read-Only file \"%s\"\n", str );
+static void err_rdonly( const char *str )
+{
+    print_fatal_prefix( "cannot open Read-Only file \"%s\"\n", str );
     exit( 1 );
 }
-static void err_seek( const char *str ) {
-    print_fatal_prefix();
-    printf( "error seeking in file \"%s\"\n", str );
+static void err_seek( const char *str )
+{
+    print_fatal_prefix( "error seeking in file \"%s\"\n", str );
     exit( 1 );
 }
-static void err_read( const char *str ) {
-    print_fatal_prefix();
-    printf( "error reading from file \"%s\"\n", str );
+static void err_read( const char *str )
+{
+    print_fatal_prefix( "error reading from file \"%s\"\n", str );
     exit( 1 );
 }
-static void err_support( const char *str ) {
-    print_fatal_prefix();
-    printf( "unsupported exec format in file \"%s\"\n", str );
+static void err_support( const char *str )
+{
+    print_fatal_prefix( "unsupported exec format in file \"%s\"\n", str );
     exit( 1 );
 }
-static void err_dest( const char *str ) {
-    print_fatal_prefix();
-    printf( "destination file \"%s\" already exists\n", str );
+static void err_dest( const char *str )
+{
+    print_fatal_prefix( "destination file \"%s\" already exists\n", str );
     exit( 1 );
 }
-static void err_mem( const char *str ) {
-    print_fatal_prefix();
-    printf( "not enough memory to load file \"%s\"\n", str );
+static void err_mem( const char *str )
+{
+    print_fatal_prefix( "not enough memory to load file \"%s\"\n", str );
     exit( 1 );
 }
-static void err_crtmp( void ) {
-    print_fatal_prefix();
-    printf( "error creating temp file\n" );
+static void err_crtmp( void )
+{
+    print_fatal_prefix( "error creating temp file\n" );
     exit( 1 );
 }
-static void err_wrtmp( void ) {
-    print_fatal_prefix();
-    printf( "error writing to temp file\n" );
+static void err_wrtmp( void )
+{
+    print_fatal_prefix( "error writing to temp file\n" );
     exit( 1 );
 }
-static void err_rdstub( void ) {
-    print_fatal_prefix();
-    printf( "error reading from stub file\n" );
+static void err_rdstub( void )
+{
+    print_fatal_prefix( "error reading from stub file\n" );
     exit( 1 );
 }
-static void err_invstub( void ) {
-    print_fatal_prefix();
-    printf( "invalid stub file format\n" );
+static void err_invstub( void )
+{
+    print_fatal_prefix( "invalid stub file format\n" );
     exit( 1 );
 }
-static void err_nod32a( void ) {
-    print_fatal_prefix();
-    printf( "cannot find file \"DOS32A.EXE\"\n" );
+static void err_nod32a( void )
+{
+    print_fatal_prefix( "cannot find file \"DOS32A.EXE\"\n" );
     exit( 1 );
 }
-static void err_nostub( const char *str ) {
-    print_fatal_prefix();
-    printf( "cannot find file \"%s\"\n", str );
+static void err_nostub( const char *str )
+{
+    print_fatal_prefix( "cannot find file \"%s\"\n", str );
     exit( 1 );
 }
-static void err_arg( const char *str ) {
-    print_fatal_prefix();
-    printf( "invalid or misplaced command or option \"%s\"\n", str );
+static void err_arg( const char *str )
+{
+    print_fatal_prefix( "invalid or misplaced command or option \"%s\"\n", str );
     exit( 1 );
 }
-static void err_sameact( void ) {
-    print_fatal_prefix();
-    printf( "cannot Bind and Unbind at the same time\n" );
+static void err_sameact( void )
+{
+    print_fatal_prefix( "cannot Bind and Unbind at the same time\n" );
     exit( 1 );
 }
 
 #if 0
-static void err_nullname( void ) {
-    print_fatal_prefix();
-    printf( "you must specify a file name with /BN or /UN options\n" );
+static void err_nullname( void )
+{
+    print_fatal_prefix( "you must specify a file name with /BN or /UN options\n" );
     exit( 1 );
 }
-static void err_environment( void ) {
-    print_fatal_prefix();
-    printf( "DOS/32A environment variable is not set up properly\n" );
+static void err_environment( void )
+{
+    print_fatal_prefix( "DOS/32A environment variable is not set up properly\n" );
     printf( "You need to reinstall DOS/32 Advanced DOS Extender on this computer\n" );
     exit( 1 );
 }
@@ -199,12 +210,10 @@ static void CheckEnvironment()
 static void Print( const char *format, ... )
 {
     va_list arglist;
-    char buffer[1024];
 
     if( !quiet ) {
         va_start( arglist, format );
-        vsprintf( buffer, format, arglist );
-        printf( buffer );
+        vprintf( format, arglist );
         va_end( arglist );
     }
 }
@@ -220,29 +229,30 @@ static void print_banner( void )
 
 static void print_usage( void )
 {
-    print_fatal_prefix();
-    Print(
-        "syntax is SB [commands] [options] <execname.xxx>\n"
-        "\n"
-        "Commands:\n"
-        "---------\n"
-        "/B                 Bind DOS/32A to Linear Executable\n"
-        "/BS                Bind STUB/32A to Linear Executable\n"
-        "/BC                Bind STUB/32C to Linear Executable\n"
-        "/R                 Replace existing Stub/Extender with DOS/32A\n"
-        "/RS                Replace existing Stub/Extender with STUB/32A\n"
-        "/RC                Replace existing Stub/Extender with STUB/32C\n"
-        "/U                 Unbind Linear Executable from the existing Stub\n"
-        "\n"
-        "Options:\n"
-        "--------\n"
-        "/BNfilename.xxx    Specify destination file name when Binding\n"
-        "/UNfilename.xxx    Specify destination file name when Unbinding\n"
-        "/O                 Unconditionally Overwrite existing files\n"
-        "/Q                 Quiet mode (partially disables console output)\n"
-        "/S                 Silent mode (totally disables console output)\n"
-        "/H or /?           This help\n"
-    );
+    if( !quiet ) {
+        print_fatal_prefix( "%s",
+            "syntax is SB [commands] [options] <execname.xxx>\n"
+            "\n"
+            "Commands:\n"
+            "---------\n"
+            "/B                 Bind DOS/32A to Linear Executable\n"
+            "/BS                Bind STUB/32A to Linear Executable\n"
+            "/BC                Bind STUB/32C to Linear Executable\n"
+            "/R                 Replace existing Stub/Extender with DOS/32A\n"
+            "/RS                Replace existing Stub/Extender with STUB/32A\n"
+            "/RC                Replace existing Stub/Extender with STUB/32C\n"
+            "/U                 Unbind Linear Executable from the existing Stub\n"
+            "\n"
+            "Options:\n"
+            "--------\n"
+            "/BNfilename.xxx    Specify destination file name when Binding\n"
+            "/UNfilename.xxx    Specify destination file name when Unbinding\n"
+            "/O                 Unconditionally Overwrite existing files\n"
+            "/Q                 Quiet mode (partially disables console output)\n"
+            "/S                 Silent mode (totally disables console output)\n"
+            "/H or /?           This help\n"
+        );
+    }
 }
 
 static void ArgInit( int argc, char *argv[] )
@@ -715,15 +725,13 @@ int main( int argc, char *argv[] )
     if( bind ) {
         BindExec( argv );
         if( !silent ) {
-            print_prefix();
-            printf( "File \"%s\" has been successfully bound\n", filename );
+            print_prefix( "File \"%s\" has been successfully bound\n", filename );
         }
     } else if( filefmt == FORMAT_MZ ) {
         if( unbind ) {
             UnbindExec( argv );
             if( !silent ) {
-                print_prefix();
-                printf( "File \"%s\" has been successfully unbound\n", filename );
+                print_prefix( "File \"%s\" has been successfully unbound\n", filename );
             }
         }
     }
