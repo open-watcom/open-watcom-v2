@@ -351,23 +351,6 @@ static void ArgInit( int argc, char *argv[] ) {
 
 
 /****************************************************************************/
-static void CopyFile( char *f1, char *f2 ) {
-    int c;
-    FILE *src;
-    FILE *dest;
-
-    remove( f2 );
-    if( ( src = fopen( f1, "rb" ) ) != NULL ) {
-        if( ( dest = fopen( f2, "wb" ) ) != NULL ) {
-            while( ( c = fgetc( src ) ) != EOF ) {
-                fputc( c, dest );
-            }
-            fclose( dest );
-        }
-        fclose( src );
-    }
-}
-
 static void OpenExec()
 {
     if( open_exec( tempname1 ) == -1 ) {
@@ -478,7 +461,7 @@ static void CreateLCObjects()
         c = app_obj_seekattr[obj] ? '*' : ' ';
 
         if( !quiet ) {
-            printf( "[û]  " );
+            printf( "[âˆš]  " );
             if( !verbose ) {
                 printf( "(%1.1f%%)\n", ( (float)( obj_new_size + 0.01 ) / (float)( obj_old_size + 0.01 ) ) * 100 );
             } else {
@@ -514,7 +497,7 @@ static void CreateLCFixups()
     }
 
     if( !quiet ) {
-        printf( "[û]  " );
+        printf( "[âˆš]  " );
         if( !verbose ) {
             printf( "(%1.1f%%)\n", ( (float)( obj_new_size + 0.01 ) / (float)( obj_old_size + 0.01 ) ) * 100 );
         } else {
