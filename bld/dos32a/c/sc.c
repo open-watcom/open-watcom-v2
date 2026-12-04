@@ -49,9 +49,10 @@
  *
  */
 
+#include "common.h"
 #include "sc.h"
 #include "owbanner.h"
-#include "common.h"
+
 
 #define VERSION     "9.1.2"
 
@@ -800,27 +801,6 @@ static void CheckEnvironment()
 }
 #endif
 
-static void copy_file( char *f1, char *f2 )
-{
-    int c;
-    FILE *src;
-    FILE *dest;
-
-    if( ( f1[1] != ':' ) && ( f2[1] != ':' ) ) {
-        rename( f1, f2 );
-        return;
-    }
-    if( ( src = fopen( f1, "rb" ) ) != NULL ) {
-        if( ( dest = fopen( f2, "wb" ) ) != NULL ) {
-            while( ( c = fgetc( src ) ) != EOF ) {
-                fputc( c, dest );
-            }
-            fclose( dest );
-        }
-        fclose( src );
-    }
-}
-
 /****************************************************************************/
 void main( int argc, char *argv[] )
 {
@@ -876,7 +856,7 @@ void main( int argc, char *argv[] )
         }
     } else {
         remove( newfilename );
-        copy_file( tempname2, newfilename );
+        CopyFile( tempname2, newfilename );
         remove( tempname2 );
 
     }

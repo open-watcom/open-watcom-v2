@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include "common.h"
 #include "sbind.h"
 #include "watcom.h"
 

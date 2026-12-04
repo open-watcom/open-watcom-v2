@@ -49,8 +49,10 @@
  *
  */
 
+#include "common.h"
 #include "sb.h"
 #include "owbanner.h"
+
 
 #define VERSION     "9.1.2"
 
@@ -449,28 +451,6 @@ static void CheckIfExists( const char *name )
 }
 
 
-static void copy_file( const char *f1, const char *f2 )
-{
-    int c;
-    FILE *src;
-    FILE *dest;
-
-    if( ( f1[1] != ':' ) && ( f2[1] != ':' ) ) {
-        rename( f1, f2 );
-        return;
-    }
-
-    if( ( src = fopen( f1, "rb" ) ) != NULL ) {
-        if( ( dest = fopen( f2, "wb" ) ) != NULL ) {
-            while( ( c = fgetc( src ) ) != EOF ) {
-                fputc( c, dest );
-            }
-            fclose( dest );
-        }
-        fclose( src );
-    }
-}
-
 static void UnbindExec( char *argv[] )
 {
     int n;
@@ -498,7 +478,7 @@ static void UnbindExec( char *argv[] )
     }
 
     remove( newname );
-    copy_file( tempname, newname );
+    CopyFile( tempname, newname );
     remove( tempname );
 
     oldfilesize = GetFileSize( newname );
@@ -589,7 +569,7 @@ static void BindExec( char *argv[] )
     }
 
     remove( newname2 );
-    copy_file( tempname, newname2 );
+    CopyFile( tempname, newname2 );
     remove( tempname );
 
     newfilesize = GetFileSize( newname2 );

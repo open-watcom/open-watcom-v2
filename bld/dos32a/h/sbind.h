@@ -52,7 +52,6 @@
 #define SBIND_H_INCLUDED
 
 #include <stdio.h>
-#include "common.h"
 
 
 extern file_format  Main_Type;
