@@ -157,6 +157,7 @@ static void CheckVersion()
         GetKey();
         CloseWindow();
         DiscardExit();
+        exit( 0 );
     }
 }
 #endif
@@ -247,7 +248,6 @@ void ApplyExit()
         exit( 1 );
     }
     CloseFile();
-    exit( 0 );
 }
 
 void DiscardExit()
@@ -255,7 +255,6 @@ void DiscardExit()
     CloseAllWindows();
     VideoReset();
     CloseFile();
-    exit( 0 );
 }
 
 static void RestoreDefaults()
@@ -864,7 +863,7 @@ static void ArgInit( int argc, char *argv[] )
     extn_type = GetExtenderType();
 }
 
-void main( int argc, char *argv[] )
+int main( int argc, char *argv[] )
 {
     //        int n;
 
@@ -880,46 +879,45 @@ void main( int argc, char *argv[] )
     ShowMemory();
     //      CheckVersion();
     ValidateConfig();
-
-l1:
-    ShowMemory();
-    SelectMainMenu();
-l2:
-    switch( mainmenu_sel ) {
-    case 0:
-        ShowKernelMenu();
-        if( keycode == F2 ) {
-            ShowMemory();
-            mainmenu_sel = 1;
-            goto l2;
-        } else {
+    for( ;; ) {
+        ShowMemory();
+        SelectMainMenu();
+        for( ;; ) {
+            switch( mainmenu_sel ) {
+            case 0:
+                ShowKernelMenu();
+                if( keycode == F2 ) {
+                    ShowMemory();
+                    mainmenu_sel = 1;
+                    continue;
+                }
+                break;
+            case 1:
+                ShowExtenderMenu();
+                if( keycode == F1 ) {
+                    ShowMemory();
+                    mainmenu_sel = 0;
+                    continue;
+                }
+                break;
+            case 2:
+                CreateConfig();
+                break;
+            case 3:
+                RestoreConfig();
+                break;
+            case 4:
+                id32 = id32_old;
+                ClearConfigName();
+                break;
+            case 5:
+                DiscardExit();
+                return( 0 );
+            case 6:
+                ApplyExit();
+                return( 0 );
+            }
             break;
         }
-    case 1:
-        ShowExtenderMenu();
-        if( keycode == F1 ) {
-            ShowMemory();
-            mainmenu_sel = 0;
-            goto l2;
-        } else {
-            break;
-        }
-    case 2:
-        CreateConfig();
-        break;
-    case 3:
-        RestoreConfig();
-        break;
-    case 4:
-        id32 = id32_old;
-        ClearConfigName();
-        break;
-    case 5:
-        DiscardExit();
-        break;
-    case 6:
-        ApplyExit();
-        break;
     }
-    goto l1;
 }

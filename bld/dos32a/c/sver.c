@@ -427,7 +427,7 @@ static void ShowOEMInfo() {
 
 
 /****************************************************************************/
-void main( int argc, char *argv[] )
+int main( int argc, char *argv[] )
 {
     const char  *p;
 
@@ -442,7 +442,7 @@ void main( int argc, char *argv[] )
         p++;
         if( opt_equals( p, "h" ) || opt_equals( p, "?" ) ) {
             print_usage();
-            exit( 0 );
+            return( 0 );
         }
     }
     strcpy( filename, argv[1] );
@@ -455,7 +455,7 @@ void main( int argc, char *argv[] )
     ShowApplicationName();
     ShowExtenderVersion();
     ShowOEMInfo();
-
+    return( 0 );
 }
 
 
