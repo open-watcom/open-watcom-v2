@@ -13,31 +13,42 @@
 
 #include "bool.h"
 
+#define FORMATS(pickm) \
+    pickm( MZ ) \
+    pickm( BW ) \
+    pickm( LE ) \
+    pickm( LX ) \
+    pickm( LC ) \
+    pickm( PE ) \
+    pickm( PMW1 )
+
+#define EXTENDERS(pickm) \
+    pickm( DOS32A, DOS/32A, DOS32A.EXE ) \
+    pickm( STUB32C, STUB/32C, STUB32C.EXE ) \
+    pickm( STUB32A, STUB/32A, STUB32A.EXE ) \
+    pickm( DOS4G, DOS/4G, ) \
+    pickm( PMODEW, PMODE/W, )
+
 #define FORMAT_DATA_SIZE    4
 
 typedef enum {
     FORMAT_NONE     = -1,
     FORMAT_UNKNOWN  = 0,
-    FORMAT_MZ,
-    FORMAT_BW,
-    FORMAT_LE,
-    FORMAT_LX,
-    FORMAT_LC,
-    FORMAT_PE,
-    FORMAT_PMW1
+    #define pick(e) FORMAT_##e,
+    FORMATS( pick )
+    #undef pick
 } file_format;
 
 typedef enum {
     EXTENDER_NONE    = -1,
     EXTENDER_UNKNOWN = 0,
-    EXTENDER_DOS32A,
-    EXTENDER_STUB32C,
-    EXTENDER_STUB32A,
-    EXTENDER_DOS4G,
-    EXTENDER_PMODEW,
+    #define pick(e,s,f) EXTENDER_##e,
+    EXTENDERS( pick )
+    #undef pick
 } extender_type;
 
 extern file_format  identify_format( const unsigned char *data );
 extern bool         opt_equals( const char *arg, const char *name );
 extern bool         opt_equals_value( const char **arg, const char *prefix );
 extern long         GetFileSize( const char *name );
+extern long         GetFpSize( FILE *fp );

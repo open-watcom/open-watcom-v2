@@ -80,11 +80,26 @@ long GetFileSize( const char *name )
     if( fp != NULL ) {
         if( fseek( fp, 0L, SEEK_END ) == 0 ) {
             size = ftell( fp );
-            if( size < 0 ) {
+            if( size == -1 ) {
                 size = 0;
             }
         }
         fclose( fp );
     }
     return( size );
+}
+
+long GetFpSize( FILE *fp )
+{
+    long    size;
+
+    if( fseek( fp, 0L, SEEK_END ) == 0 ) {
+        size = ftell( fp );
+        if( size != -1L ) {
+            if( fseek( fp, 0L, SEEK_SET ) == 0 ) {
+                return( size );
+            }
+        }
+    }
+    return( -1 );
 }
