@@ -11,6 +11,7 @@
 ****************************************************************************/
 
 
+#include <stdio.h>
 #include "bool.h"
 
 #define FORMATS(pickm) \
@@ -23,11 +24,11 @@
     pickm( PMW1 )
 
 #define EXTENDERS(pickm) \
-    pickm( DOS32A, DOS/32A, DOS32A.EXE ) \
-    pickm( STUB32C, STUB/32C, STUB32C.EXE ) \
-    pickm( STUB32A, STUB/32A, STUB32A.EXE ) \
-    pickm( DOS4G, DOS/4G, ) \
-    pickm( PMODEW, PMODE/W, )
+    pickm( DOS32A, DOS/32A, DOS32A.EXE, /R ) \
+    pickm( STUB32C, STUB/32C, STUB32C.EXE, /RC ) \
+    pickm( STUB32A, STUB/32A, STUB32A.EXE, /RS ) \
+    pickm( DOS4G, DOS/4G, , ) \
+    pickm( PMODEW, PMODE/W, , )
 
 #define FORMAT_DATA_SIZE    4
 
@@ -42,7 +43,7 @@ typedef enum {
 typedef enum {
     EXTENDER_NONE    = -1,
     EXTENDER_UNKNOWN = 0,
-    #define pick(e,s,f) EXTENDER_##e,
+    #define pick(e,s,f,o) EXTENDER_##e,
     EXTENDERS( pick )
     #undef pick
 } extender_type;
@@ -52,3 +53,5 @@ extern bool         opt_equals( const char *arg, const char *name );
 extern bool         opt_equals_value( const char **arg, const char *prefix );
 extern long         GetFileSize( const char *name );
 extern long         GetFpSize( FILE *fp );
+extern int          CopyFile( const char *src_name, const char *dst_name );
+

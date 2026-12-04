@@ -6,7 +6,7 @@
 *
 *  ========================================================================
 *
-* Description:  Open Watcom banner for DOS32A definition
+* Description:  Open Watcom global functions for DOS32A code
 *
 ****************************************************************************/
 
@@ -80,9 +80,6 @@ long GetFileSize( const char *name )
     if( fp != NULL ) {
         if( fseek( fp, 0L, SEEK_END ) == 0 ) {
             size = ftell( fp );
-            if( size == -1 ) {
-                size = 0;
-            }
         }
         fclose( fp );
     }
@@ -102,4 +99,41 @@ long GetFpSize( FILE *fp )
         }
     }
     return( -1 );
+}
+
+int CopyFile( const char *src_name, const char *dst_name )
+{
+    unsigned char   buffer[16384];
+    FILE            *src;
+    FILE            *dest;
+    size_t          count;
+    int             rc;
+
+    src = fopen( src_name, "rb" );
+    if( src == NULL ) {
+        return( -1 );
+    }
+    dest = fopen( dst_name, "wb" );
+    if( dest == NULL ) {
+        fclose( src );
+        return( -2 );
+    }
+
+    rc = 0;
+    while( (count = fread( buffer, 1, sizeof( buffer ), src )) != 0 ) {
+        if( fwrite( buffer, 1, count, dest ) != count ) {
+            rc = -2;
+            break;
+        }
+    }
+    if( ferror( src ) ) {
+        rc = -1;
+    }
+    if( fclose( src ) != 0 && rc == 0 ) {
+        rc = -1;
+    }
+    if( fclose( dest ) != 0 && rc == 0 ) {
+        rc = -2;
+    }
+    return( rc );
 }
