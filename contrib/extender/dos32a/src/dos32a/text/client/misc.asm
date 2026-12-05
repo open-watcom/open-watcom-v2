@@ -1145,12 +1145,7 @@ open_extrn_exec:
         inc     bx
         cmp     bx,di
         jb      @open_extrn_exec_1
-        mov     eax,4558452Eh
-        cmp     eax,[di-4]
-        jz      @open_extrn_exec_err
-        mov     eax,6578652Eh
-        cmp     eax,[di-4]
-        jz      @open_extrn_exec_err
+        mov     eax,4558452Eh           ; add ".EXE"
         mov     [di],eax
         mov     bptr [di+4],0
         call    dos_open_rdonly
