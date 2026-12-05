@@ -57,32 +57,32 @@
 
 #define VERSION     "9.1.2"
 
-char   *tempname2 = TEMPNAME2;
+char        *tempname2 = TEMPNAME2;
 
-char    dos32aenv[512];
-char    dos32apath[512];
+char        dos32aenv[512];
+char        dos32apath[512];
 
-char   *bufptr;
-char    oldfilename[80];
-char    newfilename[80];
-char    inffilename[80];
+char        *bufptr;
+char        oldfilename[80];
+char        newfilename[80];
+char        inffilename[80];
 
-file_format     Exec_Type = -1;
+file_format Exec_Type = -1;
 
-int     execargn = 1;
-int     oldfilesize = 0;
-int     newfilesize = 0;
+int         execargn = 1;
+int         oldfilesize = 0;
+int         newfilesize = 0;
 
-bool    bind = true;
-bool    smart = true;           // auto-encode depending on size
-bool    strip = true;           // chop off post-zeroes
-bool    encode = true;          // encode Objects
-bool    advanced = true;        // pre-relocate exec
-bool    verbose = false;
-bool    verbxtra = false;       // display extra info
-bool    quiet = false;
-bool    silent = true;
-bool    nocount = false;
+bool        bind = true;
+bool        smart = true;           // auto-encode depending on size
+bool        strip = true;           // chop off post-zeroes
+bool        encode = true;          // encode Objects
+bool        advanced = true;        // pre-relocate exec
+bool        verbose = false;
+bool        verbxtra = false;       // display extra info
+bool        quiet = false;
+bool        silent = true;
+bool        nocount = false;
 
 static extender_type    bindtype = EXTENDER_DOS32A;
 
@@ -549,37 +549,38 @@ static void AppendTitleFile()
     char *dirptr;
     char tempbuf[512];
     long size;
+    unsigned oem_size;
 
-    dirptr = inffilename - 1;
+    dirptr = inffilename;
     strcpy( inffilename, oldfilename );
     for( ptr = inffilename; *ptr != 0; ptr++ ) {
         if( *ptr == '\\' ) {
-            dirptr = ptr;
+            dirptr = ptr + 1;
         }
     }
-
-    *( dirptr + 1 ) = 0;
+    if( dirptr == inffilename )
+        *dirptr = 0;
     strcat( inffilename, TITLENAME );
 
     size = GetFileSize( inffilename );
     if( size == 0 || size > 512 ) {
         return;
     }
-
+    oem_size = size;
     if( ( fp = fopen( inffilename, "rb" ) ) != NULL ) {
         k = 0;
         Print( "+ Appending OEM Info :   " );
-        memset( tempbuf, 0, 512 );
-        if( fread( &tempbuf, 1, (size_t)size, fp ) != (size_t)size ) {
+        memset( tempbuf, 0, sizeof( tempbuf ) );
+        if( fread( &tempbuf, 1, oem_size, fp ) != oem_size ) {
             k++;
         }
-        if( write_oem_to_temp( temp_handle, tempbuf, size + 1 ) == -1 ) {
+        if( write_oem_to_temp( temp_handle, tempbuf, oem_size ) == -1 ) {
             k++;
         }
         if( k == 0 ) {
             Print( "Ok." );
             if( verbose ) {
-                Print( "  (%ld bytes)", size );
+                Print( "  (%u bytes)", (unsigned)oem_size );
             }
             Print( "\n" );
         } else {
@@ -827,7 +828,7 @@ static void CheckEnvironment()
 #endif
 
 /****************************************************************************/
-void main( int argc, char *argv[] )
+int main( int argc, char *argv[] )
 {
     int n;
 
@@ -896,5 +897,5 @@ void main( int argc, char *argv[] )
             print_prefix( "File \"%s\" has been successfully compressed\n", oldfilename );
         }
     }
-    exit( 0 );
+    return( 0 );
 }
