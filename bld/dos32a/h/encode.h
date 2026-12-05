@@ -50,4 +50,4 @@
  */
 
 
-extern int CompressData(char *src, char *dest, int size);
+extern int CompressData( const char *src, char *dest, int size );

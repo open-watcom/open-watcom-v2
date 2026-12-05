@@ -28,7 +28,7 @@
 extern char     *tempname;
 
 static FILE             *exec_handle;
-static unsigned char    exec_buffer[BUFFER_SIZE];
+static char             exec_buffer[BUFFER_SIZE];
 static long             exec_start;
 static long             app_off_datapages;
 
@@ -58,7 +58,7 @@ static int write_all( FILE *fp, const void *data, size_t size )
     return( fwrite( data, 1, size, fp ) == size ? 0 : -1 );
 }
 
-static int string_at( const unsigned char *data, size_t data_size,
+static int string_at( const char *data, size_t data_size,
                       size_t offset, const char *value )
 {
     size_t length;
@@ -324,7 +324,7 @@ extender_type get_extender_type( void )
 
 int unbind_exec( void )
 {
-    unsigned char *memory;
+    char *memory;
     FILE *output;
     size_t size;
     uint32_t data_pages;
@@ -335,7 +335,7 @@ int unbind_exec( void )
         return( -2 );
     }
     size = (size_t)filesize;
-    memory = (unsigned char *)malloc( size == 0 ? 1 : size );
+    memory = malloc( size == 0 ? 1 : size );
     if( memory == NULL ) {
         return( -1 );
     }
@@ -375,7 +375,7 @@ int unbind_exec( void )
 
 int bind_exec( FILE *stubhandle, FILE *exechandle, long stubsize, long execsize )
 {
-    unsigned char *memory;
+    char *memory;
     FILE *output;
     size_t total;
     size_t stub_size;
@@ -395,7 +395,7 @@ int bind_exec( FILE *stubhandle, FILE *exechandle, long stubsize, long execsize 
     if( stub_size > (size_t)-1 - exec_size - 0x1000U ) {
         return( -1 );
     }
-    memory = (unsigned char *)malloc( stub_size + exec_size + 0x1000U );
+    memory = malloc( stub_size + exec_size + 0x1000U );
     if( memory == NULL ) {
         return( -1 );
     }

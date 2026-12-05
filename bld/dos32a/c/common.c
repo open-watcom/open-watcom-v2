@@ -17,29 +17,38 @@
 #include "common.h"
 
 
-file_format identify_format( const unsigned char *data )
+file_format identify_format( const char *data )
 {
-    if( data[0] == 'M' && data[1] == 'Z' ) {
+    if( ((unsigned char *)data)[0] == 'M'
+      && ((unsigned char *)data)[1] == 'Z' ) {
         return( FORMAT_MZ );
     }
-    if( data[0] == 'B' && data[1] == 'W' ) {
+    if( ((unsigned char *)data)[0] == 'B'
+      && ((unsigned char *)data)[1] == 'W' ) {
         return( FORMAT_BW );
     }
-    if( data[0] == 'L' && data[1] == 'E' ) {
+    if( ((unsigned char *)data)[0] == 'L'
+      && ((unsigned char *)data)[1] == 'E' ) {
         return( FORMAT_LE );
     }
-    if( data[0] == 'L' && data[1] == 'X' ) {
+    if( ((unsigned char *)data)[0] == 'L'
+      && ((unsigned char *)data)[1] == 'X' ) {
         return( FORMAT_LX );
     }
-    if( data[0] == 'L' && data[1] == 'C' ) {
+    if( ((unsigned char *)data)[0] == 'L'
+      && ((unsigned char *)data)[1] == 'C' ) {
         return( FORMAT_LC );
     }
-    if( data[0] == 'P' && data[1] == 'E'
-      && data[2] == '\0' && data[3] == '\0' ) {
+    if( ((unsigned char *)data)[0] == 'P'
+      && ((unsigned char *)data)[1] == 'E'
+      && ((unsigned char *)data)[2] == '\0'
+      && ((unsigned char *)data)[3] == '\0' ) {
         return( FORMAT_PE );
     }
-    if( data[0] == 'P' && data[1] == 'M'
-      && data[2] == 'W' && data[3] == '1' ) {
+    if( ((unsigned char *)data)[0] == 'P'
+      && ((unsigned char *)data)[1] == 'M'
+      && ((unsigned char *)data)[2] == 'W'
+      && ((unsigned char *)data)[3] == '1' ) {
         return( FORMAT_PMW1 );
     }
     return( FORMAT_UNKNOWN );
@@ -49,7 +58,7 @@ file_format identify_format( const unsigned char *data )
 bool opt_equals( const char *arg, const char *name )
 {
     while( *arg != '\0' && *name != '\0' ) {
-        if( tolower( (unsigned char)*arg ) != tolower( (unsigned char)*name ) ) {
+        if( tolower( *(unsigned char *)arg ) != tolower( *(unsigned char *)name ) ) {
             return( false );
         }
         ++arg;
@@ -61,7 +70,7 @@ bool opt_equals( const char *arg, const char *name )
 bool opt_equals_value( const char **arg, const char *prefix )
 {
     while( *prefix != '\0' ) {
-        if( tolower( (unsigned char)**arg ) != tolower( (unsigned char)*prefix ) ) {
+        if( tolower( *(unsigned char *)*arg ) != tolower( *(unsigned char *)prefix ) ) {
             return( false );
         }
         ( *arg )++;
@@ -103,7 +112,7 @@ long GetFpSize( FILE *fp )
 
 int CopyFile( const char *src_name, const char *dst_name )
 {
-    unsigned char   buffer[16384];
+    char            buffer[16384];
     FILE            *src;
     FILE            *dest;
     size_t          count;

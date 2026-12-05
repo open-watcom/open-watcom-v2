@@ -56,29 +56,29 @@
 #include "encode.h"
 
 
-#define N                       4 * 1024  // size of the buffer
-#define F                       18
-#define THRESHOLD       2
-#define NIL                     N
+#define N           4 * 1024  // size of the buffer
+#define F           18
+#define THRESHOLD   2
+#define NIL         N
 
 
-        uchar   text_buf[N + F - 1];
+static uchar        text_buf[N + F - 1];
 
-        int             match_position;
-        int             match_length;
-        int             node[N + 1];
-        int             lnode[N + 1];
-        int             rnode[N + 257];
+static int          match_position;
+static int          match_length;
+static int          node[N + 1];
+static int          lnode[N + 1];
+static int          rnode[N + 257];
 
-        int             bytecount = 0;
-        int             printcount = 0;
-        ulong   textsize = 0;
-        ulong   codesize = 0;
+static int          bytecount = 0;
+static int          printcount = 0;
+static ulong        textsize = 0;
+static ulong        codesize = 0;
 
-        char    cc = 0;
-        char    xc = 0;
-        char    *srcaddr = NULL;
-        char    *destaddr = NULL;
+static char         cc = 0;
+static char         xc = 0;
+static const char   *srcaddr = NULL;
+static char         *destaddr = NULL;
 
 
 static int getbyte()
@@ -286,7 +286,7 @@ static void Encode( void )
 
 
 /****************************************************************************/
-int CompressData( char *src, char *dest, int size )
+int CompressData( const char *src, char *dest, int size )
 {
 
     srcaddr = src;

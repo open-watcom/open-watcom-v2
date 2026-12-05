@@ -32,6 +32,8 @@
 
 #define FORMAT_DATA_SIZE    4
 
+#define XSTR(s)         #s
+
 typedef enum {
     FORMAT_NONE     = -1,
     FORMAT_UNKNOWN  = 0,
@@ -48,7 +50,7 @@ typedef enum {
     #undef pick
 } extender_type;
 
-extern file_format  identify_format( const unsigned char *data );
+extern file_format  identify_format( const char *data );
 extern bool         opt_equals( const char *arg, const char *name );
 extern bool         opt_equals_value( const char **arg, const char *prefix );
 extern long         GetFileSize( const char *name );

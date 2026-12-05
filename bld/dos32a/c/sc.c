@@ -50,41 +50,39 @@
  */
 
 #include "common.h"
+#include "scglob.h"
 #include "sc.h"
 #include "owbanner.h"
 
 
 #define VERSION     "9.1.2"
 
-#define XSTR(s)     # s
+char   *tempname2 = TEMPNAME2;
 
-        char   *bindname = "SB.EXE";
-        char   *tempname1 = "$$SC32$$.111";
-        char   *tempname2 = "$$SC32$$.222";
-        char   *titlename = "OEMTITLE.INF";
-        char    dos32aenv[512];
-        char    dos32apath[512];
+char    dos32aenv[512];
+char    dos32apath[512];
 
-        char   *bufptr;
-        char    oldfilename[80];
-        char    newfilename[80];
-        char    inffilename[80];
+char   *bufptr;
+char    oldfilename[80];
+char    newfilename[80];
+char    inffilename[80];
+
 file_format     Exec_Type = -1;
 
-        int     execargn = 1;
-        int     oldfilesize = 0;
-        int     newfilesize = 0;
+int     execargn = 1;
+int     oldfilesize = 0;
+int     newfilesize = 0;
 
-        bool    bind = true;
-        bool    smart = true;           // auto-encode depending on size
-        bool    strip = true;           // chop off post-zeroes
-        bool    encode = true;          // encode Objects
-        bool    advanced = true;        // pre-relocate exec
-        bool    verbose = false;
-        bool    verbxtra = false;       // display extra info
-        bool    quiet = false;
-        bool    silent = true;
-        bool    nocount = false;
+bool    bind = true;
+bool    smart = true;           // auto-encode depending on size
+bool    strip = true;           // chop off post-zeroes
+bool    encode = true;          // encode Objects
+bool    advanced = true;        // pre-relocate exec
+bool    verbose = false;
+bool    verbxtra = false;       // display extra info
+bool    quiet = false;
+bool    silent = true;
+bool    nocount = false;
 
 static extender_type    bindtype = EXTENDER_DOS32A;
 
@@ -116,8 +114,8 @@ static void DeleteTempFiles()
 {
     close_temp();
     close_exec();
-    remove( tempname1 );
-    remove( tempname2 );
+    remove( TEMPNAME1 );
+    remove( TEMPNAME2 );
 }
 static void print_with_prefix( const char *prefix, const char *format, va_list arglist )
 {
@@ -190,7 +188,7 @@ static void err_arg( char *str )
 }
 static void err_nosb( void )
 {
-    print_fatal_prefix( "cannot spawn SUNSYS Bind Utility \"%s\"\n", bindname );
+    print_fatal_prefix( "cannot spawn SUNSYS Bind Utility \"" BINDNAME "\"\n" );
     DeleteTempFiles();
     exit( 1 );
 }
@@ -387,10 +385,10 @@ static void ArgInit( int argc, char *argv[] )
 /****************************************************************************/
 static void OpenExec()
 {
-    if( open_exec( tempname1 ) == -1 ) {
-        CopyFile( oldfilename, tempname1 );
-        if( open_exec( tempname1 ) == -1 ) {
-            err_open( tempname1 );
+    if( open_exec( TEMPNAME1 ) == -1 ) {
+        CopyFile( oldfilename, TEMPNAME1 );
+        if( open_exec( TEMPNAME1 ) == -1 ) {
+            err_open( TEMPNAME1 );
         }
     }
 }
@@ -403,7 +401,7 @@ static void CloseExec()
 static void CreateTemp()
 {
     if( create_temp() == -1 ) {
-        err_temp( tempname2 );
+        err_temp( TEMPNAME2 );
     }
 }
 
@@ -413,7 +411,7 @@ static file_format FindExecType()
 
     filefmt = get_exec_type();
     if( filefmt == -1 ) {
-        err_read( tempname1 );
+        err_read( TEMPNAME1 );
     }
     if( filefmt == -2 ) {
         err_support( oldfilename );
@@ -441,19 +439,19 @@ static void CreateLCHeader()
     if( n != 0 ) {
         Print( "Error!     \n" );
         if( n == -1 ) {
-            err_seek( tempname1 );
+            err_seek( TEMPNAME1 );
         }
         if( n == -2 ) {
-            err_read( tempname1 );
+            err_read( TEMPNAME1 );
         }
         if( n == -3 ) {
-            err_write( tempname2 );
+            err_write( TEMPNAME2 );
         }
         if( n == -4 ) {
-            err_linker( tempname1 );
+            err_linker( TEMPNAME1 );
         }
         if( n == -5 ) {
-            err_objects( tempname1 );
+            err_objects( TEMPNAME1 );
         }
     } else {
         if( !verbose ) {
@@ -479,19 +477,19 @@ static void CreateLCObjects()
         if( n != 0 ) {
             Print( "Error!     \n" );
             if( n == -1 ) {
-                err_seek( tempname1 );
+                err_seek( TEMPNAME1 );
             }
             if( n == -2 ) {
-                err_read( tempname1 );
+                err_read( TEMPNAME1 );
             }
             if( n == -3 ) {
                 err_mem();
             }
             if( n == -4 ) {
-                err_write( tempname2 );
+                err_write( TEMPNAME2 );
             }
             if( n == -5 ) {
-                err_lcobjhdr( tempname1 );
+                err_lcobjhdr( TEMPNAME1 );
             }
         }
 
@@ -520,16 +518,16 @@ static void CreateLCFixups()
     if( n != 0 ) {
         Print( "Error!\n" );
         if( n == -1 ) {
-            err_seek( tempname1 );
+            err_seek( TEMPNAME1 );
         }
         if( n == -2 ) {
-            err_read( tempname1 );
+            err_read( TEMPNAME1 );
         }
         if( n == -3 ) {
             err_mem();
         }
         if( n == -4 ) {
-            err_write( tempname2 );
+            err_write( TEMPNAME2 );
         }
     }
 
@@ -561,7 +559,7 @@ static void AppendTitleFile()
     }
 
     *( dirptr + 1 ) = 0;
-    strcat( inffilename, titlename );
+    strcat( inffilename, TITLENAME );
 
     size = GetFileSize( inffilename );
     if( size == 0 || size > 512 ) {
@@ -602,7 +600,7 @@ static void CompressExec()
     CreateLCFixups();
     AppendTitleFile();
     close_temp();
-    remove( tempname1 );
+    remove( TEMPNAME1 );
 }
 
 
@@ -639,29 +637,29 @@ static void UnbindExec()
     char tempparm[128];             // name of file to be processed
 
     const char *path = temppath;
-    const char *arg0 = bindname;
+    const char *arg0 = BINDNAME;
     const char *arg1 = "/U";
     const char *arg2 = "/O";
     const char *arg3 = "/S";
     const char *arg4 = tempparm;
     const char *arg5 = oldfilename;
 
-    strcpy( temppath, bindname );
-    strcpy( tempname, bindname );
+    strcpy( temppath, BINDNAME );
+    strcpy( tempname, BINDNAME );
     strcpy( tempparm, "/UN" );
-    strcat( tempparm, tempname1 );
+    strcat( tempparm, TEMPNAME1 );
     n = spawnle( P_WAIT, path, arg0, arg1, arg2, arg3, arg4, arg5, NULL, NULL );
 
     if( n == -1 ) {
         GetDOS32APath();
         strcpy( temppath, dos32apath );
-        strcat( temppath, bindname );
+        strcat( temppath, BINDNAME );
         strcpy( tempname, dos32apath );
-        strcat( tempname, bindname );
+        strcat( tempname, BINDNAME );
         n = spawnle( P_WAIT, path, arg0, arg1, arg2, arg3, arg4, arg5, NULL, NULL );
         if( n == -1 ) {
-            strcpy( temppath, bindname );
-            strcpy( tempname, bindname );
+            strcpy( temppath, BINDNAME );
+            strcpy( tempname, BINDNAME );
             n = spawnlpe( P_WAIT, path, arg0, arg1, arg2, arg3, arg4, arg5, NULL, NULL );
             if( n == -1 ) {
                 err_nosb();
@@ -689,18 +687,18 @@ static void BindExec()
     char tempparm2[128];            // -BN name of file
 
     const char *path = temppath;
-    const char *arg0 = bindname;
+    const char *arg0 = BINDNAME;
     const char *arg1 = sb_options[bindtype];
     const char *arg2 = "/S";
     const char *arg3 = tempparm;
     const char *arg4 = tempparm2;
-    const char *arg5 = tempname2;
+    const char *arg5 = TEMPNAME2;
 
-    strcpy( temppath, bindname );
-    strcpy( tempname, bindname );
+    strcpy( temppath, BINDNAME );
+    strcpy( tempname, BINDNAME );
 
     strcpy( tempparm, "/UN" );
-    strcat( tempparm, tempname2 );
+    strcat( tempparm, TEMPNAME2 );
     strcpy( tempparm2, "/BN" );
     strcat( tempparm2, newfilename );
     n = spawnle( P_WAIT, path, arg0, arg1, arg2, arg3, arg4, arg5, NULL, NULL );
@@ -708,13 +706,13 @@ static void BindExec()
     if( n == -1 ) {
         GetDOS32APath();
         strcpy( temppath, dos32apath );
-        strcat( temppath, bindname );
+        strcat( temppath, BINDNAME );
         strcpy( tempname, dos32apath );
-        strcat( tempname, bindname );
+        strcat( tempname, BINDNAME );
         n = spawnle( P_WAIT, path, arg0, arg1, arg2, arg3, arg4, arg5, NULL, NULL );
         if( n == -1 ) {
-            strcpy( temppath, bindname );
-            strcpy( tempname, bindname );
+            strcpy( temppath, BINDNAME );
+            strcpy( tempname, BINDNAME );
             n = spawnlpe( P_WAIT, path, arg0, arg1, arg2, arg3, arg4, arg5, NULL, NULL );
             if( n == -1 ) {
                 err_nosb();
@@ -723,7 +721,7 @@ static void BindExec()
     }
     if( n != 0 ) {
         if( n == 127 ) {
-            err_support( tempname2 );
+            err_support( TEMPNAME2 );
         } else {
             DeleteTempFiles();
             exit( 1 );
@@ -858,7 +856,7 @@ void main( int argc, char *argv[] )
         if( !quiet ) {
             printf( "+ Preprocessing Exec :   " );
         }
-        n = relocate_exec( tempname1 );
+        n = relocate_exec( TEMPNAME1 );
         if( n != 0 ) {
             Print( "Error!     \n" );
             err_relocator( n );
@@ -883,8 +881,8 @@ void main( int argc, char *argv[] )
         }
     } else {
         remove( newfilename );
-        CopyFile( tempname2, newfilename );
-        remove( tempname2 );
+        CopyFile( TEMPNAME2, newfilename );
+        remove( TEMPNAME2 );
 
     }
     newfilesize = GetFileSize( newfilename );
