@@ -30,45 +30,57 @@ inc_dirs = -I. -I"../h" -I"$(dos32a_dir)/h32" -I"$(dos32a_dir)/src/ss"
 # OBJs
 #
 kernel.obj : $(d32_src)/dos32a/kernel.asm
+    @%make echo_as
     $(as) $(wasm_16_flags) -fo=$@ $[@
 
 dos32a.obj : $(d32_src)/dos32a/dos32a.asm
+    @%make echo_as
     $(as) $(wasm_16_flags) -fo=$@ $[@
 
 stub32a.obj : $(d32_src)/stub32a/stub32a.asm
+    @%make echo_as
     $(as) -bt=dos -wx -we -zld -zq -DEXEC_TYPE=0 -I"$(d32_src)/sutils/misc" -I"$(d32_src)/stub32a" -fo=$@ $[@
 
 stub32c.obj : $(d32_src)/stub32a/stub32c.asm
+    @%make echo_as
     $(as) -bt=dos -wx -we -zld -zq -DEXEC_TYPE=0 -I"$(d32_src)/sutils/misc" -I"$(d32_src)/stub32a" -fo=$@ $[@
 
 #sbind.obj : $(d32_src)/sb/sbind.asm
 #    $(as) $(wasm_32_flags) -I"$(d32_src)/sb" -fo=$@ $<
 
 setup.obj : $(d32_src)/ss/setup.asm
+    @%make echo_as
     $(as) $(wasm_32_flags) -I"$(d32_src)/ss" -fo=$@ $<
 
 scomp.obj : $(d32_src)/sc/scomp.asm
+    @%make echo_as
     $(as) $(wasm_32_flags) -I"$(d32_src)/sc" -fo=$@ $<
 
 sload.obj : $(d32_src)/sc/sload.asm
+    @%make echo_as
     $(as) $(wasm_32_flags) -I"$(d32_src)/sc" -fo=$@ $<
 
 sd.obj : $(d32_src)/sd/sd.asm
+    @%make echo_as
     $(as) $(wasm_32_flags) -fpi87 -DSVR=0 -I"$(d32_src)/sd" -I"$(d32_src)/sd/sdlib" -fo=$@ $<
 
 #
 # EXE
 #
 dos32a.exe : dos32a.obj kernel.obj
+    @%make echo_link
     $(linker) system dos op q, map, fullheader, packcode=0, packdata=0 name $@ file dos32a.obj, kernel.obj
 
 stub32a.exe : stub32a.obj
+    @%make echo_link
     $(linker) system dos op q, map name $@ file stub32a.obj
 
 stub32c.exe : stub32c.obj
+    @%make echo_link
     $(linker) system dos op q, map name $@ file stub32c.obj
 
 sd.exe : sd.obj
+    @%make echo_link
     $(linker) system dos32a op q, map name $@ file sd.obj
 
 exetarg_objs = sb.obj common.obj sbind.obj
