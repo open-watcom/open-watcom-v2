@@ -41,7 +41,7 @@
  * GUIXDrawText -- draw text
  */
 
-void GUIXDrawText( gui_window *wnd, const char *text, size_t length, const gui_coord *in_pos,
+void GUIXDrawText( gui_window *wnd, const char *text, size_t in_length, const gui_coord *in_pos,
                   gui_attr attr, gui_ord in_extentx, bool draw_extent )
 {
     int         vscroll;        /* vertical scroll adjust amount */
@@ -54,6 +54,7 @@ void GUIXDrawText( gui_window *wnd, const char *text, size_t length, const gui_c
     guix_ord    width;
     guix_ord    frame_adjust;
     guix_ord    extentx;
+    guix_ord    length;         /* the line length calcs rely on signed math */
 
     if( attr >= wnd->num_attrs ) {
         return;
@@ -90,10 +91,11 @@ void GUIXDrawText( gui_window *wnd, const char *text, size_t length, const gui_c
         size_t  len;
 
         len = strlen( text );
-        if( length > len ) {
-            length = len;
+        if( in_length > len ) {
+            in_length = len;
         }
     }
+    length = (guix_ord) in_length;
 
     /* if text shows even with scrolling */
     if( ( scr_pos_x + length ) > hscroll ) {
