@@ -5,6 +5,7 @@
 tree_depth = 4
 
 proj_name = pgchart
+rtl_project = 1
 
 crwatpro_gsp = crwatpro.gsp
 
