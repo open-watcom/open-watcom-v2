@@ -61,6 +61,7 @@
 #define THRESHOLD   2
 #define NIL         N
 
+#define PERCENT(a,b)    (int)(((a) * 100) / (b))
 
 static uchar        text_buf[N + F - 1];
 
@@ -261,7 +262,7 @@ static void Encode( void )
             if( bytecount <= 0 ) {
                 ShowCount( 99 );
             } else {
-                ShowCount( (int)( ( (float)( textsize - bytecount ) / (float)textsize ) * 100 ) );
+                ShowCount( PERCENT( textsize - bytecount, textsize ) );
             }
 #endif
         }

@@ -59,6 +59,8 @@
 #define VERSION     "9.1.2"
 #define TEMPNAME    "$$SB32$$.TMP"
 
+#define PERCENT(a,b)    (int)(((a) * 100) / (b))
+
 long            filesize = 0;
 file_format     Main_Type = FORMAT_NONE;
 file_format     Exec_Type = FORMAT_NONE;
@@ -485,7 +487,7 @@ static void UnbindExec( char *argv[] )
 
     oldfilesize = GetFileSize( newname );
     if( !quiet ) {
-        printf( "Destination size:   %ld bytes (%1.1f%%)\n", oldfilesize, (float)( oldfilesize + 0.01 ) / (float)( filesize + 0.01 ) * 100 );
+        printf( "Destination size:   %ld bytes (%d%%)\n", oldfilesize, PERCENT( oldfilesize, filesize ) );
     }
 }
 
@@ -576,7 +578,7 @@ static void BindExec( char *argv[] )
 
     newfilesize = GetFileSize( newname2 );
     if( !quiet ) {
-        printf( "Destination size:   %ld bytes (%1.1f%%)\n", newfilesize, (float)( newfilesize + 0.01 ) / (float)( filesize + 0.01 ) * 100 );
+        printf( "Destination size:   %ld bytes (%d%%)\n", newfilesize, PERCENT( newfilesize, filesize ) );
     }
     if( !quiet ) {
         printf( "  Stub file used:   \"%s\"\n", stubname );

@@ -57,6 +57,8 @@
 
 #define VERSION     "9.1.2"
 
+#define PERCENT(a,b)    (int)(((a) * 100) / (b))
+
 char        *tempname2 = TEMPNAME2;
 
 char        dos32aenv[512];
@@ -498,9 +500,9 @@ static void CreateLCObjects()
         if( !quiet ) {
             printf( "[√]  " );
             if( !verbose ) {
-                printf( "(%1.1f%%)\n", ( (float)( obj_new_size + 0.01 ) / (float)( obj_old_size + 0.01 ) ) * 100 );
+                printf( "(%d%%)\n", PERCENT( obj_new_size, obj_old_size ) );
             } else {
-                printf( "Old=%7d,   New=%7d,   (%1.1f%%)  (%s)%c\n", obj_old_size, obj_new_size, ( (float)( obj_new_size + 0.01 ) / (float)( obj_old_size + 0.01 ) ) * 100, encodetype[app_enc_status], c );
+                printf( "Old=%7d,   New=%7d,   (%d%%)  (%s)%c\n", obj_old_size, obj_new_size, PERCENT( obj_new_size, obj_old_size ), encodetype[app_enc_status], c );
                 if( verbxtra ) {
                     printf( "                               ** %s **,   ** %s **,   %7d - fixups\n", app_obj_iscode ? "CODE" : "DATA", app_obj_is32bit ? "32bit" : "16bit", app_obj_seekattr[obj] );
                 }
@@ -534,9 +536,9 @@ static void CreateLCFixups()
     if( !quiet ) {
         printf( "[√]  " );
         if( !verbose ) {
-            printf( "(%1.1f%%)\n", ( (float)( obj_new_size + 0.01 ) / (float)( obj_old_size + 0.01 ) ) * 100 );
+            printf( "(%d%%)\n", PERCENT( obj_new_size, obj_old_size ) );
         } else {
-            printf( "Old=%7d,   New=%7d,   (%1.1f%%)  (%s)\n", obj_old_size, obj_new_size, ( (float)( obj_new_size + 0.01 ) / (float)( obj_old_size + 0.01 ) ) * 100, encodetype[app_enc_status] );
+            printf( "Old=%7d,   New=%7d,   (%d%%)  (%s)\n", obj_old_size, obj_new_size, PERCENT( obj_new_size, obj_old_size ), encodetype[app_enc_status] );
         }
     }
 }
@@ -891,7 +893,7 @@ int main( int argc, char *argv[] )
 
     if( !quiet ) {
         printf( "\n  Original Exec Stats:   \"%s\", %s-style, %d bytes\n", oldfilename, execstyle[Exec_Type], oldfilesize );
-        printf( "Compressed Exec Stats:   \"%s\", %s-style, %d bytes   (%1.1f%%)\n", newfilename, execstyle[FORMAT_LC], newfilesize, (float)( newfilesize + 0.01 ) / (float)( oldfilesize + 0.01 ) * 100 );
+        printf( "Compressed Exec Stats:   \"%s\", %s-style, %d bytes   (%d%%)\n", newfilename, execstyle[FORMAT_LC], newfilesize, PERCENT( newfilesize, oldfilesize ) );
     } else {
         if( !silent ) {
             print_prefix( "File \"%s\" has been successfully compressed\n", oldfilename );
