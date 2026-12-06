@@ -83,7 +83,7 @@ sd.exe : sd.obj
     @%make echo_link
     $(linker) system dos32a op q, map name $@ file sd.obj
 
-exetarg_objs = sb.obj common.obj sbind.obj
+exetarg_objs = sb.obj common.obj sbind.obj sfileexc.obj
 exetarg_name = sb
 !include exetarg.mif
 

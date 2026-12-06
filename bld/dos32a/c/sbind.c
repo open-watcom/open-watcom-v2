@@ -18,6 +18,7 @@
 #include "common.h"
 #include "sbind.h"
 #include "watcom.h"
+#include "sfileexc.h"
 
 
 #define HEADER_SIZE         64U
@@ -25,26 +26,13 @@
 #define BUFFER_SIZE         0x10000U
 #define OEM_INFO_SIZE       512U
 
-extern char     *tempname;
-
-static FILE             *exec_handle;
 static char             exec_buffer[BUFFER_SIZE];
 static long             exec_start;
 static long             app_off_datapages;
 
-static int seek_exec( long offset, int origin )
-{
-    return( fseek( exec_handle, offset, origin ) ? -1 : 0 );
-}
-
-static size_t read_exec( void *data, size_t size )
-{
-    return( fread( data, 1, size, exec_handle ) );
-}
-
 static file_format read_exec_header( void *data, long offset )
 {
-    if( seek_exec( offset, SEEK_SET ) ) {
+    if( seek_exec( offset ) ) {
         return( -1 );
     }
     if( read_exec( data, HEADER_SIZE ) < HEADER_SIZE ) {
@@ -71,40 +59,6 @@ static int string_at( const char *data, size_t data_size,
     return( memcmp( data + offset, value, length ) == 0 );
 }
 
-int open_exec( const char *name )
-{
-    FILE    *fp;
-
-    filesize = 0;
-    fp = fopen( name, "r+b" );
-    if( fp == NULL ) {
-        /*
-         * read-only check
-         */
-        fp = fopen( name, "rb" );
-        if( fp != NULL
-          && fclose( fp ) == 0 ) {
-            return( -2 );
-        }
-    } else {
-        filesize = GetFpSize( fp );
-        if( filesize != -1L ) {
-            exec_handle = fp;
-            return( 0 );
-        }
-        fclose( fp );
-    }
-    return( -1 );
-}
-
-void close_exec( void )
-{
-    if( exec_handle != NULL ) {
-        fclose( exec_handle );
-        exec_handle = NULL;
-    }
-}
-
 static int search_for_linear_header( long start )
 {
     long position;
@@ -114,7 +68,7 @@ static int search_for_linear_header( long start )
 
     position = start;
     for( ;; ) {
-        if( seek_exec( position, SEEK_SET ) ) {
+        if( seek_exec( position ) ) {
             return( -1 );
         }
         count = read_exec( exec_buffer, SEARCH_BLOCK_SIZE );
@@ -219,7 +173,7 @@ file_format get_exec_type( void )
 
     filefmt = read_exec_header( exec_buffer, 0L );
     if( filefmt >= 0 ) {
-        if( seek_exec( 0L, SEEK_SET ) == 0 ) {
+        if( seek_exec( 0L ) == 0 ) {
             switch( filefmt ) {
             case FORMAT_MZ:
             case FORMAT_LE:
@@ -273,7 +227,7 @@ extender_type get_extender_type( void )
     size_t count;
     size_t header_size;
 
-    if( seek_exec( 0L, SEEK_SET ) ) {
+    if( seek_exec( 0L ) ) {
         return( -1 );
     }
     count = read_exec( exec_buffer, 0x400U );
@@ -340,7 +294,7 @@ int unbind_exec( void )
         return( -1 );
     }
 
-    if( seek_exec( 0L, SEEK_SET )
+    if( seek_exec( 0L )
       || read_exec( memory, size ) != size ) {
         free( memory );
         return( -2 );
@@ -464,8 +418,9 @@ char *find_oem_info( void )
     unsigned int object_count;
     unsigned int object;
     uint32_t compressed_size;
+    long pos;
 
-    if( seek_exec( exec_start, SEEK_SET ) ) {
+    if( seek_exec( exec_start ) ) {
         return( NULL );
     }
     if( read_exec( exec_buffer, 0x10U ) != 0x10U ) {
@@ -474,15 +429,16 @@ char *find_oem_info( void )
     if( ( exec_buffer[5] & 0x80U ) == 0 ) {
         return( NULL );
     }
-
+    pos = exec_start + 0x10U;
     object_count = exec_buffer[4];
     for( object = 0; object < object_count; ++object ) {
         if( read_exec( exec_buffer, 0x10U ) != 0x10U ) {
             return( NULL );
         }
         compressed_size = MGET_LE_U32( exec_buffer + 4 );
+        pos += 0x10U + compressed_size;
         if( compressed_size > 0x7fffffffUL
-          || seek_exec( (long)compressed_size, SEEK_CUR ) ) {
+          || seek_exec( pos ) ) {
             return( NULL );
         }
     }
@@ -491,8 +447,9 @@ char *find_oem_info( void )
         return( NULL );
     }
     compressed_size = MGET_LE_U32( exec_buffer + 4 );
+    pos += 0x0cU + compressed_size;
     if( compressed_size > 0x7fffffffUL
-      || seek_exec( (long)compressed_size, SEEK_CUR ) ) {
+      || seek_exec( pos ) ) {
         return( NULL );
     }
 
@@ -502,5 +459,5 @@ char *find_oem_info( void )
         return( NULL );
     }
     exec_buffer[OEM_INFO_SIZE] = 0;
-    return( (char *)exec_buffer );
+    return( exec_buffer );
 }

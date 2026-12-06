@@ -52,39 +52,41 @@
 #include "common.h"
 #include "sb.h"
 #include "owbanner.h"
+#include "sbind.h"
+#include "sfileexc.h"
 
 
 #define VERSION     "9.1.2"
+#define TEMPNAME    "$$SB32$$.TMP"
 
-        char   *tempname = "$$SB32$$.TMP";
+long            filesize = 0;
+file_format     Main_Type = FORMAT_NONE;
+file_format     Exec_Type = FORMAT_NONE;
+char            *tempname = TEMPNAME;
 
-        char    newname[80];
-        char    newname2[80];
-        char    filename[80];
-        char    name_bn[80];
-        char    name_un[80];
-        char   *bufptr;
-        char   *bufptr2;
-        char   *fileptr;
+static char    newname[80];
+static char    newname2[80];
+static char    filename[80];
+static char    name_bn[80];
+static char    name_un[80];
+static char   *bufptr;
+static char   *bufptr2;
 
-        char   *stubname;
+static char   *stubname;
 
-        int     execargn = 1;
-        long    filesize = 0;
-        long    oldfilesize = 0;
-        long    newfilesize = 0;
+static int     execargn = 1;
+static long    oldfilesize = 0;
+static long    newfilesize = 0;
 
-        file_format     Main_Type = FORMAT_NONE;
-        file_format     Exec_Type = FORMAT_NONE;
-        extender_type   Extender_Type = EXTENDER_NONE;
+static extender_type   Extender_Type = EXTENDER_NONE;
 
-        bool    bind = false;
-        bool    unbind = false;
-        bool    overwrite = false;
-        bool    quiet = false;
-        bool    silent = true;
-        bool    bind_name = false;
-        bool    unbind_name = false;
+static bool    bind = false;
+static bool    unbind = false;
+static bool    overwrite = false;
+static bool    quiet = false;
+static bool    silent = true;
+static bool    bind_name = false;
+static bool    unbind_name = false;
 
 
 /****************************************************************************/
@@ -114,11 +116,13 @@ static void err_open( const char *str )
     print_fatal_prefix( "cannot open file \"%s\"\n", str );
     exit( 1 );
 }
+#if 0
 static void err_rdonly( const char *str )
 {
     print_fatal_prefix( "cannot open Read-Only file \"%s\"\n", str );
     exit( 1 );
 }
+#endif
 static void err_seek( const char *str )
 {
     print_fatal_prefix( "error seeking in file \"%s\"\n", str );
@@ -340,45 +344,33 @@ static void ArgInit( int argc, char *argv[] )
 static void OpenExec( char *argv[] )
 {
     int rc;
+    char *p;
 
     strcpy( filename, argv[execargn] );
+    p = strchr( filename, '.' );
     rc = open_exec( filename );
-    if( rc == -2 ) {
-        err_rdonly( argv[execargn] );
-    }
-    if( rc != 0 ) {
-        strcpy( filename, argv[execargn] );
-        strcat( filename, ".exe" );
-        rc = open_exec( filename );
-        if( rc == -2 ) {
-            err_rdonly( argv[execargn] );
-        }
+    if( p == NULL ) {
         if( rc != 0 ) {
-            strcpy( filename, argv[execargn] );
-            strcat( filename, ".le" );
+            p = filename + strlen( filename );
+            strcpy( p, ".exe" );
             rc = open_exec( filename );
-            if( rc == -2 ) {
-                err_rdonly( argv[execargn] );
-            }
             if( rc != 0 ) {
-                strcpy( filename, argv[execargn] );
-                strcat( filename, ".lx" );
+                strcpy( p, ".le" );
                 rc = open_exec( filename );
-                if( rc == -2 ) {
-                    err_rdonly( argv[execargn] );
-                }
                 if( rc != 0 ) {
-                    strcpy( filename, argv[execargn] );
-                    strcat( filename, ".lc" );
+                    strcpy( p, ".lx" );
                     rc = open_exec( filename );
-                    if( rc == -2 ) {
-                        err_rdonly( argv[execargn] );
+                    if( rc != 0 ) {
+                        strcpy( p, ".lc" );
+                        rc = open_exec( filename );
                     }
                 }
             }
         }
     }
-    if( rc == -1 ) {
+    if( rc == 0 ) {
+        filesize = GetFileSize( filename );
+    } else {
         err_open( argv[execargn] );
     }
 }
