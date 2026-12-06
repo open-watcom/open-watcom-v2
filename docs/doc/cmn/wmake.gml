@@ -4452,6 +4452,19 @@ files must be executed by the OS/2 command processor or shell,
 &maksname will search along the "PATH" for the command and
 depending on the file extension the file will be executed in the
 proper manner.
+.hint
+Commands that are not intercepted by &maksname are left for the host
+command processor to interpret.
+On DOS, Windows, and OS/2, a forward slash introduces a command switch
+rather than a directory separator.
+In particular, a command beginning with "X:/path/program" can be
+interpreted as the internal "X:" drive-change command, with the remaining
+text ignored.
+Use the host-native backslash in such executable paths, or construct the
+command from an automatic macro for a target or dependency.
+&maksname normalizes filenames in rules and their automatic macros; it does
+not rewrite arbitrary command arguments.
+.ehint
 .np
 .ix '&makcmdup' '< redirection'
 .ix '&makcmdup' '> redirection'
