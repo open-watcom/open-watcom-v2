@@ -76,8 +76,8 @@ static int          printcount = 0;
 static ulong        textsize = 0;
 static ulong        codesize = 0;
 
-static char         cc = 0;
-static char         xc = 0;
+static int          cc = 0;
+static int          xc = 0;
 static const char   *srcaddr = NULL;
 static char         *destaddr = NULL;
 
@@ -85,13 +85,13 @@ static char         *destaddr = NULL;
 static int getbyte()
 {
     if( bytecount-- > 0 ) {
-        return( *srcaddr++ );
+        return( *(uchar *)srcaddr++ );
     } else {
         return( EOF );
     }
 }
 
-static void putbyte( char c )
+static void putbyte( int c )
 {
     *destaddr++ = ( c ^ xc );
     xc = c;
@@ -99,7 +99,7 @@ static void putbyte( char c )
 
 static void InitTree( void )
 {
-    int  i;
+    int         i;
 
     for( i = N + 1; i <= N + 256; i++ ) {
         rnode[i] = NIL;
@@ -111,8 +111,10 @@ static void InitTree( void )
 
 static void InsertNode( int r )
 {
-    int i, p, cmp;
-    uchar *key;
+    int         i;
+    int         p;
+    int         cmp;
+    uchar       *key;
 
     cmp = 1;
     key = &text_buf[r];
@@ -200,8 +202,15 @@ static void DeleteNode( int p )
 
 static void Encode( void )
 {
-    int i, c, len, r, s, last_match_length, code_buf_ptr;
-    char  code_buf[17], mask;
+    int     i;
+    int     c;
+    int     len;
+    int     r;
+    int     s;
+    int     last_match_length;
+    int     code_buf_ptr;
+    char    code_buf[17];
+    uchar   mask;
 
     bytecount = textsize;
     InitTree();
@@ -214,7 +223,7 @@ static void Encode( void )
     for( i = s; i < r; i++ ) {
         text_buf[i] = cc;
     }
-    for( len = 0; len < F && ( c = getbyte() ) != EOF; len++ ) {
+    for( len = 0; len < F && (c = getbyte()) != EOF; len++ ) {
         text_buf[r + len] = c;
     }
     if( textsize == 0 || len == 0 ) {
@@ -235,11 +244,11 @@ static void Encode( void )
             code_buf[code_buf_ptr++] = text_buf[r];
         } else {
             code_buf[code_buf_ptr++] = (uchar)match_position;
-            code_buf[code_buf_ptr++] = (uchar)( ( ( match_position >> 4 ) & 0xf0 ) | ( match_length - ( THRESHOLD + 1 ) ) );
+            code_buf[code_buf_ptr++] = (uchar)( (( match_position >> 4 ) & 0xf0) | ( match_length - ( THRESHOLD + 1 ) ) );
         }
         if( ( mask <<= 1 ) == 0 ) {
             for( i = 0; i < code_buf_ptr; i++ ) {
-                putbyte( code_buf[i] );
+                putbyte( ((uchar *)code_buf)[i] );
             }
             codesize += code_buf_ptr;
             code_buf[0] = 0;
@@ -278,7 +287,7 @@ static void Encode( void )
 
     if( code_buf_ptr > 1 ) {
         for( i = 0; i < code_buf_ptr; i++ ) {
-            putbyte( code_buf[i] );
+            putbyte( ((uchar *)code_buf)[i] );
         }
         codesize += code_buf_ptr;
     }
