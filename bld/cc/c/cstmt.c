@@ -1403,6 +1403,12 @@ void Statement( void )
 #endif
         case T___ASM:
             AsmStmt();
+            /*
+             * an _asm statement is a statement: it ends the body of an if,
+             * else, while or for without braces, as an expression does
+             */
+            if( BlockStack->block_type != T_LEFT_BRACE )
+                break;
             continue;
         default:
             if( DeadCode == 1 ) {
