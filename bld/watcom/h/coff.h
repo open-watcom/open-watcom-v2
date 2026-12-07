@@ -691,5 +691,6 @@ typedef enum
     COFF_IMPORT_OBJECT_NAME_NO_PREFIX   = 2,    // Import name == public symbol name skipping leading ?, @, or optionally _.
     COFF_IMPORT_OBJECT_NAME_UNDECORATE  = 3,    // Import name == public symbol name skipping leading ?, @, or optionally _
                                                 // and truncating at first @
+    COFF_IMPORT_OBJECT_NAME_EXPORTAS    = 4,    // Import name == third string, after the DLL name
 } coff_import_object_name_type;
 #include "poppck.h"
