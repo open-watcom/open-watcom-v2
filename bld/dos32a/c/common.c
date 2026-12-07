@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <ctype.h>
 #include <string.h>
+#include <errno.h>
 #include "common.h"
 
 
@@ -69,13 +70,17 @@ bool opt_equals( const char *arg, const char *name )
 
 bool opt_equals_value( const char **arg, const char *prefix )
 {
+    const char  *p;
+
+    p = *arg;
     while( *prefix != '\0' ) {
-        if( tolower( *(unsigned char *)*arg ) != tolower( *(unsigned char *)prefix ) ) {
+        if( tolower( *(unsigned char *)p ) != tolower( *(unsigned char *)prefix ) ) {
             return( false );
         }
-        ( *arg )++;
+        ++p;
         ++prefix;
     }
+    *arg = p;
     return( true );
 }
 
@@ -145,4 +150,39 @@ int CopyFile( const char *src_name, const char *dst_name )
         rc = -2;
     }
     return( rc );
+}
+
+int CommitFile( const char *source, const char *destination, const char *backup )
+{
+    FILE                *fp;
+    bool                replaced;
+
+    fp = fopen( backup, "rb" );
+    if( fp != NULL ) {
+        fclose( fp );
+        return( COMMIT_ERR_BACKUP );
+    }
+    if( errno != ENOENT ) {
+        return( COMMIT_ERR_BACKUP );
+    }
+
+    replaced = false;
+
+    if( rename( destination, backup ) == 0 ) {
+        replaced = true;
+    } else if( errno != ENOENT ) {
+        return( COMMIT_ERR_RENAME );
+    }
+
+    if( CopyFile( source, destination ) != 0 ) {
+        return( COMMIT_ERR_COPY );
+    }
+
+    if( replaced ) {
+        if( remove( backup ) != 0 ) {
+            return( COMMIT_ERR_REMOVE );
+        }
+    }
+
+    return( COMMIT_OK );
 }
