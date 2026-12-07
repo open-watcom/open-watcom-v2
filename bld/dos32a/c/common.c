@@ -186,3 +186,21 @@ int CommitFile( const char *source, const char *destination, const char *backup 
 
     return( COMMIT_OK );
 }
+
+char *FindExtension( const char *filename )
+{
+    const char          *ext;
+
+    ext = NULL;
+
+    while( *filename != '\0' ) {
+        if( *filename == '/' || *filename == '\\' ) {
+            ext = NULL;
+        } else if( *filename == '.' ) {
+            ext = filename;
+        }
+        ++filename;
+    }
+
+    return( (char *)ext );
+}

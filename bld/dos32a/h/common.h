@@ -63,4 +63,5 @@ extern int          CopyFile( const char *src_name, const char *dst_name );
 #define COMMIT_ERR_COPY    -3
 #define COMMIT_ERR_REMOVE  -4
 
-extern int CommitFile( const char *source, const char *destination, const char *backup );
+extern int      CommitFile( const char *source, const char *destination, const char *backup );
+extern char     *FindExtension( const char *filename );
