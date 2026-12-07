@@ -57,9 +57,11 @@ long            filesize = 0;
 file_format     Main_Type = FORMAT_NONE;
 file_format     Exec_Type = FORMAT_NONE;
 
+static const char   *filename = "";
+
+static char    oldname[_MAX_PATH];
 static char    newname[_MAX_PATH];
 static char    newname2[_MAX_PATH];
-static char    filename[_MAX_PATH];
 static char    name_bn[_MAX_PATH];
 static char    name_un[_MAX_PATH];
 
@@ -263,52 +265,40 @@ static void ArgInit( int argc, char *argv[] )
             if( *p == '-' || *p == '/' ) {
                 p++;
                 if( opt_equals( p, "bs" ) ) {
-                    execargn++;
                     bind = true;
                     stubname = "STUB32A.EXE";
                 } else if( opt_equals( p, "bc" ) ) {
-                    execargn++;
                     bind = true;
                     stubname = "STUB32C.EXE";
                 } else if( opt_equals_value( &p, "bn" ) ) {
-                    execargn++;
                     bind_name = true;
                     strcpy( name_bn, p );
                 } else if( opt_equals( p, "rs" ) ) {
-                    execargn++;
                     bind = true;
                     stubname = "STUB32A.EXE";
                     overwrite = true;
                 } else if( opt_equals( p, "rc" ) ) {
-                    execargn++;
                     bind = true;
                     stubname = "STUB32C.EXE";
                     overwrite = true;
                 } else if( opt_equals_value( &p, "un" ) ) {
-                    execargn++;
                     unbind_name = true;
                     strcpy( name_un, p );
                 } else if( opt_equals( p, "b" ) ) {
-                    execargn++;
                     bind = true;
                     stubname = "DOS32A.EXE";
                 } else if( opt_equals( p, "r" ) ) {
-                    execargn++;
                     bind = true;
                     stubname = "DOS32A.EXE";
                     overwrite = true;
                 } else if( opt_equals( p, "u" ) ) {
-                    execargn++;
                     unbind = true;
                 } else if( opt_equals( p, "o" ) ) {
-                    execargn++;
                     overwrite = true;
                 } else if( opt_equals( p, "q" ) ) {
-                    execargn++;
                     quiet = true;
                     silent = false;
                 } else if( opt_equals( p, "s" ) ) {
-                    execargn++;
                     quiet = true;
                     silent = true;
                 } else if( opt_equals( p, "h" )
@@ -320,6 +310,7 @@ static void ArgInit( int argc, char *argv[] )
                     print_banner();
                     err_arg( argv[n] );
                 }
+                execargn++;
             }
         }
     }
@@ -329,6 +320,7 @@ static void ArgInit( int argc, char *argv[] )
         print_usage();
         exit( 1 );
     }
+    filename = argv[execargn];
 }
 
 static void MakeBackupName( const char *destination, char *backup )
@@ -389,37 +381,37 @@ static void CommitOutput( const char *destination )
     }
 }
 
-static void OpenExec( char *argv[] )
+static void OpenExec( void )
 {
     int rc;
     char *p;
 
-    strcpy( filename, argv[execargn] );
-    p = strchr( filename, '.' );
-    rc = open_exec( filename );
-    if( p == NULL ) {
-        if( rc != 0 ) {
-            p = filename + strlen( filename );
+    strcpy( oldname, filename );
+    rc = open_exec( oldname );
+    if( rc != 0 ) {
+        p = FindExtension( oldname );
+        if( p == NULL ) {
+            p = oldname + strlen( oldname );
             strcpy( p, ".exe" );
-            rc = open_exec( filename );
+            rc = open_exec( oldname );
             if( rc != 0 ) {
                 strcpy( p, ".le" );
-                rc = open_exec( filename );
+                rc = open_exec( oldname );
                 if( rc != 0 ) {
                     strcpy( p, ".lx" );
-                    rc = open_exec( filename );
+                    rc = open_exec( oldname );
                     if( rc != 0 ) {
                         strcpy( p, ".lc" );
-                        rc = open_exec( filename );
+                        rc = open_exec( oldname );
                     }
                 }
             }
         }
     }
     if( rc == 0 ) {
-        filesize = GetFileSize( filename );
+        filesize = GetFileSize( oldname );
     } else {
-        err_open( argv[execargn] );
+        err_open( filename );
     }
 }
 
@@ -429,42 +421,42 @@ static void CloseExec( void )
 }
 
 /****************************************************************************/
-static file_format GetExecType( char *argv[] )
+static file_format GetExecType( void )
 {
     file_format filefmt;
 
     filefmt = get_exec_type();
     if( filefmt == -1 ) {
-        err_seek( argv[execargn] );
+        err_seek( oldname );
     } else if( filefmt == -2 ) {
-        err_read( argv[execargn] );
+        err_read( oldname );
     } else if( filefmt == -3 ) {
-        err_support( argv[execargn] );
+        err_support( oldname );
     }
 
     return( filefmt );
 }
 
-static file_format FindExtExecType( char *argv[] )
+static file_format FindExtExecType( void )
 {
     file_format filefmt;
 
     filefmt = get_exec_ext_type();
     if( filefmt == -1 ) {
-        err_read( argv[execargn] );
+        err_read( oldname );
     } else if( filefmt == -2 ) {
         return( FORMAT_NONE );
     }
     return( filefmt );
 }
 
-static extender_type GetExtenderType( char *argv[] )
+static extender_type GetExtenderType( void )
 {
     extender_type   extender;
 
     extender = get_extender_type();
     if( extender == -1 ) {
-        err_read( argv[execargn] );
+        err_read( oldname );
     }
     return( extender );
 }
@@ -501,24 +493,22 @@ static void CheckIfExists( const char *name )
 }
 
 
-static void UnbindExec( char *argv[] )
+static void UnbindExec( void )
 {
     int n;
     //        int m;
 
-    (void)argv;
-
     Print( "\n" );
-    Print( "  Unbinding file:   \"%s\"\n", filename );
+    Print( "  Unbinding file:   \"%s\"\n", oldname );
     Print( "Destination file:   \"%s\"\n", newname );
     CheckIfExists( newname );
 
     n = unbind_exec();
     if( n == -1 ) {
-        err_mem( filename );
+        err_mem( oldname );
     }
     if( n == -2 ) {
-        err_read( filename );
+        err_read( oldname );
     }
     if( n == -3 ) {
         err_crtmp();
@@ -536,7 +526,7 @@ static void UnbindExec( char *argv[] )
 }
 
 
-static void BindExec( char *argv[] )
+static void BindExec( void )
 {
     int n;
     //        int m;
@@ -550,7 +540,7 @@ static void BindExec( char *argv[] )
 
     CheckIfExists( newname2 );
     if( Main_Type == FORMAT_MZ ) {
-        UnbindExec( argv );
+        UnbindExec();
     }
 
     Print( "\n" );
@@ -637,13 +627,13 @@ int main( int argc, char *argv[] )
     char            *p;
 
     ArgInit( argc, argv );
-    OpenExec( argv );
+    OpenExec();
     extender = EXTENDER_NONE;
     ext_filefmt = FORMAT_NONE;
-    filefmt = GetExecType( argv );
+    filefmt = GetExecType();
     if( filefmt == FORMAT_MZ ) {
-        ext_filefmt = FindExtExecType( argv );
-        extender = GetExtenderType( argv );
+        ext_filefmt = FindExtExecType();
+        extender = GetExtenderType();
     }
 
     Main_Type = filefmt;        /* file format: LE, LX, LC, PE */
@@ -651,7 +641,7 @@ int main( int argc, char *argv[] )
     Extender_Type = extender;   /* Stub/Extender type */
 
     Print( "\n" );
-    Print( "Application Name:   \"%s\"\n", argv[execargn] );
+    Print( "Application Name:   \"%s\"\n", filename );
     Print( "Application Size:   %ld bytes\n", filesize );
     Print( "Application Type:  " );
     if( filefmt != FORMAT_MZ ) {
@@ -720,8 +710,8 @@ int main( int argc, char *argv[] )
     remove( TEMPNAME );
 
     if( !unbind_name ) {
-        strcpy( newname, filename );
-        p = (char *)strchr( newname, '.' );
+        strcpy( newname, oldname );
+        p = FindExtension( newname );
         if( p == NULL ) {
             p = newname + strlen( newname );
         }
@@ -745,8 +735,8 @@ int main( int argc, char *argv[] )
     }
 
     if( !bind_name ) {
-        strcpy( newname2, filename );
-        p = strchr( newname2, '.' );
+        strcpy( newname2, oldname );
+        p = FindExtension( newname2 );
         if( p == NULL ) {
             p = newname2 + strlen( newname2 );
         }
@@ -759,15 +749,15 @@ int main( int argc, char *argv[] )
         err_sameact();
     }
     if( bind ) {
-        BindExec( argv );
+        BindExec();
         if( !silent ) {
-            print_prefix( "File \"%s\" has been successfully bound\n", filename );
+            print_prefix( "File \"%s\" has been successfully bound\n", oldname );
         }
     } else if( filefmt == FORMAT_MZ ) {
         if( unbind ) {
-            UnbindExec( argv );
+            UnbindExec();
             if( !silent ) {
-                print_prefix( "File \"%s\" has been successfully unbound\n", filename );
+                print_prefix( "File \"%s\" has been successfully unbound\n", oldname );
             }
         }
     }
