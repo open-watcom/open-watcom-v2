@@ -10,9 +10,9 @@
 *
 ****************************************************************************/
 
-
 #include <stdio.h>
 #include "bool.h"
+
 
 #define FORMATS(pickm) \
     pickm( MZ ) \
@@ -65,3 +65,4 @@ extern int          CopyFile( const char *src_name, const char *dst_name );
 
 extern int      CommitFile( const char *source, const char *destination, const char *backup );
 extern char     *FindExtension( const char *filename );
+extern void     WarnDos83Name( const char *filename );

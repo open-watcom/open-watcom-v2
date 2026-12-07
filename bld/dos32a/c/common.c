@@ -10,7 +10,6 @@
 *
 ****************************************************************************/
 
-
 #include <stdio.h>
 #include <ctype.h>
 #include <string.h>
@@ -55,7 +54,6 @@ file_format identify_format( const char *data )
     return( FORMAT_UNKNOWN );
 }
 
-
 bool opt_equals( const char *arg, const char *name )
 {
     while( *arg != '\0' && *name != '\0' ) {
@@ -86,8 +84,8 @@ bool opt_equals_value( const char **arg, const char *prefix )
 
 long GetFileSize( const char *name )
 {
-    FILE *fp;
-    long size;
+    FILE    *fp;
+    long    size;
 
     size = 0;
     fp = fopen( name, "rb" );
@@ -132,7 +130,6 @@ int CopyFile( const char *src_name, const char *dst_name )
         fclose( src );
         return( -2 );
     }
-
     rc = 0;
     while( (count = fread( buffer, 1, sizeof( buffer ), src )) != 0 ) {
         if( fwrite( buffer, 1, count, dest ) != count ) {
@@ -165,25 +162,20 @@ int CommitFile( const char *source, const char *destination, const char *backup 
     if( errno != ENOENT ) {
         return( COMMIT_ERR_BACKUP );
     }
-
     replaced = false;
-
     if( rename( destination, backup ) == 0 ) {
         replaced = true;
     } else if( errno != ENOENT ) {
         return( COMMIT_ERR_RENAME );
     }
-
     if( CopyFile( source, destination ) != 0 ) {
         return( COMMIT_ERR_COPY );
     }
-
     if( replaced ) {
         if( remove( backup ) != 0 ) {
             return( COMMIT_ERR_REMOVE );
         }
     }
-
     return( COMMIT_OK );
 }
 
@@ -203,4 +195,38 @@ char *FindExtension( const char *filename )
     }
 
     return( (char *)ext );
+}
+
+void WarnDos83Name( const char *filename )
+{
+    const char          *name;
+    const char          *p;
+    const char          *ext;
+    size_t              length;
+    bool                valid_ext;
+
+    ext = NULL;
+    name = p = filename;
+    while( *p != '\0' ) {
+        if( *p == '/' || *p == '\\' ) {
+            name = p + 1;
+            ext = NULL;
+        } else if( *p == '.' ) {
+            valid_ext = ( ext == NULL );
+            ext = p;
+        }
+        ++p;
+    }
+    if( ext == NULL ) {
+        valid_ext = true;
+        length = p - name;
+    } else {
+        if( p - ext > 4 ) {
+            valid_ext = false;
+        }
+        length = ext - name;
+    }
+    if( length > 0 && length <= 8 && valid_ext )
+        return;
+    printf( "Warning: output filename \"%s\" is not DOS 8.3 compatible\n", filename );
 }
