@@ -57,6 +57,7 @@
 #include <typedefs.h>
 #include "owbanner.h"
 #include "common.h"
+#include "watcom.h"
 
 
 #define VERSION     "7.2"
@@ -73,8 +74,8 @@
 
         FILE *fp;
         char buffer[1024];
-        char filename[256];
-        char orgfilename[256];
+        const char *filename = "";
+        char exename[256];
 #define _P9( x ) x, x, x, x, x, x, x, x, x
         void __far * const _mzpad[] = { _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ) };
 
@@ -101,31 +102,31 @@ static void err_usage()
 
 static void err_open()
 {
-    print_fatal_prefix( "cannot open file \"%s\"\n", filename );
+    print_fatal_prefix( "cannot open file \"%s\"\n", exename );
     exit( 1 );
 }
 
 static void err_read()
 {
-    print_fatal_prefix( "cannot read from file \"%s\"\n", filename );
+    print_fatal_prefix( "cannot read from file \"%s\"\n", exename );
     exit( 1 );
 }
 
 static void err_seek()
 {
-    print_fatal_prefix( "error seeking in file \"%s\"\n", filename );
+    print_fatal_prefix( "error seeking in file \"%s\"\n", exename );
     exit( 1 );
 }
 
 static void err_format()
 {
-    print_fatal_prefix( "unsupported exec format in file \"%s\"\n", filename );
+    print_fatal_prefix( "unsupported exec format in file \"%s\"\n", exename );
     exit( 1 );
 }
 
 static void err_extender()
 {
-    print_fatal_prefix( "\"%s\" is not a DOS/32A executable\n", filename );
+    print_fatal_prefix( "\"%s\" is not a DOS/32A executable\n", exename );
     exit( 1 );
 }
 
@@ -164,29 +165,30 @@ static void print_usage()
 /****************************************************************************/
 static void OpenFile()
 {
-    char buf[256];
+    char *p;
 
-    strcpy( buf, filename );
-    if( ( fp = fopen( buf, "rb" ) ) == NULL ) {
-        strcpy( buf, filename );
-        strcat( buf, ".exe" );
-        if( ( fp = fopen( buf, "rb" ) ) == NULL ) {
-            strcpy( buf, filename );
-            strcat( buf, ".le" );
-            if( ( fp = fopen( buf, "rb" ) ) == NULL ) {
-                strcpy( buf, filename );
-                strcat( buf, ".lx" );
-                if( ( fp = fopen( buf, "rb" ) ) == NULL ) {
-                    strcpy( buf, filename );
-                    strcat( buf, ".lc" );
-                    if( ( fp = fopen( buf, "rb" ) ) == NULL ) {
+    strcpy( exename, filename );
+    if( (fp = fopen( exename, "rb" )) == NULL ) {
+        p = FindExtension( exename );
+        if( p != NULL ) {
+            err_open();
+        }
+        p = exename + strlen( exename );
+        strcpy( p, ".exe" );
+        if( ( fp = fopen( exename, "rb" ) ) == NULL ) {
+            strcpy( p, ".le" );
+            if( ( fp = fopen( exename, "rb" ) ) == NULL ) {
+                strcpy( p, ".lx" );
+                if( ( fp = fopen( exename, "rb" ) ) == NULL ) {
+                    strcpy( p, ".lc" );
+                    if( ( fp = fopen( exename, "rb" ) ) == NULL ) {
+                        strcpy( exename, filename );
                         err_open();
                     }
                 }
             }
         }
     }
-    strcpy( orgfilename, buf );
 }
 
 static void ReadFileHeader()
@@ -218,7 +220,7 @@ static void CheckStubExtender()
         return;
     }
 
-    hdr_off = ( *(unsigned short *)&buffer[0x08] ) * 16U;
+    hdr_off = MGET_LE_U16( buffer + 0x08U ) * 16U;
     if( hdr_off + 0x40U < sizeof( buffer ) ) {
         if( strcmp( &buffer[hdr_off + 0x1CU], "DOS/32A" ) == 0 ) {
             fileverptr = buffer + hdr_off + 0x24U;
@@ -238,32 +240,32 @@ static void CheckStubExtender()
     }
 
     if( strcmp( &buffer[0x7C], "DOS/32A" ) == 0 ) {
-        fileverptr = (char *)( buffer + 0x85 );
+        fileverptr = buffer + 0x85;
         extendertype = 1;
         return;
     }
     if( strcmp( &buffer[0x9C], "DOS/32A" ) == 0 ) {
-        fileverptr = (char *)( buffer + 0xA5 );
+        fileverptr = buffer + 0xA5;
         extendertype = 1;
         return;
     }
     if( strcmp( &buffer[0x20], "STUB/32A" ) == 0 ) {
-        fileverptr = (char *)( buffer + 0x29 );
+        fileverptr = buffer + 0x29;
         extendertype = 2;
         return;
     }
     if( strcmp( &buffer[0x40], "STUB/32A" ) == 0 ) {
-        fileverptr = (char *)( buffer + 0x49 );
+        fileverptr = buffer + 0x49;
         extendertype = 2;
         return;
     }
     if( strcmp( &buffer[0x4C], "STUB/32C" ) == 0 ) {
-        fileverptr = (char *)( buffer + 0x55 );
+        fileverptr = buffer + 0x55;
         extendertype = 3;
         return;
     }
     if( strcmp( &buffer[0x6C], "STUB/32C" ) == 0 ) {
-        fileverptr = (char *)( buffer + 0x75 );
+        fileverptr = buffer + 0x75;
         extendertype = 3;
         return;
     }
@@ -276,7 +278,7 @@ static void ShowApplicationName()
     printf( "\n" );
     printf( "Application name:\n" );
     printf( "-----------------\n" );
-    printf( "\"%s\"\n", orgfilename );
+    printf( "\"%s\"\n", filename );
 }
 
 
@@ -314,7 +316,7 @@ static void ShowExtenderVersion()
     buf[3] = *( fileverptr + 14 );
     extender_build_version = atoi( buf );
     if( extendertype == 1 && *fileverptr == 'C' ) {
-        unsigned int hdr_off = ( *(unsigned short *)&buffer[0x08] ) * 16U;
+        unsigned int hdr_off = MGET_LE_U16( buffer + 0x08U ) * 16U;
 
         extender_minor_version = (unsigned char)buffer[hdr_off + 0x18U];
         extender_major_version = extender_release = (unsigned char)buffer[hdr_off + 0x19U];
@@ -360,11 +362,7 @@ static void ShowOEMInfo() {
 
     // if MZ, move to Linear Exec start
     if( strncmp( buffer, "MZ", 2 ) == 0 ) {
-        offs = 0;
-        offs |= (unsigned long)buffer[0x3C];
-        offs |= (unsigned long)buffer[0x3D] << 8;
-        offs |= (unsigned long)buffer[0x3E] << 16;
-        offs |= (unsigned long)buffer[0x3F] << 24;
+        offs = MGET_LE_U32( buffer + 0x3cU );
         if( offs == 0 ) {
             return;
         }
@@ -398,11 +396,7 @@ static void ShowOEMInfo() {
         if( ferror( fp ) ) {
             err_read();
         }
-        size = 0;
-        size |= (unsigned long)buffer[4];
-        size |= (unsigned long)buffer[5] << 8;
-        size |= (unsigned long)buffer[6] << 16;
-        size |= (unsigned long)buffer[7] << 24;
+        size = MGET_LE_U32( buffer + 4U );
         if( fseek( fp, size, SEEK_CUR ) != 0 ) {
             err_seek();
         }
@@ -410,11 +404,7 @@ static void ShowOEMInfo() {
 
     // skip Fixups
     fread( buffer, 1, 12, fp );
-    size = 0;
-    size |= (unsigned long)buffer[4];
-    size |= (unsigned long)buffer[5] << 8;
-    size |= (unsigned long)buffer[6] << 16;
-    size |= (unsigned long)buffer[7] << 24;
+    size = MGET_LE_U32( buffer + 4U );
     if( fseek( fp, size, SEEK_CUR ) != 0 ) {
         err_seek();
     }
@@ -455,7 +445,7 @@ int main( int argc, char *argv[] )
             return( 0 );
         }
     }
-    strcpy( filename, argv[1] );
+    filename = argv[1];
 
     OpenFile();
     ReadFileHeader();
