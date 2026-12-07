@@ -15,10 +15,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
-#include "common.h"
-#include "sbind.h"
 #include "watcom.h"
-#include "sfileexc.h"
+#include "sb.h"
 
 
 #define HEADER_SIZE         64U
@@ -300,7 +298,7 @@ int unbind_exec( void )
         return( -2 );
     }
 
-    output = fopen( tempname, "wb" );
+    output = fopen( TEMPNAME, "wb" );
     if( output == NULL ) {
         free( memory );
         return( -3 );
@@ -372,11 +370,11 @@ int bind_exec( FILE *stubhandle, FILE *exechandle, long stubsize, long execsize 
     memset( memory + reloc_offset, 0, padding );
     stub_size += padding;
 
-    MPUT_LE_16( memory + 0x02, (uint16_t)( stub_size & 0x1ffU ) );
-    MPUT_LE_16( memory + 0x04, (uint16_t)( ( stub_size >> 9 ) + 1U ) );
-    MPUT_LE_16( memory + 0x08, (uint16_t)( ( (uint32_t)reloc_count * 4U + 0x4fU ) >> 4 ) );
+    MPUT_LE_16( memory + 0x02, stub_size & 0x1ffU );
+    MPUT_LE_16( memory + 0x04, ( stub_size >> 9 ) + 1U );
+    MPUT_LE_16( memory + 0x08, ( (uint32_t)reloc_count * 4U + 0x4fU ) >> 4 );
     MPUT_LE_16( memory + 0x18, 0x40U );
-    MPUT_LE_32( memory + 0x3c, (uint32_t)stub_size );
+    MPUT_LE_32( memory + 0x3c, stub_size );
 
     if( fseek( exechandle, 0L, SEEK_SET )
       || fread( memory + stub_size, 1, exec_size, exechandle ) != exec_size ) {
@@ -394,7 +392,7 @@ int bind_exec( FILE *stubhandle, FILE *exechandle, long stubsize, long execsize 
         MPUT_LE_32( memory + stub_size + 0x80, data_pages + (uint32_t)stub_size );
     }
 
-    output = fopen( tempname, "wb" );
+    output = fopen( TEMPNAME, "wb" );
     if( output == NULL ) {
         free( memory );
         return( -4 );

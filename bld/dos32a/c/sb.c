@@ -49,30 +49,19 @@
  *
  */
 
-#include "common.h"
 #include "sb.h"
 #include "owbanner.h"
-#include "sbind.h"
-#include "sfileexc.h"
 
-
-#define VERSION     "9.1.2"
-#define TEMPNAME    "$$SB32$$.TMP"
-
-#define PERCENT(a,b)    (int)(((a) * 100) / (b))
 
 long            filesize = 0;
 file_format     Main_Type = FORMAT_NONE;
 file_format     Exec_Type = FORMAT_NONE;
-char            *tempname = TEMPNAME;
 
-static char    newname[80];
-static char    newname2[80];
-static char    filename[80];
-static char    name_bn[80];
-static char    name_un[80];
-static char   *bufptr;
-static char   *bufptr2;
+static char    newname[_MAX_PATH];
+static char    newname2[_MAX_PATH];
+static char    filename[_MAX_PATH];
+static char    name_bn[_MAX_PATH];
+static char    name_un[_MAX_PATH];
 
 static char   *stubname;
 
@@ -342,6 +331,63 @@ static void ArgInit( int argc, char *argv[] )
     }
 }
 
+static void MakeBackupName( const char *destination, char *backup )
+{
+    const char          *p;
+    const char          *name;
+    size_t              length;
+
+    name = destination;
+
+    for( p = destination; *p != '\0'; ++p ) {
+        if( *p == '/' || *p == '\\' ) {
+            name = p + 1;
+        }
+    }
+
+    length = (size_t)( name - destination );
+
+    if( length + sizeof( BACKUPNAME ) > _MAX_PATH ) {
+        print_fatal_prefix( "backup filename too long\n" );
+        exit( 1 );
+    }
+
+    memcpy( backup, destination, length );
+    strcpy( backup + length, BACKUPNAME );
+}
+
+static void CommitOutput( const char *destination )
+{
+    char                backup[_MAX_PATH];
+    int                 rc;
+
+    MakeBackupName( destination, backup );
+
+    rc = CommitFile( TEMPNAME, destination, backup );
+
+    switch( rc ) {
+    case COMMIT_OK:
+        break;
+    case COMMIT_ERR_BACKUP:
+        print_fatal_prefix( "backup file \"%s\" already exists or cannot be checked\n", backup );
+        exit( 1 );
+    case COMMIT_ERR_RENAME:
+        print_fatal_prefix( "cannot backup destination file \"%s\"\n", destination );
+        exit( 1 );
+    case COMMIT_ERR_COPY:
+        print_fatal_prefix( "cannot create destination file \"%s\"; check backup \"%s\"\n",
+                            destination, backup );
+        exit( 1 );
+    case COMMIT_ERR_REMOVE:
+        print_fatal_prefix( "cannot remove backup file \"%s\"\n", backup );
+        exit( 1 );
+    }
+
+    if( remove( TEMPNAME ) != 0 ) {
+        print_fatal_prefix( "cannot remove temporary file \"%s\"\n", TEMPNAME );
+        exit( 1 );
+    }
+}
 
 static void OpenExec( char *argv[] )
 {
@@ -481,9 +527,7 @@ static void UnbindExec( char *argv[] )
         err_wrtmp();
     }
 
-    remove( newname );
-    CopyFile( tempname, newname );
-    remove( tempname );
+    CommitOutput( newname );
 
     oldfilesize = GetFileSize( newname );
     if( !quiet ) {
@@ -513,7 +557,7 @@ static void BindExec( char *argv[] )
     Print( "    Binding file:   \"%s\"\n", newname );
     Print( "Destination file:   \"%s\"\n", newname2 );
 
-    stubhandle = fopen( stubname, "r+b" );
+    stubhandle = fopen( stubname, "rb" );
     if( stubhandle == NULL ) {
         envname = getenv( "DOS32A" );
         if( envname == 0 ) {
@@ -527,7 +571,7 @@ static void BindExec( char *argv[] )
         strncpy( envbuf, envname, (size_t)( ptr - envname ) );
         strcat( envbuf, "\\BINW\\" );
         strcat( envbuf, stubname );
-        stubhandle = fopen( envbuf, "r+b" );
+        stubhandle = fopen( envbuf, "rb" );
 
         if( stubhandle == NULL ) {
             err_nostub( envbuf );
@@ -539,7 +583,7 @@ static void BindExec( char *argv[] )
         err_rdstub();
     }
 
-    exechandle = fopen( newname, "r+b" );
+    exechandle = fopen( newname, "rb" );
     if( exechandle == NULL ) {
         fclose( stubhandle );
         err_open( newname );
@@ -555,7 +599,7 @@ static void BindExec( char *argv[] )
     n = bind_exec( stubhandle, exechandle, stubsize, execsize );
     fclose( exechandle );
     fclose( stubhandle );
-    remove( newname );
+//    remove( newname );
     close_exec();
     switch( n ) {
     case -1:
@@ -572,9 +616,7 @@ static void BindExec( char *argv[] )
         err_invstub();
     }
 
-    remove( newname2 );
-    CopyFile( tempname, newname2 );
-    remove( tempname );
+    CommitOutput( newname2 );
 
     newfilesize = GetFileSize( newname2 );
     if( !quiet ) {
@@ -592,6 +634,7 @@ int main( int argc, char *argv[] )
     file_format     filefmt;
     file_format     ext_filefmt;
     extender_type   extender;
+    char            *p;
 
     ArgInit( argc, argv );
     OpenExec( argv );
@@ -674,28 +717,28 @@ int main( int argc, char *argv[] )
         DisplayOEMInfo();
     }
 
-    remove( tempname );
+    remove( TEMPNAME );
 
     if( !unbind_name ) {
         strcpy( newname, filename );
-        bufptr = (char *)strchr( newname, '.' );
-        if( bufptr != NULL ) {
-            strset( bufptr, 0 );
+        p = (char *)strchr( newname, '.' );
+        if( p == NULL ) {
+            p = newname + strlen( newname );
         }
         if( Main_Type == FORMAT_LE || Exec_Type == FORMAT_LE ) {
-            strcat( newname, ".le" );
+            strcpy( p, ".le" );
         }
         if( Main_Type == FORMAT_LX || Exec_Type == FORMAT_LX ) {
-            strcat( newname, ".lx" );
+            strcpy( p, ".lx" );
         }
         if( Main_Type == FORMAT_LC || Exec_Type == FORMAT_LC ) {
-            strcat( newname, ".lc" );
+            strcpy( p, ".lc" );
         }
         if( Main_Type == FORMAT_PE || Exec_Type == FORMAT_PE ) {
-            strcat( newname, ".pe" );
+            strcpy( p, ".pe" );
         }
         if( Main_Type == FORMAT_PMW1 || Exec_Type == FORMAT_PMW1 ) {
-            strcat( newname, ".pmw" );
+            strcpy( p, ".pmw" );
         }
     } else {
         strcpy( newname, name_un );
@@ -703,15 +746,14 @@ int main( int argc, char *argv[] )
 
     if( !bind_name ) {
         strcpy( newname2, filename );
-        bufptr2 = (char *)strchr( newname2, '.' );
-        if( bufptr2 != NULL ) {
-            strset( bufptr2, 0 );
+        p = strchr( newname2, '.' );
+        if( p == NULL ) {
+            p = newname2 + strlen( newname2 );
         }
-        strcat( newname2, ".exe" );
+        strcpy( p, ".exe" );
     } else {
         strcpy( newname2, name_bn );
     }
-
 
     if( bind && unbind ) {
         err_sameact();

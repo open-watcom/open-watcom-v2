@@ -51,14 +51,6 @@
 #ifndef SBIND_H_INCLUDED
 #define SBIND_H_INCLUDED
 
-#include <stdio.h>
-
-
-extern file_format  Main_Type;
-extern file_format  Exec_Type;
-extern long         filesize;
-extern char         *tempname;
-
 extern int              get_exec_start( void );
 extern file_format      get_exec_ext_type( void );
 extern file_format      get_exec_type( void );

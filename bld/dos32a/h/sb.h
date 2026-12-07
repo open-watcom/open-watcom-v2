@@ -60,4 +60,17 @@
 #include <string.h>
 #include <typedefs.h>
 //#include <debug.h>
+#include "common.h"
 #include "sbind.h"
+#include "sfileexc.h"
+
+
+#define VERSION     "9.1.2"
+#define TEMPNAME    "$$sb32$$.tmp"
+#define BACKUPNAME  "$$sb32$$.bak"
+
+#define PERCENT(a,b)    (int)(((a) * 100) / (b))
+
+extern file_format  Main_Type;
+extern file_format  Exec_Type;
+extern long         filesize;
