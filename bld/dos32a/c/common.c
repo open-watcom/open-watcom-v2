@@ -78,8 +78,11 @@ bool opt_equals_value( const char **arg, const char *prefix )
         ++p;
         ++prefix;
     }
-    *arg = p;
-    return( true );
+    if( *p != '\0' ) {
+        *arg = p;
+        return( true );
+    }
+    return( false );
 }
 
 long GetFileSize( const char *name )
