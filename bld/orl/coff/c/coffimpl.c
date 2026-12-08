@@ -544,8 +544,17 @@ static int CoffCreateImport( coff_file_handle coff_file_hnd, import_sym *impsym 
     c_file.coff_file_hnd = coff_file_hnd;
     InitCoffFile( &c_file );
 
-    p = alloca( strlen( impsym->exportedName ) + 1 );
-    DLLSymbolName.len = getImportName( p, impsym->exportedName, impsym->type );
+    if( impsym->type == COFF_IMPORT_OBJECT_NAME_EXPORTAS && impsym->symName != NULL ) {
+        /*
+         * the import name is given as is, after the DLL name
+         */
+        DLLSymbolName.len = strlen( impsym->symName );
+        p = alloca( DLLSymbolName.len + 1 );
+        strcpy( p, impsym->symName );
+    } else {
+        p = alloca( strlen( impsym->exportedName ) + 1 );
+        DLLSymbolName.len = getImportName( p, impsym->exportedName, impsym->type );
+    }
     DLLSymbolName.name = p;
 
     thunk_size = 4;
@@ -762,6 +771,10 @@ int convert_import_library_init( coff_file_handle coff_file_hnd )
     impsym.processor = i_hdr->machine;
     impsym.exportedName = ORL_PTR_READ( coff_file_hnd->coff_hnd, coff_file_hnd->io_hnd, i_hdr->size_of_data );
     impsym.DLLName = impsym.exportedName + strlen( impsym.exportedName ) + 1;
+    impsym.symName = NULL;
+    if( i_hdr->name_type == COFF_IMPORT_OBJECT_NAME_EXPORTAS ) {
+        impsym.symName = impsym.DLLName + strlen( impsym.DLLName ) + 1;
+    }
     impsym.time_date_stamp = i_hdr->time_date_stamp;
     impsym.type = i_hdr->name_type;
     impsym.ordinal = i_hdr->oh.ordinal;
