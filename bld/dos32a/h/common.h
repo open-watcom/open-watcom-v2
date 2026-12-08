@@ -11,6 +11,7 @@
 ****************************************************************************/
 
 #include <stdio.h>
+#include <stdlib.h>
 #include "bool.h"
 
 
@@ -66,3 +67,6 @@ extern int          CopyFile( const char *src_name, const char *dst_name );
 extern int      CommitFile( const char *source, const char *destination, const char *backup );
 extern char     *FindExtension( const char *filename );
 extern void     WarnDos83Name( const char *filename );
+extern bool     PathCopy( char *dst, const char *src );
+extern bool     PathAppend( char *dst, const char *suffix );
+extern bool     PathSetExtension( char *dst, const char *src, const char *extension );

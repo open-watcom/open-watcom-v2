@@ -233,3 +233,57 @@ void WarnDos83Name( const char *filename )
         return;
     printf( "Warning: output filename \"%s\" is not DOS 8.3 compatible\n", filename );
 }
+
+bool PathCopy( char *dst, const char *src )
+{
+    size_t              len;
+
+    len = strlen( src );
+    if( len >= _MAX_PATH ) {
+        return( false );
+    }
+
+    memcpy( dst, src, len + 1 );
+    return( true );
+}
+
+bool PathAppend( char *dst, const char *suffix )
+{
+    size_t              len;
+    size_t              suffix_len;
+
+    len = strlen( dst );
+    suffix_len = strlen( suffix );
+
+    if( len >= _MAX_PATH || suffix_len >= _MAX_PATH - len ) {
+        return( false );
+    }
+
+    memcpy( dst + len, suffix, suffix_len + 1 );
+    return( true );
+}
+
+bool PathSetExtension( char *dst, const char *src, const char *extension )
+{
+    const char          *ext;
+    size_t              len;
+    size_t              ext_len;
+
+    ext = FindExtension( src );
+    if( ext == NULL ) {
+        len = strlen( src );
+    } else {
+        len = (size_t)( ext - src );
+    }
+
+    ext_len = strlen( extension );
+
+    if( len >= _MAX_PATH || ext_len >= _MAX_PATH - len ) {
+        return( false );
+    }
+
+    memmove( dst, src, len );
+    memcpy( dst + len, extension, ext_len + 1 );
+
+    return( true );
+}
