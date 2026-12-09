@@ -2,7 +2,7 @@
 *
 *                            Open Watcom Project
 *
-* Copyright (c) 2024-2025 The Open Watcom Contributors. All Rights Reserved.
+* Copyright (c) 2024-2026 The Open Watcom Contributors. All Rights Reserved.
 *    Portions Copyright (c) 1983-2002 Sybase, Inc. All Rights Reserved.
 *
 *  ========================================================================
@@ -364,8 +364,9 @@ static void CreateCoffStringTable( coff_file_handle coff_file_hnd, coff_lib_file
     AddDataImpLib( coff_file_hnd, c_file->string_table, c_file->string_table_size - 4 );
 }
 
-static size_t getImportName( char *dst, const char *src, coff_import_object_name_type type )
+static void getImportSymbol( import_sym *impsym, char *dst )
 {
+    const char  *src;
     const char  *end;
     size_t      len;
     char        *p;
@@ -384,6 +385,9 @@ static size_t getImportName( char *dst, const char *src, coff_import_object_name
      * Import name == public symbol name skipping leading ?, @,
      * or optionally _ and truncating at first @
      *   COFF_IMPORT_OBJECT_NAME_UNDECORATE = 3
+     * Import name is explicitly specified after the DLL name
+     * without any name conversion
+     *   COFF_IMPORT_OBJECT_NAME_EXPORTAS   = 4
      *
      * Note:
      *   COFF_IMPORT_OBJECT_NAME_NO_PREFIX is used for C symbols
@@ -392,49 +396,54 @@ static size_t getImportName( char *dst, const char *src, coff_import_object_name
      *     and __fastcall name mangling
      *   __stdcall uses underscore as prefix and @nn as suffix
      *   __fastcall uses @ as prefix and @nn as suffix
+     *   COFF_IMPORT_OBJECT_NAME_EXPORTAS allows the public symbol
+     *     name and DLL export name to be specified independently
      *
-     * this solution is simple, probably it needs improvement
-     * no more information from Microsoft
+     * Original implementation was based on limited Microsoft documentation.
+     * COFF_IMPORT_OBJECT_NAME_EXPORTAS was added later.
      */
-    len = 0;
-    if( *src != 0 ) {
-        len = strlen( src );
-        switch( type ) {
-        case COFF_IMPORT_OBJECT_ORDINAL:
-        case COFF_IMPORT_OBJECT_NAME:
-            break;
-        case COFF_IMPORT_OBJECT_NAME_UNDECORATE:
-            /*
-             * remove suffix @nn or @ if any
-             */
-            end = src + strlen( src );
-            while( end != src ) {
-                --end;
-                if( *end < '0' || *end > '9' ) {
-                    if( *end == '@' ) {
-                        len -= src + strlen( src ) - end;
-                    }
-                    break;
+    impsym->DLLName = impsym->symName + strlen( impsym->symName ) + 1;
+    src = impsym->symName;
+    len = strlen( src );
+    switch( impsym->type ) {
+    case COFF_IMPORT_OBJECT_ORDINAL:
+    case COFF_IMPORT_OBJECT_NAME:
+        impsym->exportedName = impsym->symName;
+        return;
+    case COFF_IMPORT_OBJECT_NAME_EXPORTAS:
+        impsym->exportedName = impsym->DLLName + strlen( impsym->DLLName ) + 1;
+        return;
+    case COFF_IMPORT_OBJECT_NAME_UNDECORATE:
+        /*
+         * remove suffix @nn or @ if any
+         */
+        end = src + strlen( src );
+        while( end != src ) {
+            --end;
+            if( *end < '0' || *end > '9' ) {
+                if( *end == '@' ) {
+                    len -= src + strlen( src ) - end;
                 }
+                break;
             }
-            /* fall through */
-        case       COFF_IMPORT_OBJECT_NAME_NO_PREFIX:
-            /*
-             * remove prefix @ or _ if any
-             */
-            if( ( *src == '@' ) || ( *src == '_' ) ) {
-                src++;
-                len--;
-            }
-            break;
         }
+        /* fall through */
+    case       COFF_IMPORT_OBJECT_NAME_NO_PREFIX:
+        /*
+         * remove prefix @ or _ if any
+         */
+        if( ( *src == '@' ) || ( *src == '_' ) ) {
+            src++;
+            len--;
+        }
+        break;
     }
     p = dst;
     while( len-- > 0 ) {
         *p++ = *src++;
     }
     *p = '\0';
-    return( p - dst );
+    impsym->exportedName = dst;
 }
 
 static void AddDataImportTablesNamed( coff_file_handle coff_file_hnd, import_sym *impsym, unsigned symb_hints )
@@ -544,18 +553,10 @@ static int CoffCreateImport( coff_file_handle coff_file_hnd, import_sym *impsym 
     c_file.coff_file_hnd = coff_file_hnd;
     InitCoffFile( &c_file );
 
-    if( impsym->type == COFF_IMPORT_OBJECT_NAME_EXPORTAS && impsym->symName != NULL ) {
-        /*
-         * the import name is given as is, after the DLL name
-         */
-        DLLSymbolName.len = strlen( impsym->symName );
-        p = alloca( DLLSymbolName.len + 1 );
-        strcpy( p, impsym->symName );
-    } else {
-        p = alloca( strlen( impsym->exportedName ) + 1 );
-        DLLSymbolName.len = getImportName( p, impsym->exportedName, impsym->type );
-    }
-    DLLSymbolName.name = p;
+    p = alloca( strlen( impsym->symName ) + 1 );
+    getImportSymbol( impsym, p );
+    DLLSymbolName.name = impsym->exportedName;
+    DLLSymbolName.len = strlen( impsym->exportedName );
 
     thunk_size = 4;
     thunk_section_align = COFF_IMAGE_SCN_ALIGN_4BYTES;
@@ -590,9 +591,9 @@ static int CoffCreateImport( coff_file_handle coff_file_hnd, import_sym *impsym 
     }
     AddCoffSymSec( &c_file, sec_num, COFF_IMAGE_COMDAT_SELECT_NODUPLICATES );
     if( impsym->processor == COFF_IMAGE_FILE_MACHINE_POWERPC ) {
-        symb_name = AddCoffSymbolWithPrefix( &c_file, sec_num, str_coff_ppc_prefix.name, impsym->exportedName, 0x0, COFF_IMAGE_SYM_TYPE_FUNCTION, COFF_IMAGE_SYM_CLASS_EXTERNAL, 0 );
+        symb_name = AddCoffSymbolWithPrefix( &c_file, sec_num, str_coff_ppc_prefix.name, impsym->symName, 0x0, COFF_IMAGE_SYM_TYPE_FUNCTION, COFF_IMAGE_SYM_CLASS_EXTERNAL, 0 );
     } else {
-        symb_name = AddCoffSymbol( &c_file, sec_num, impsym->exportedName, 0x0, COFF_IMAGE_SYM_TYPE_FUNCTION, COFF_IMAGE_SYM_CLASS_EXTERNAL, 0 );
+        symb_name = AddCoffSymbol( &c_file, sec_num, impsym->symName, 0x0, COFF_IMAGE_SYM_TYPE_FUNCTION, COFF_IMAGE_SYM_CLASS_EXTERNAL, 0 );
     }
 
     is_named = ( impsym->type != COFF_IMPORT_OBJECT_ORDINAL );
@@ -609,7 +610,7 @@ static int CoffCreateImport( coff_file_handle coff_file_hnd, import_sym *impsym 
         if( is_named ) {
             AddCoffSymSec( &c_file, sec_num, COFF_IMAGE_COMDAT_SELECT_NODUPLICATES );
         }
-        AddCoffSymbol( &c_file, sec_num, impsym->exportedName, 0x0, COFF_IMAGE_SYM_TYPE_NULL, COFF_IMAGE_SYM_CLASS_EXTERNAL, 0 );
+        AddCoffSymbol( &c_file, sec_num, impsym->symName, 0x0, COFF_IMAGE_SYM_TYPE_NULL, COFF_IMAGE_SYM_CLASS_EXTERNAL, 0 );
     }
 
     /*
@@ -617,7 +618,7 @@ static int CoffCreateImport( coff_file_handle coff_file_hnd, import_sym *impsym 
      */
     sec_num = AddCoffSection( &c_file, str_coff_idata5.name, thunk_size, ( is_named ) ? 1 : 0, thunk_section_align | COFF_IMAGE_SCN_LNK_COMDAT | COFF_IMAGE_SCN_CNT_INITIALIZED_DATA | COFF_IMAGE_SCN_MEM_READ | COFF_IMAGE_SCN_MEM_WRITE );
     AddCoffSymSec( &c_file, sec_num, COFF_IMAGE_COMDAT_SELECT_NODUPLICATES );
-    symb_imp_name = AddCoffSymbolWithPrefix( &c_file, sec_num, str_coff_imp_prefix.name, impsym->exportedName, 0x0, COFF_IMAGE_SYM_TYPE_NULL, COFF_IMAGE_SYM_CLASS_EXTERNAL, 0 );
+    symb_imp_name = AddCoffSymbolWithPrefix( &c_file, sec_num, str_coff_imp_prefix.name, impsym->symName, 0x0, COFF_IMAGE_SYM_TYPE_NULL, COFF_IMAGE_SYM_CLASS_EXTERNAL, 0 );
     /*
      * .idata$4 section header
      */
@@ -760,6 +761,7 @@ int convert_import_library_init( coff_file_handle coff_file_hnd )
 {
     coff_import_object_header   *i_hdr;
     import_sym                  impsym;
+    int                         rc;
 
     /*
      * init import library data structure
@@ -769,16 +771,15 @@ int convert_import_library_init( coff_file_handle coff_file_hnd )
 
     i_hdr = (coff_import_object_header *)coff_file_hnd->f_hdr_buffer;
     impsym.processor = i_hdr->machine;
-    impsym.exportedName = ORL_PTR_READ( coff_file_hnd->coff_hnd, coff_file_hnd->io_hnd, i_hdr->size_of_data );
-    impsym.DLLName = impsym.exportedName + strlen( impsym.exportedName ) + 1;
-    impsym.symName = NULL;
-    if( i_hdr->name_type == COFF_IMPORT_OBJECT_NAME_EXPORTAS ) {
-        impsym.symName = impsym.DLLName + strlen( impsym.DLLName ) + 1;
-    }
+    impsym.symName = ORL_PTR_READ( coff_file_hnd->coff_hnd, coff_file_hnd->io_hnd, i_hdr->size_of_data );
+    if( impsym.symName == NULL )
+        return( ORL_OUT_OF_MEMORY );
     impsym.time_date_stamp = i_hdr->time_date_stamp;
     impsym.type = i_hdr->name_type;
     impsym.ordinal = i_hdr->oh.ordinal;
-    return( CoffCreateImport( coff_file_hnd, &impsym ) );
+    rc = CoffCreateImport( coff_file_hnd, &impsym );
+    ORL_PTR_FREE( coff_file_hnd->coff_hnd, impsym.symName );
+    return( rc );
 }
 
 int convert_import_library_fini( coff_file_handle coff_file_hnd )
