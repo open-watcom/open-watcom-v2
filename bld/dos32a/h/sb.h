@@ -66,7 +66,8 @@
 
 
 #define VERSION     "9.1.2"
-#define TEMPNAME    "$$sb32$$.tmp"
+#define TEMPNAME    "$$sb321$.tmp"
+#define TEMPNAME2   "$$sb322$.tmp"
 #define BACKUPNAME  "$$sb32$$.bak"
 
 #define PERCENT(a,b)    (int)(((a) * 100) / (b))

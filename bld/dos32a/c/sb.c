@@ -49,6 +49,7 @@
  *
  */
 
+#include <errno.h>
 #include "sb.h"
 #include "owbanner.h"
 
@@ -161,11 +162,13 @@ static void err_invstub( void )
     print_fatal_prefix( "invalid stub file format\n" );
     exit( 1 );
 }
+#if 0
 static void err_nod32a( void )
 {
     print_fatal_prefix( "cannot find file \"DOS32A.EXE\"\n" );
     exit( 1 );
 }
+#endif
 static void err_nostub( const char *str )
 {
     print_fatal_prefix( "cannot find file \"%s\"\n", str );
@@ -181,7 +184,11 @@ static void err_sameact( void )
     print_fatal_prefix( "cannot Bind and Unbind at the same time\n" );
     exit( 1 );
 }
-
+static void err_nametoolong( const char *name )
+{
+    print_fatal_prefix( "filename or path too long \"%s\"\n", name );
+    exit( 1 );
+}
 #if 0
 static void err_nullname( void )
 {
@@ -272,7 +279,9 @@ static void ArgInit( int argc, char *argv[] )
                     stubname = "STUB32C.EXE";
                 } else if( opt_equals_value( &p, "bn" ) ) {
                     bind_name = true;
-                    strcpy( name_bn, p );
+                    if( !PathCopy( name_bn, p ) ) {
+                        err_nametoolong( p );
+                    }
                 } else if( opt_equals( p, "rs" ) ) {
                     bind = true;
                     stubname = "STUB32A.EXE";
@@ -283,7 +292,9 @@ static void ArgInit( int argc, char *argv[] )
                     overwrite = true;
                 } else if( opt_equals_value( &p, "un" ) ) {
                     unbind_name = true;
-                    strcpy( name_un, p );
+                    if( !PathCopy( name_un, p ) ) {
+                        err_nametoolong( p );
+                    }
                 } else if( opt_equals( p, "b" ) ) {
                     bind = true;
                     stubname = "DOS32A.EXE";
@@ -348,14 +359,28 @@ static void MakeBackupName( const char *destination, char *backup )
     strcpy( backup + length, BACKUPNAME );
 }
 
-static void CommitOutput( const char *destination )
+static void RemoveTemporary( const char *name )
+{
+    if( remove( name ) != 0 && errno != ENOENT ) {
+        print_fatal_prefix( "cannot remove temporary file \"%s\"\n", name );
+        exit( 1 );
+    }
+}
+static void CleanupTemporary( const char *name )
+{
+    if( remove( name ) != 0 && errno != ENOENT ) {
+        print_prefix( "warning: cannot remove temporary file \"%s\"\n", name );
+    }
+}
+
+static void CommitOutput( const char *source, const char *destination )
 {
     char                backup[_MAX_PATH];
     int                 rc;
 
     MakeBackupName( destination, backup );
 
-    rc = CommitFile( TEMPNAME, destination, backup );
+    rc = CommitFile( source, destination, backup );
 
     switch( rc ) {
     case COMMIT_OK:
@@ -375,33 +400,32 @@ static void CommitOutput( const char *destination )
         exit( 1 );
     }
 
-    if( remove( TEMPNAME ) != 0 ) {
-        print_fatal_prefix( "cannot remove temporary file \"%s\"\n", TEMPNAME );
-        exit( 1 );
-    }
+    CleanupTemporary( source );
 }
 
 static void OpenExec( void )
 {
     int rc;
-    char *p;
 
-    strcpy( oldname, filename );
+    if( !PathCopy( oldname, filename ) )
+        err_nametoolong( filename );
     rc = open_exec( oldname );
     if( rc != 0 ) {
-        p = FindExtension( oldname );
-        if( p == NULL ) {
-            p = oldname + strlen( oldname );
-            strcpy( p, ".exe" );
+        if( FindExtension( oldname ) == NULL ) {
+            if( !PathSetExtension( oldname, filename, ".exe" ) )
+                err_nametoolong( filename );
             rc = open_exec( oldname );
             if( rc != 0 ) {
-                strcpy( p, ".le" );
+                if( !PathSetExtension( oldname, filename, ".le" ) )
+                    err_nametoolong( filename );
                 rc = open_exec( oldname );
                 if( rc != 0 ) {
-                    strcpy( p, ".lx" );
+                    if( !PathSetExtension( oldname, filename, ".lx" ) )
+                        err_nametoolong( filename );
                     rc = open_exec( oldname );
                     if( rc != 0 ) {
-                        strcpy( p, ".lc" );
+                        if( !PathSetExtension( oldname, filename, ".lc" ) )
+                            err_nametoolong( filename );
                         rc = open_exec( oldname );
                     }
                 }
@@ -493,15 +517,9 @@ static void CheckIfExists( const char *name )
 }
 
 
-static void UnbindExec( void )
+static void CreateUnbound( void )
 {
     int n;
-    //        int m;
-
-    Print( "\n" );
-    Print( "  Unbinding file:   \"%s\"\n", oldname );
-    Print( "Destination file:   \"%s\"\n", newname );
-    CheckIfExists( newname );
 
     n = unbind_exec();
     if( n == -1 ) {
@@ -516,15 +534,63 @@ static void UnbindExec( void )
     if( n == -4 ) {
         err_wrtmp();
     }
+}
 
-    CommitOutput( newname );
+static void UnbindExec( void )
+{
+    Print( "\n" );
+    Print( "  Unbinding file:   \"%s\"\n", oldname );
+    Print( "Destination file:   \"%s\"\n", newname );
+    CheckIfExists( newname );
 
+    CreateUnbound();
+    CommitOutput( TEMPNAME, newname );
+    if( !quiet ) {
+        WarnDos83Name( newname );
+    }
     oldfilesize = GetFileSize( newname );
     if( !quiet ) {
         printf( "Destination size:   %ld bytes (%d%%)\n", oldfilesize, PERCENT( oldfilesize, filesize ) );
     }
 }
 
+static bool GetDOS32APathBin( char *buffer )
+{
+    char *p;
+    char *envname;
+
+#ifdef __UNIX__
+    #define DOS32A_SUBDIR "/binw/"
+    #define DOS32A_CURDIR "./"
+#else
+    #define DOS32A_SUBDIR "\\BINW\\"
+    #define DOS32A_CURDIR ".\\"
+#endif
+    envname = getenv( "WATCOM" );
+    if( envname == NULL )
+        envname = getenv( "DOS32A" );
+    if( envname != NULL ) {
+        size_t  len;
+
+        p = strchr( envname, ' ' );
+        if( p == NULL ) {
+            p = strchr( envname, 0 );
+        }
+        len = (size_t)( p - envname );
+        if( len >= _MAX_PATH )
+            return( false );
+        strncpy( buffer, envname, len );
+        buffer[len] = '\0';
+        if( !PathAppend( buffer, DOS32A_SUBDIR ) ) {
+            return( false );
+        }
+    } else {
+        strcpy( buffer, DOS32A_CURDIR );
+    }
+    return( true );
+    #undef DOS32A_SUBDIR
+    #undef DOS32A_CURDIR
+}
 
 static void BindExec( void )
 {
@@ -534,37 +600,31 @@ static void BindExec( void )
     long execsize;
     FILE *stubhandle;
     FILE *exechandle;
-    char *ptr;
-    char *envname;
-    char envbuf[256];
+    const char *bind_input;
 
     CheckIfExists( newname2 );
     if( Main_Type == FORMAT_MZ ) {
-        UnbindExec();
+        CreateUnbound();
+        bind_input = TEMPNAME;
+    } else {
+        bind_input = oldname;
     }
 
     Print( "\n" );
-    Print( "    Binding file:   \"%s\"\n", newname );
+    Print( "    Binding file:   \"%s\"\n", bind_input );
     Print( "Destination file:   \"%s\"\n", newname2 );
 
     stubhandle = fopen( stubname, "rb" );
     if( stubhandle == NULL ) {
-        envname = getenv( "DOS32A" );
-        if( envname == 0 ) {
-            err_nod32a();
-        }
-        ptr = strchr( envname, ' ' );
-        if( ptr == NULL ) {
-            ptr = strchr( envname, 0 );
-        }
-        memset( envbuf, 0, 256 );
-        strncpy( envbuf, envname, (size_t)( ptr - envname ) );
-        strcat( envbuf, "\\BINW\\" );
-        strcat( envbuf, stubname );
-        stubhandle = fopen( envbuf, "rb" );
+        char stub_path[_MAX_PATH];
 
+        if( !GetDOS32APathBin( stub_path ) )
+            err_nametoolong( stubname );
+        if( !PathAppend( stub_path, stubname ) )
+            err_nametoolong( stubname );
+        stubhandle = fopen( stub_path, "rb" );
         if( stubhandle == NULL ) {
-            err_nostub( envbuf );
+            err_nostub( stub_path );
         }
     }
     stubsize = GetFpSize( stubhandle );
@@ -573,31 +633,30 @@ static void BindExec( void )
         err_rdstub();
     }
 
-    exechandle = fopen( newname, "rb" );
+    exechandle = fopen( bind_input, "rb" );
     if( exechandle == NULL ) {
         fclose( stubhandle );
-        err_open( newname );
+        err_open( bind_input );
     }
 
     execsize = GetFpSize( exechandle );
     if( execsize == -1L ) {
         fclose( exechandle );
         fclose( stubhandle );
-        err_read( newname );
+        err_read( bind_input );
     }
 
     n = bind_exec( stubhandle, exechandle, stubsize, execsize );
     fclose( exechandle );
     fclose( stubhandle );
-//    remove( newname );
     close_exec();
     switch( n ) {
     case -1:
-        err_mem( newname );
+        err_mem( bind_input );
     case -2:
         err_rdstub();
     case -3:
-        err_read( newname );
+        err_read( bind_input );
     case -4:
         err_crtmp();
     case -5:
@@ -606,8 +665,13 @@ static void BindExec( void )
         err_invstub();
     }
 
-    CommitOutput( newname2 );
-
+    if( Main_Type == FORMAT_MZ ) {
+        CleanupTemporary( TEMPNAME );
+    }
+    CommitOutput( TEMPNAME2, newname2 );
+    if( !quiet ) {
+        WarnDos83Name( newname2 );
+    }
     newfilesize = GetFileSize( newname2 );
     if( !quiet ) {
         printf( "Destination size:   %ld bytes (%d%%)\n", newfilesize, PERCENT( newfilesize, filesize ) );
@@ -624,7 +688,6 @@ int main( int argc, char *argv[] )
     file_format     filefmt;
     file_format     ext_filefmt;
     extender_type   extender;
-    char            *p;
 
     ArgInit( argc, argv );
     OpenExec();
@@ -707,42 +770,45 @@ int main( int argc, char *argv[] )
         DisplayOEMInfo();
     }
 
-    remove( TEMPNAME );
+    RemoveTemporary( TEMPNAME );
+    RemoveTemporary( TEMPNAME2 );
 
     if( !unbind_name ) {
-        strcpy( newname, oldname );
-        p = FindExtension( newname );
-        if( p == NULL ) {
-            p = newname + strlen( newname );
-        }
         if( Main_Type == FORMAT_LE || Exec_Type == FORMAT_LE ) {
-            strcpy( p, ".le" );
+            if( !PathSetExtension( newname, oldname, ".le" ) ) {
+                err_nametoolong( oldname );
+            }
         }
         if( Main_Type == FORMAT_LX || Exec_Type == FORMAT_LX ) {
-            strcpy( p, ".lx" );
+            if( !PathSetExtension( newname, oldname, ".lx" ) ) {
+                err_nametoolong( oldname );
+            }
         }
         if( Main_Type == FORMAT_LC || Exec_Type == FORMAT_LC ) {
-            strcpy( p, ".lc" );
+            if( !PathSetExtension( newname, oldname, ".lc" ) ) {
+                err_nametoolong( oldname );
+            }
         }
         if( Main_Type == FORMAT_PE || Exec_Type == FORMAT_PE ) {
-            strcpy( p, ".pe" );
+            if( !PathSetExtension( newname, oldname, ".pe" ) ) {
+                err_nametoolong( oldname );
+            }
         }
         if( Main_Type == FORMAT_PMW1 || Exec_Type == FORMAT_PMW1 ) {
-            strcpy( p, ".pmw" );
+            if( !PathSetExtension( newname, oldname, ".pmw" ) ) {
+                err_nametoolong( oldname );
+            }
         }
     } else {
-        strcpy( newname, name_un );
+        PathCopy( newname, name_un );
     }
 
     if( !bind_name ) {
-        strcpy( newname2, oldname );
-        p = FindExtension( newname2 );
-        if( p == NULL ) {
-            p = newname2 + strlen( newname2 );
+        if( !PathSetExtension( newname2, oldname, ".exe" ) ) {
+            err_nametoolong( oldname );
         }
-        strcpy( p, ".exe" );
     } else {
-        strcpy( newname2, name_bn );
+        PathCopy( newname2, name_bn );
     }
 
     if( bind && unbind ) {

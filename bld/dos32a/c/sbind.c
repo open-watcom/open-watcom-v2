@@ -141,16 +141,18 @@ int get_exec_start( void )
 
         pages = MGET_LE_U16( exec_buffer + 0x04 );
         last_page = MGET_LE_U16( exec_buffer + 0x02 );
-        next = (uint32_t)pages * 512U + last_page;
         if( filefmt == FORMAT_MZ ) {
-            if( next < 512U ) {
+            if( pages == 0 || last_page > 511U ) {
                 return( -2 );
             }
-            next -= 512U;
+            next = (uint32_t)pages * 512U;
+            if( last_page != 0 ) {
+                next -= 512U - last_page;
+            }
+        } else {
+            next = (uint32_t)pages * 512U + last_page;
         }
-        if( next == 0 ) {
-            return( -2 );
-        }
+
         previous = position;
         position += (long)next;
     }
@@ -371,7 +373,7 @@ int bind_exec( FILE *stubhandle, FILE *exechandle, long stubsize, long execsize 
     stub_size += padding;
 
     MPUT_LE_16( memory + 0x02, stub_size & 0x1ffU );
-    MPUT_LE_16( memory + 0x04, ( stub_size >> 9 ) + 1U );
+    MPUT_LE_16( memory + 0x04, ( stub_size + 0x1ffU ) >> 9 );
     MPUT_LE_16( memory + 0x08, ( (uint32_t)reloc_count * 4U + 0x4fU ) >> 4 );
     MPUT_LE_16( memory + 0x18, 0x40U );
     MPUT_LE_32( memory + 0x3c, stub_size );
@@ -392,7 +394,7 @@ int bind_exec( FILE *stubhandle, FILE *exechandle, long stubsize, long execsize 
         MPUT_LE_32( memory + stub_size + 0x80, data_pages + (uint32_t)stub_size );
     }
 
-    output = fopen( TEMPNAME, "wb" );
+    output = fopen( TEMPNAME2, "wb" );
     if( output == NULL ) {
         free( memory );
         return( -4 );
