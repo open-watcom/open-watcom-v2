@@ -136,7 +136,8 @@ static char *formatDigit( char *buf, size_t len, unsigned long value )
 {
     ldiv_t x;
 
-    if( len > 0 && value > 0 ) {
+    if( len > 0
+      && value > 0 ) {
         x = ldiv( value, 10 );
         buf = formatDigit( buf, len - 1, x.quot );
         *buf++ = (char)( x.rem ) + '0';
@@ -420,7 +421,7 @@ static void getImportSymbol( import_sym *impsym, char *dst )
         end = src + strlen( src );
         while( end != src ) {
             --end;
-            if( *end < '0' || *end > '9' ) {
+            if( !isdigit( *end ) ) {
                 if( *end == '@' ) {
                     len -= src + strlen( src ) - end;
                 }
@@ -428,11 +429,12 @@ static void getImportSymbol( import_sym *impsym, char *dst )
             }
         }
         /* fall through */
-    case       COFF_IMPORT_OBJECT_NAME_NO_PREFIX:
+    case COFF_IMPORT_OBJECT_NAME_NO_PREFIX:
         /*
          * remove prefix @ or _ if any
          */
-        if( ( *src == '@' ) || ( *src == '_' ) ) {
+        if( ( *src == '@' )
+          || ( *src == '_' ) ) {
             src++;
             len--;
         }
