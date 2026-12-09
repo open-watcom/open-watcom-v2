@@ -35,6 +35,7 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <ctype.h>
 #include "walloca.h"
 #include "coffimpl.h"
 #include "cofforl.h"
