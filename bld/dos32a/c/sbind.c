@@ -18,6 +18,7 @@
 #include "watcom.h"
 #include "common.h"
 #include "sb.h"
+#include "extender.h"
 
 
 #define HEADER_SIZE         64U
@@ -43,19 +44,6 @@ static file_format read_exec_header( void *data, long offset )
 static int write_all( FILE *fp, const void *data, size_t size )
 {
     return( fwrite( data, 1, size, fp ) == size ? 0 : -1 );
-}
-
-static int string_at( const char *data, size_t data_size,
-                      size_t offset, const char *value )
-{
-    size_t length;
-
-    length = strlen( value );
-    if( offset > data_size
-      || length > data_size - offset ) {
-        return( 0 );
-    }
-    return( memcmp( data + offset, value, length ) == 0 );
 }
 
 static int search_for_linear_header( long start )
@@ -227,6 +215,8 @@ extender_type get_extender_type( void )
 {
     size_t count;
     size_t header_size;
+    const char *version;
+    extender_type extender;
 
     if( seek_exec( 0L ) ) {
         return( -1 );
@@ -237,44 +227,8 @@ extender_type get_extender_type( void )
     }
 
     header_size = (size_t)MGET_LE_U16( exec_buffer + 0x08 ) << 4;
-    if( header_size <= 0x380U ) {
-        if( string_at( exec_buffer, count, header_size + 0x1cU, "DOS/32A" ) ) {
-            return( EXTENDER_DOS32A );
-        }
-        if( string_at( exec_buffer, count, header_size + 0x0cU, "STUB/32C" ) ) {
-            return( EXTENDER_STUB32C );
-        }
-        if( string_at( exec_buffer, count, header_size, "STUB/32A" ) ) {
-            return( EXTENDER_STUB32A );
-        }
-    }
-
-    if( string_at( exec_buffer, count, 0x09aU, "DOS/32 Advanced." ) ) {
-        return( EXTENDER_DOS32A );
-    }
-    if( string_at( exec_buffer, count, 0x06aU, "DOS/32 Advanced!" ) ) {
-        return( EXTENDER_STUB32C );
-    }
-    if( string_at( exec_buffer, count, 0x040U, "DOS/32 Advanced stub file." ) ) {
-        return( EXTENDER_STUB32A );
-    }
-    if( string_at( exec_buffer, count, 0x09cU, "DOS/32A" ) ) {
-        return( EXTENDER_DOS32A );
-    }
-    if( string_at( exec_buffer, count, 0x06cU, "STUB/32C" ) ) {
-        return( EXTENDER_STUB32C );
-    }
-    if( string_at( exec_buffer, count, 0x040U, "STUB/32A" ) ) {
-        return( EXTENDER_STUB32A );
-    }
-    if( string_at( exec_buffer, count, 0x25aU, "DOS/4G" )
-      || string_at( exec_buffer, count, 0x25cU, "DOS/4G" ) ) {
-        return( EXTENDER_DOS4G );
-    }
-    if( string_at( exec_buffer, count, 0x055U, "PMODE/W" ) ) {
-        return( EXTENDER_PMODEW );
-    }
-    return( EXTENDER_UNKNOWN );
+    extender = check_extender_type( exec_buffer, count, header_size, &version );
+    return( extender );
 }
 
 int unbind_exec( void )
