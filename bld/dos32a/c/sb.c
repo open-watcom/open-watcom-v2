@@ -52,6 +52,7 @@
 #include <errno.h>
 #include "common.h"
 #include "sb.h"
+#include "sfileout.h"
 #include "owbanner.h"
 
 

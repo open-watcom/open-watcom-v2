@@ -56,17 +56,7 @@ extern bool         opt_equals( const char *arg, const char *name );
 extern bool         opt_equals_value( const char **arg, const char *prefix );
 extern long         GetFileSize( const char *name );
 extern long         GetFpSize( FILE *fp );
-extern int          CopyFile( const char *src_name, const char *dst_name );
-
-#define COMMIT_OK           0
-#define COMMIT_ERR_BACKUP  -1
-#define COMMIT_ERR_RENAME  -2
-#define COMMIT_ERR_COPY    -3
-#define COMMIT_ERR_REMOVE  -4
-
-extern int      CommitFile( const char *source, const char *destination, const char *backup );
-extern char     *FindExtension( const char *filename );
-extern void     WarnDos83Name( const char *filename );
-extern bool     PathCopy( char *dst, const char *src );
-extern bool     PathAppend( char *dst, const char *suffix );
-extern bool     PathSetExtension( char *dst, const char *src, const char *extension );
+extern char         *FindExtension( const char *filename );
+extern bool         PathCopy( char *dst, const char *src );
+extern bool         PathAppend( char *dst, const char *suffix );
+extern bool         PathSetExtension( char *dst, const char *src, const char *extension );

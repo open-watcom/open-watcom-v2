@@ -55,6 +55,7 @@
 #include "owbanner.h"
 #include "sfileexc.h"
 #include "sfiletmp.h"
+#include "sfileout.h"
 
 
 #define PERCENT(a,b)    (int)(((a) * 100) / (b))

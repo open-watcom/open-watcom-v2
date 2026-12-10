@@ -17,8 +17,8 @@ wasm_16_flags = -bt=dos -fpi87 -wx -we -zld -zq -DEXEC_TYPE=0 -I"$(d32_src)/suti
 wasm_32_flags = -bt=dos -3p -mf -wx -we -zld -zq -I"$(d32_src)/sutils/misc"
 wcc386_flags  = -zq -oneatx -ohirbk -ol+ -ei -zp16 -6 -fp6 -fpi87 -bt=dos -mf $(d32_inc) $(inc_path)
 
-targets = sver.exe #sb.exe ss.exe sc.exe
-targets_dos = dos32a.exe stub32a.exe stub32c.exe sd.exe sb.exe ss.exe sc.exe
+targets = sver.exe sb.exe sc.exe #ss.exe
+targets_dos = dos32a.exe stub32a.exe stub32c.exe sd.exe ss.exe
 
 all : $(targets_$(host_os)) $(targets) .SYMBOLIC
 
@@ -72,11 +72,11 @@ sd.exe : sd.obj
     @%make echo_link
     $(linker) system dos32a op q, map name $@ file sd.obj
 
-exetarg_objs = sb.obj common.obj sbind.obj sfileexc.obj extender.obj
+exetarg_objs = sb.obj common.obj sbind.obj extender.obj sfileexc.obj sfileout.obj
 exetarg_name = sb
 !include exetarg.mif
 
-exetarg_objs = sc.obj common.obj encode.obj sload.obj scomp.obj sfileexc.obj sfiletmp.obj
+exetarg_objs = sc.obj common.obj encode.obj sload.obj scomp.obj sfileexc.obj sfiletmp.obj sfileout.obj
 exetarg_name = sc
 !include exetarg.mif
 
