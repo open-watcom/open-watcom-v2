@@ -326,6 +326,11 @@ void ResizeRegData( void )
             }
             if( &old->s == PrevRegs )
                 PrevRegs = &state->s;
+            if( Context.regs == &old->s )
+                Context.regs = &state->s;
+
+            /* 'state' now contains the contents of 'old' */
+            MemFree( old );
             state = state->next;
             if( state == StateCurr ) {
                 break;
