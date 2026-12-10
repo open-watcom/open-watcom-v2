@@ -49,9 +49,7 @@
  *
  */
 
-#include <limits.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <typedefs.h>
 //#include <debug.h>
 #include "encode.h"
@@ -72,11 +70,6 @@ static int          node[N + 1];
 static int          lnode[N + 1];
 static int          rnode[N + 257];
 
-static int          bytecount = 0;
-static int          printcount = 0;
-static ulong        textsize = 0;
-static ulong        codesize = 0;
-
 static int          cc = 0;
 static int          xc = 0;
 static enc_getbyte_fn get_byte_func = NULL;
@@ -85,13 +78,7 @@ static enc_putbyte_fn put_byte_func = NULL;
 
 static int read_byte( void )
 {
-    int     value;
-
-    value = get_byte_func();
-    if( value != EOF && bytecount > 0 ) {
-        --bytecount;
-    }
-    return( value );
+    return( get_byte_func() );
 }
 
 static int write_byte( int c )
@@ -218,7 +205,6 @@ static int Encode( void )
     char    code_buf[17];
     uchar   mask;
 
-    bytecount = textsize > INT_MAX ? INT_MAX : (int)textsize;
     InitTree();
     code_buf[0] = 0;
 
@@ -232,7 +218,7 @@ static int Encode( void )
     for( len = 0; len < F && (c = read_byte()) != EOF; len++ ) {
         text_buf[r + len] = c;
     }
-    if( textsize == 0 || len == 0 ) {
+    if( len == 0 ) {
         return( 0 );
     }
 
@@ -258,12 +244,11 @@ static int Encode( void )
                     return( -1 );
                 }
             }
-            codesize += code_buf_ptr;
             code_buf[0] = 0;
             code_buf_ptr = mask = 1;
         }
         last_match_length = match_length;
-        for( i = 0; i < last_match_length && ( c = read_byte() ) != EOF; i++ ) {
+        for( i = 0; i < last_match_length && (c = read_byte()) != EOF; i++ ) {
             DeleteNode( s );
             text_buf[s] = c;
             if( s < F - 1 ) {
@@ -272,16 +257,6 @@ static int Encode( void )
             s = ( s + 1 ) & ( N - 1 );
             r = ( r + 1 ) & ( N - 1 );
             InsertNode( r );
-        }
-        if( codesize >= printcount ) {
-            printcount += 256;
-#if 0
-            if( bytecount <= 0 ) {
-                ShowCount( 99 );
-            } else {
-                ShowCount( PERCENT( textsize - bytecount, textsize ) );
-            }
-#endif
         }
         while( i++ < last_match_length ) {
             DeleteNode( s );
@@ -299,33 +274,25 @@ static int Encode( void )
                 return( -1 );
             }
         }
-        codesize += code_buf_ptr;
     }
     return( 0 );
 }
 
 
 
-/****************************************************************************/
-int CompressData( enc_getbyte_fn get_byte, enc_putbyte_fn put_byte,
-                  uint32_t source_size, uint32_t *compressed_size )
+int CompressData( enc_getbyte_fn get_byte, enc_putbyte_fn put_byte )
+/******************************************************************/
 {
     int     result;
 
-    if( get_byte == NULL || put_byte == NULL || compressed_size == NULL ) {
+    if( get_byte == NULL || put_byte == NULL ) {
         return( -1 );
     }
     get_byte_func = get_byte;
     put_byte_func = put_byte;
-    textsize = source_size;
-    codesize = 0;
-    printcount = 0;
     cc = 0;
     xc = 0;
     result = Encode();
-    if( result == 0 ) {
-        *compressed_size = (uint32_t)codesize;
-    }
     get_byte_func = NULL;
     put_byte_func = NULL;
     return( result );

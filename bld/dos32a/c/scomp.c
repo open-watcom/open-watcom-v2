@@ -159,12 +159,10 @@ static int compress_data( const char *source, char *destination,
         io.destination_size = destination_size;
         io.source_position = 0;
         io.destination_position = 0;
-        if( CompressData( get_byte, put_byte, source_size, &compressed_size ) != 0 ) {
+        if( CompressData( get_byte, put_byte ) != 0 ) {
             return( -1 );
         }
-        if( compressed_size != io.destination_position ) {
-            return( -1 );
-        }
+        compressed_size = io.destination_position;
         if( !smart || compressed_size <= source_size ) {
             *result_size = compressed_size;
             return( 0 );

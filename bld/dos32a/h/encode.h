@@ -59,7 +59,6 @@
 typedef int (* enc_getbyte_fn)( void );
 typedef int (* enc_putbyte_fn)( int value );
 
-extern int CompressData( enc_getbyte_fn get_byte, enc_putbyte_fn put_byte,
-                         uint32_t source_size, uint32_t *compressed_size );
+extern int CompressData( enc_getbyte_fn get_byte, enc_putbyte_fn put_byte );
 
 #endif
