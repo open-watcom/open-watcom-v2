@@ -716,8 +716,8 @@ static unsigned WriteFixupInfo( pe_object *object, unsigned file_align, pe_dir_e
     for( group = Groups; group != NULL; group = group->next ) {
         reloclist_array = group->g.reloclist_array;
         if( reloclist_array != NULL ) {
-            pagerva = group->linear;
-            numpages = __ROUND_UP_SIZE_TO_4K( group->size );
+            pagerva = group->linear & ~OSF_PAGE_MASK;
+            numpages = __ROUND_UP_SIZE_TO_4K( ( group->linear & OSF_PAGE_MASK ) + group->size );
             while( numpages-- > 0 ) {
                 size = WriteRelocList( *reloclist_array++, size, pagerva );
                 pagerva += OSF_PAGE_SIZE;
