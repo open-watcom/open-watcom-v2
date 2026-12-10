@@ -21,7 +21,7 @@ runs:
       brew tap-new local/custom --no-git
       cp ci/dosbox-x.rb "$(brew --repository local/custom)/Formula/dosbox-x.rb"
       brew trust --formula local/custom/dosbox-x
-      brew install local/custom/dosbox-x
+      brew install --force-bottle local/custom/dosbox-x
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
       HOMEBREW_NO_ENV_HINTS: 1
@@ -43,38 +43,4 @@ runs:
 
       echo "=== INSTALLATION CONTENTS ==="
       ls -lR /usr/local/Cellar/dosbox-x/2025.12.01
-    shell: bash
-  - if: runner.os == 'macOS'
-    name: Diagnose DOSBox-X (v2025.12.01)
-    run: |
-      set -e
-
-      echo "=== SYSTEM ==="
-      uname -a
-      sw_vers
-
-      echo "=== DOWNLOAD ==="
-      curl -fL -o dosbox-x.zip \
-        "https://github.com/joncampbell123/dosbox-x/releases/download/dosbox-x-v2025.12.01/dosbox-x-macosx-x86_64-2025.12.01.zip"
-
-      echo "=== ZIP CONTENTS ==="
-      unzip -l dosbox-x.zip
-
-      echo "=== EXTRACT ==="
-      mkdir -p dosbox-check
-      unzip -q dosbox-x.zip -d dosbox-check
-
-      echo "=== EXECUTABLES ==="
-      find dosbox-check -type f -name dosbox-x -print
-
-      echo "=== LIBRARIES ==="
-      find dosbox-check -type f -name '*.dylib' -print
-
-      echo "=== MACH-O DEPENDENCIES ==="
-      find dosbox-check -type f -name dosbox-x -exec otool -L {} \;
-
-      echo "=== ARCHITECTURES ==="
-      find dosbox-check -type f -name dosbox-x -exec file {} \;
-
-      echo "=== DONE ==="
     shell: bash
