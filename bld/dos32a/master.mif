@@ -95,6 +95,6 @@ exetarg_objs = ss.obj common.obj setup.obj
 exetarg_name = ss
 !include exetarg.mif
 
-exetarg_objs = sver.obj common.obj
+exetarg_objs = sver.obj common.obj extender.obj
 exetarg_name = sver
 !include exetarg.mif

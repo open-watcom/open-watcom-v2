@@ -56,28 +56,28 @@
 #include <stdarg.h>
 #include <typedefs.h>
 #include "owbanner.h"
-#include "common.h"
 #include "watcom.h"
+#include "common.h"
+#include "extender.h"
 
 
 #define VERSION     "7.2"
 
-        bool fileisbound = true;
-        int extendertype = 0;            // 1=DOS/32A, 2=STUB/32A, 3=STUB32C
-        char *fileverptr = NULL;
+static bool         fileisbound = true;
+static file_format  filefmt = FORMAT_UNKNOWN;
+static int          extendertype = EXTENDER_UNKNOWN;    // 1=DOS/32A, 2=STUB/32A, 3=STUB32C
+static const char   *fileverptr = NULL;
 
-        int extender_release;
-        int extender_revision;
-        int extender_major_version;
-        int extender_minor_version;
-        int extender_build_version;
+static int          extender_release;
+static int          extender_revision;
+static int          extender_major_version;
+static int          extender_minor_version;
+static int          extender_build_version;
 
-        FILE *fp;
-        char buffer[1024];
-        const char *filename = "";
-        char exename[256];
-#define _P9( x ) x, x, x, x, x, x, x, x, x
-        void __far * const _mzpad[] = { _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ), _P9( &fp ) };
+static FILE         *fp;
+static char         buffer[1024];
+static const char   *filename = "";
+static char         exename[_MAX_PATH];
 
 static void print_with_prefix( const char *prefix, const char *format, va_list arglist )
 {
@@ -130,6 +130,11 @@ static void err_extender()
     exit( 1 );
 }
 
+static void err_nametoolong( const char *name )
+{
+    print_fatal_prefix( "filename or path too long \"%s\"\n", name );
+    exit( 1 );
+}
 
 /****************************************************************************/
 static void print_banner()
@@ -165,22 +170,22 @@ static void print_usage()
 /****************************************************************************/
 static void OpenFile()
 {
-    char *p;
-
-    strcpy( exename, filename );
+    if( !PathCopy( exename, filename ) )
+        err_nametoolong( filename );
     if( (fp = fopen( exename, "rb" )) == NULL ) {
-        p = FindExtension( exename );
-        if( p != NULL ) {
+        if( FindExtension( exename ) != NULL )
             err_open();
-        }
-        p = exename + strlen( exename );
-        strcpy( p, ".exe" );
+        if( !PathSetExtension( exename, filename, ".exe" ) )
+            err_nametoolong( filename );
         if( ( fp = fopen( exename, "rb" ) ) == NULL ) {
-            strcpy( p, ".le" );
+            if( !PathSetExtension( exename, filename, ".le" ) )
+                err_nametoolong( filename );
             if( ( fp = fopen( exename, "rb" ) ) == NULL ) {
-                strcpy( p, ".lx" );
+                if( !PathSetExtension( exename, filename, ".lx" ) )
+                    err_nametoolong( filename );
                 if( ( fp = fopen( exename, "rb" ) ) == NULL ) {
-                    strcpy( p, ".lc" );
+                    if( !PathSetExtension( exename, filename, ".lc" ) )
+                        err_nametoolong( filename );
                     if( ( fp = fopen( exename, "rb" ) ) == NULL ) {
                         strcpy( exename, filename );
                         err_open();
@@ -193,7 +198,7 @@ static void OpenFile()
 
 static void ReadFileHeader()
 {
-    fread( &buffer, 1, sizeof( buffer ), fp );
+    fread( buffer, 1, sizeof( buffer ), fp );
     if( ferror( fp ) ) {
         err_read();
     }
@@ -201,75 +206,39 @@ static void ReadFileHeader()
 
 static void CheckFileFormat()
 {
-    if( strncmp( buffer, "MZ", 2 ) == 0 ) {
+    filefmt = identify_format( buffer );
+    switch( filefmt ) {
+    case FORMAT_MZ:
         fileisbound = true;
-        return;
-    }
-    if( strncmp( buffer, "LC", 2 ) == 0 ) {
+        break;
+    case FORMAT_LC:
         fileisbound = false;
-        return;
+        break;
+    default:
+        err_format();
+        break;
     }
-    err_format();
 }
 
 static void CheckStubExtender()
 {
-    unsigned int hdr_off;
+    unsigned int header_size;
 
     if( !fileisbound ) {
         return;
     }
-
-    hdr_off = MGET_LE_U16( buffer + 0x08U ) * 16U;
-    if( hdr_off + 0x40U < sizeof( buffer ) ) {
-        if( strcmp( &buffer[hdr_off + 0x1CU], "DOS/32A" ) == 0 ) {
-            fileverptr = buffer + hdr_off + 0x24U;
-            extendertype = 1;
-            return;
-        }
-        if( strcmp( &buffer[hdr_off], "STUB/32A" ) == 0 ) {
-            fileverptr = buffer + hdr_off + 0x09U;
-            extendertype = 2;
-            return;
-        }
-        if( strcmp( &buffer[hdr_off + 0x0CU], "STUB/32C" ) == 0 ) {
-            fileverptr = buffer + hdr_off + 0x15U;
-            extendertype = 3;
-            return;
-        }
+    header_size = MGET_LE_U16( buffer + 0x08U ) * 16U;
+    extendertype = check_extender_type( buffer, sizeof( buffer ), header_size, &fileverptr );
+    switch( extendertype ) {
+    case EXTENDER_DOS32A:
+    case EXTENDER_STUB32C:
+    case EXTENDER_STUB32A:
+        break;
+    case EXTENDER_UNKNOWN:
+    case EXTENDER_DOS4G:
+    case EXTENDER_PMODEW:
+        err_extender();
     }
-
-    if( strcmp( &buffer[0x7C], "DOS/32A" ) == 0 ) {
-        fileverptr = buffer + 0x85;
-        extendertype = 1;
-        return;
-    }
-    if( strcmp( &buffer[0x9C], "DOS/32A" ) == 0 ) {
-        fileverptr = buffer + 0xA5;
-        extendertype = 1;
-        return;
-    }
-    if( strcmp( &buffer[0x20], "STUB/32A" ) == 0 ) {
-        fileverptr = buffer + 0x29;
-        extendertype = 2;
-        return;
-    }
-    if( strcmp( &buffer[0x40], "STUB/32A" ) == 0 ) {
-        fileverptr = buffer + 0x49;
-        extendertype = 2;
-        return;
-    }
-    if( strcmp( &buffer[0x4C], "STUB/32C" ) == 0 ) {
-        fileverptr = buffer + 0x55;
-        extendertype = 3;
-        return;
-    }
-    if( strcmp( &buffer[0x6C], "STUB/32C" ) == 0 ) {
-        fileverptr = buffer + 0x75;
-        extendertype = 3;
-        return;
-    }
-    err_extender();
 }
 
 
@@ -315,7 +284,7 @@ static void ShowExtenderVersion()
     buf[2] = *( fileverptr + 13 );
     buf[3] = *( fileverptr + 14 );
     extender_build_version = atoi( buf );
-    if( extendertype == 1 && *fileverptr == 'C' ) {
+    if( extendertype == EXTENDER_DOS32A && *fileverptr == 'C' ) {
         unsigned int hdr_off = MGET_LE_U16( buffer + 0x08U ) * 16U;
 
         extender_minor_version = (unsigned char)buffer[hdr_off + 0x18U];
@@ -325,13 +294,13 @@ static void ShowExtenderVersion()
 
 
     printf( "\n" );
-    if( extendertype == 1 ) {
+    if( extendertype == EXTENDER_DOS32A ) {
         printf( "DOS/32 Advanced DOS Extender:\n" );
         printf( "-----------------------------\n" );
-    } else if( extendertype == 2 ) {
+    } else if( extendertype == EXTENDER_STUB32A ) {
         printf( "STUB/32A Standard Stub File:\n" );
         printf( "----------------------------\n" );
-    } else if( extendertype == 3 ) {
+    } else if( extendertype == EXTENDER_STUB32C ) {
         printf( "STUB/32C Configurable Stub File:\n" );
         printf( "--------------------------------\n" );
     }
@@ -348,7 +317,8 @@ static void ShowExtenderVersion()
     }
 }
 
-static void ShowOEMInfo() {
+static void ShowOEMInfo()
+{
     int n;
     int objects;
     unsigned long offs;
@@ -356,12 +326,12 @@ static void ShowOEMInfo() {
 
     // file type must be MZ or LC
 
-    if( strncmp( buffer, "MZ", 2 ) != 0 && strncmp( buffer, "LC", 2 ) != 0 ) {
+    if( filefmt != FORMAT_MZ && filefmt != FORMAT_LC ) {
         return;
     }
 
     // if MZ, move to Linear Exec start
-    if( strncmp( buffer, "MZ", 2 ) == 0 ) {
+    if( filefmt == FORMAT_MZ ) {
         offs = MGET_LE_U32( buffer + 0x3cU );
         if( offs == 0 ) {
             return;
@@ -379,7 +349,7 @@ static void ShowOEMInfo() {
     }
 
     // check if LC-style file format
-    if( strncmp( buffer, "LC", 2 ) != 0 ) {
+    if( filefmt != FORMAT_LC ) {
         return;
     }
 
