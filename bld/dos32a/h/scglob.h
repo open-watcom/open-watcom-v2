@@ -19,9 +19,18 @@
 #define BINDNAME        "sb.exe"
 #define TEMPNAME1       "$$sc32$$.111"
 #define TEMPNAME2       "$$sc32$$.222"
+#define BACKUPNAME      "$$sc32$$.bak"
 #define TITLENAME       "oemtitle.inf"
 
-extern int          app_num_objects;
+#define ENCODETYPES(pickm) \
+    pickm( ENCODED, Encoded ) \
+    pickm( STORED, Stored )
+
+typedef enum {
+    #define pick(e,t) ENCTYPE_##e,
+    ENCODETYPES( pick )
+    #undef pick
+} encode_type;
 
 extern file_format  Exec_Type;
 extern bool         bind;
