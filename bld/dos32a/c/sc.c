@@ -53,28 +53,13 @@
 #include "scglob.h"
 #include "sc.h"
 #include "owbanner.h"
+#include "sfileexc.h"
+#include "sfiletmp.h"
 
-
-#define VERSION     "9.1.2"
 
 #define PERCENT(a,b)    (int)(((a) * 100) / (b))
 
-char        *tempname2 = TEMPNAME2;
-
-char        dos32aenv[512];
-char        dos32apath[512];
-
-char        *bufptr;
-char        oldfilename[80];
-char        newfilename[80];
-char        inffilename[80];
-
-file_format Exec_Type = -1;
-
-int         execargn = 1;
-int         oldfilesize = 0;
-int         newfilesize = 0;
-
+file_format Exec_Type = FORMAT_NONE;
 bool        bind = true;
 bool        smart = true;           // auto-encode depending on size
 bool        strip = true;           // chop off post-zeroes
@@ -85,6 +70,16 @@ bool        verbxtra = false;       // display extra info
 bool        quiet = false;
 bool        silent = true;
 bool        nocount = false;
+
+static const char   *filename = "";
+
+static char         oldname[_MAX_PATH];
+static char         newname[_MAX_PATH];
+static char         infname[_MAX_PATH];
+
+static int          execargn = 1;
+static long         oldfilesize = 0;
+static long         newfilesize = 0;
 
 static extender_type    bindtype = EXTENDER_DOS32A;
 
@@ -106,10 +101,13 @@ static char     *sb_options[] = {
     EXTENDERS( pick )
     #undef pick
 };
+#if 0
 static char     *encodetype[] = {
-    "Encoded",
-    "Stored"
+    #define pick(e,t) XSTR( t ),
+    ENCODETYPES( pick )
+    #undef pick
 };
+#endif
 
 /****************************************************************************/
 static void DeleteTempFiles()
@@ -167,6 +165,12 @@ static void err_write( char *str )
 static void err_temp( char *str )
 {
     print_fatal_prefix( "error creating temp file \"%s\"\n", str );
+    DeleteTempFiles();
+    exit( 1 );
+}
+static void err_remove( const char *str )
+{
+    print_fatal_prefix( "cannot remove temporary file \"%s\"\n", str );
     DeleteTempFiles();
     exit( 1 );
 }
@@ -236,6 +240,12 @@ static void err_relocator( int n )
     DeleteTempFiles();
     exit( 1 );
 }
+static void err_nametoolong( const char *name )
+{
+    print_fatal_prefix( "filename or path too long \"%s\"\n", name );
+    DeleteTempFiles();
+    exit( 1 );
+}
 #if 0
 static void err_environment( void )
 {
@@ -301,66 +311,51 @@ static void ArgInit( int argc, char *argv[] )
     const char *p;
 
     execargn = 1;
-
     if( argc >= 2 ) {
         for( n = 1; n < argc; n++ ) {
             p = argv[n];
-            if( *p == '-' || *p == '/' ) {
+            if( *p == '-'
+              || *p == '/' ) {
                 p++;
                 if( opt_equals( p, "bs" ) ) {
-                    execargn++;
                     bindtype = EXTENDER_STUB32A;
                 } else if( opt_equals( p, "bc" ) ) {
-                    execargn++;
                     bindtype = EXTENDER_STUB32C;
                 } else if( opt_equals( p, "b" ) ) {
-                    execargn++;
                     bindtype = EXTENDER_DOS32A;
                 } else if( opt_equals( p, "u" ) ) {
-                    execargn++;
                     bind = false;
                 } else if( opt_equals( p, "q" ) ) {
-                    execargn++;
                     quiet = true;
                     silent = false;
                 } else if( opt_equals( p, "s" ) ) {
-                    execargn++;
                     quiet = true;
                     silent = true;
                 } else if( opt_equals( p, "da" ) ) {
-                    execargn++;
                     advanced = false;
                 } else if( opt_equals( p, "de" ) ) {
-                    execargn++;
                     encode = false;
                 } else if( opt_equals( p, "dr" ) ) {
-                    execargn++;
                     strip = false;
                 } else if( opt_equals( p, "ds" ) ) {
-                    execargn++;
                     smart = false;
                 } else if( opt_equals( p, "d" ) ) {
-                    execargn++;
                     smart = false;
                     strip = false;
                     encode = false;
                     advanced = false;
                 } else if( opt_equals( p, "vx" )
                   || opt_equals( p, "v2" ) ) {
-                    execargn++;
                     verbose = true;
                     verbxtra = true;
                 } else if( opt_equals( p, "v1" ) ) {
-                    execargn++;
                     verbose = true;
                     verbxtra = true;
                     nocount = true;
                 } else if( opt_equals( p, "v0" ) ) {
-                    execargn++;
                     verbose = true;
                     nocount = true;
                 } else if( opt_equals( p, "v" ) ) {
-                    execargn++;
                     verbose = true;
                 } else if( opt_equals( p, "h" )
                   || opt_equals( p, "?" ) ) {
@@ -371,24 +366,85 @@ static void ArgInit( int argc, char *argv[] )
                     print_banner();
                     err_arg( argv[n] );
                 }
+                execargn++;
             }
         }
     }
     print_banner();
 
-    if( argc < 2 || execargn >= argc ) {
+    if( argc < 2
+      || execargn >= argc ) {
         print_usage();
         exit( 0 );
     }
+    filename = argv[execargn];
 }
 
 
 
 /****************************************************************************/
+static void MakeBackupName( const char *destination, char *backup )
+{
+    const char          *p;
+    const char          *name;
+    size_t              length;
+
+    name = destination;
+
+    for( p = destination; *p != '\0'; ++p ) {
+        if( *p == '/' || *p == '\\' ) {
+            name = p + 1;
+        }
+    }
+
+    length = (size_t)( name - destination );
+
+    if( length + sizeof( BACKUPNAME ) > _MAX_PATH ) {
+        print_fatal_prefix( "backup filename too long\n" );
+        exit( 1 );
+    }
+
+    memcpy( backup, destination, length );
+    strcpy( backup + length, BACKUPNAME );
+}
+
+static void CommitOutput( const char *source, const char *destination )
+{
+    char                backup[_MAX_PATH];
+    int                 rc;
+
+    MakeBackupName( destination, backup );
+
+    rc = CommitFile( source, destination, backup );
+
+    switch( rc ) {
+    case COMMIT_OK:
+        break;
+    case COMMIT_ERR_BACKUP:
+        print_fatal_prefix( "backup file \"%s\" already exists or cannot be checked\n", backup );
+        exit( 1 );
+    case COMMIT_ERR_RENAME:
+        print_fatal_prefix( "cannot backup destination file \"%s\"\n", destination );
+        exit( 1 );
+    case COMMIT_ERR_COPY:
+        print_fatal_prefix( "cannot create destination file \"%s\"; check backup \"%s\"\n", destination, backup );
+        exit( 1 );
+    case COMMIT_ERR_REMOVE:
+        print_fatal_prefix( "cannot remove backup file \"%s\"\n", backup );
+        exit( 1 );
+    }
+
+    if( remove( source ) != 0 ) {
+        print_fatal_prefix( "cannot remove temporary file \"%s\"\n", source );
+        exit( 1 );
+    }
+}
+
+/****************************************************************************/
 static void OpenExec()
 {
     if( open_exec( TEMPNAME1 ) == -1 ) {
-        CopyFile( oldfilename, TEMPNAME1 );
+        CopyFile( oldname, TEMPNAME1 );
         if( open_exec( TEMPNAME1 ) == -1 ) {
             err_open( TEMPNAME1 );
         }
@@ -402,8 +458,39 @@ static void CloseExec()
 
 static void CreateTemp()
 {
-    if( create_temp() == -1 ) {
+    if( create_temp( TEMPNAME2 ) == -1 ) {
         err_temp( TEMPNAME2 );
+    }
+}
+
+static file_format get_exec_type( void )
+{
+    size_t count;
+    file_format filefmt;
+    char buffer[FORMAT_DATA_SIZE];
+
+    if( seek_exec( 0 ) )
+        return( -1 );
+
+    memset( buffer, 0, FORMAT_DATA_SIZE );
+    count = read_exec( buffer, FORMAT_DATA_SIZE );
+    if( count == 0 )
+        return( -1 );
+    if( count < FORMAT_DATA_SIZE )
+        return( -2 );
+
+    filefmt = identify_format( buffer );
+    switch( filefmt ) {
+    case FORMAT_LE:
+    case FORMAT_LX:
+    case FORMAT_LC:
+    case FORMAT_PE:
+    case FORMAT_PMW1:
+        return( filefmt );
+    case FORMAT_MZ:
+    case FORMAT_BW:
+    default:
+        return( -2 );
     }
 }
 
@@ -416,16 +503,16 @@ static file_format FindExecType()
         err_read( TEMPNAME1 );
     }
     if( filefmt == -2 ) {
-        err_support( oldfilename );
+        err_support( oldname );
     }
     if( filefmt == FORMAT_LC ) {
-        err_formlc( oldfilename );
+        err_formlc( oldname );
     }
     if( filefmt == FORMAT_PE ) {
-        err_formpe( oldfilename );
+        err_formpe( oldname );
     }
     if( filefmt == FORMAT_PMW1 ) {
-        err_formpmw1( oldfilename );
+        err_formpmw1( oldname );
     }
     return( filefmt );
 }
@@ -456,11 +543,16 @@ static void CreateLCHeader()
             err_objects( TEMPNAME1 );
         }
     } else {
+#if 0
+        /* Retained for possible restoration of the former success statistic. */
         if( !verbose ) {
             Print( "Ok.\n" );
         } else {
             Print( "Ok.  (%d Objects)\n", app_num_objects );
         }
+#else
+        Print( "Ok.\n" );
+#endif
     }
 }
 
@@ -468,47 +560,34 @@ static void CreateLCHeader()
 /****************************************************************************/
 static void CreateLCObjects()
 {
-    int n;
-    int obj;
-    char c;
+    int         n;
+    int         failed_object;
 
-    for( obj = 1; obj <= app_num_objects; obj++ ) {
-        Print( "+ Encoding Object #%-2d:   ", obj );
-
-        n = create_lc_object( obj );
-        if( n != 0 ) {
-            Print( "Error!     \n" );
-            if( n == -1 ) {
-                err_seek( TEMPNAME1 );
-            }
-            if( n == -2 ) {
-                err_read( TEMPNAME1 );
-            }
-            if( n == -3 ) {
-                err_mem();
-            }
-            if( n == -4 ) {
-                err_write( TEMPNAME2 );
-            }
-            if( n == -5 ) {
-                err_lcobjhdr( TEMPNAME1 );
-            }
+    n = create_lc_objects( &failed_object );
+    if( n != 0 ) {
+        Print( "+ Encoding Object #%-2d:   Error!\n", failed_object );
+        if( n == -1 ) {
+            err_seek( TEMPNAME1 );
         }
-
-        c = app_obj_seekattr[obj] ? '*' : ' ';
-
-        if( !quiet ) {
-            printf( "[√]  " );
-            if( !verbose ) {
-                printf( "(%d%%)\n", PERCENT( obj_new_size, obj_old_size ) );
-            } else {
-                printf( "Old=%7d,   New=%7d,   (%d%%)  (%s)%c\n", obj_old_size, obj_new_size, PERCENT( obj_new_size, obj_old_size ), encodetype[app_enc_status], c );
-                if( verbxtra ) {
-                    printf( "                               ** %s **,   ** %s **,   %7d - fixups\n", app_obj_iscode ? "CODE" : "DATA", app_obj_is32bit ? "32bit" : "16bit", app_obj_seekattr[obj] );
-                }
-            }
+        if( n == -2 ) {
+            err_read( TEMPNAME1 );
+        }
+        if( n == -3 ) {
+            err_mem();
+        }
+        if( n == -4 ) {
+            err_write( TEMPNAME2 );
+        }
+        if( n == -5 ) {
+            err_lcobjhdr( TEMPNAME1 );
         }
     }
+
+    /*
+     * The former per-object success report depended on scomp work-state and
+     * app_obj_seekattr[]. It can be restored later through a dedicated
+     * diagnostics interface if needed.
+     */
 }
 
 static void CreateLCFixups()
@@ -533,56 +612,63 @@ static void CreateLCFixups()
         }
     }
 
+#if 0
+    /* Retained for possible restoration through a dedicated diagnostics API. */
     if( !quiet ) {
         printf( "[√]  " );
         if( !verbose ) {
             printf( "(%d%%)\n", PERCENT( obj_new_size, obj_old_size ) );
         } else {
-            printf( "Old=%7d,   New=%7d,   (%d%%)  (%s)\n", obj_old_size, obj_new_size, PERCENT( obj_new_size, obj_old_size ), encodetype[app_enc_status] );
+            printf( "Old=%7lu,   New=%7lu,   (%d%%)  (%s)\n", obj_old_size, obj_new_size, PERCENT( obj_new_size, obj_old_size ), encodetype[app_enc_status] );
         }
     }
+#else
+    Print( "Ok.\n" );
+#endif
 }
 
 static void AppendTitleFile()
 {
     FILE *fp;
     int k;
-    char *ptr;
+    char *p;
     char *dirptr;
     char tempbuf[512];
     long size;
     unsigned oem_size;
 
-    dirptr = inffilename;
-    strcpy( inffilename, oldfilename );
-    for( ptr = inffilename; *ptr != 0; ptr++ ) {
-        if( *ptr == '\\' ) {
-            dirptr = ptr + 1;
+    PathCopy( infname, oldname );
+    dirptr = infname;
+    for( p = infname; *p != '\0'; ++p ) {
+        if( *p == '/' || *p == '\\' ) {
+            dirptr = p + 1;
         }
     }
-    if( dirptr == inffilename )
-        *dirptr = 0;
-    strcat( inffilename, TITLENAME );
+    *dirptr = '\0';
+    if( !PathAppend( infname, TITLENAME ) ) {
+        err_nametoolong( oldname );
+    }
 
-    size = GetFileSize( inffilename );
-    if( size == 0 || size > 512 ) {
+    size = GetFileSize( infname );
+    if( size <= 0
+      || size > 512 ) {
         return;
     }
     oem_size = size;
-    if( ( fp = fopen( inffilename, "rb" ) ) != NULL ) {
+    if( (fp = fopen( infname, "rb" )) != NULL ) {
         k = 0;
         Print( "+ Appending OEM Info :   " );
         memset( tempbuf, 0, sizeof( tempbuf ) );
         if( fread( &tempbuf, 1, oem_size, fp ) != oem_size ) {
             k++;
         }
-        if( write_oem_to_temp( temp_handle, tempbuf, oem_size ) == -1 ) {
+        if( write_oem_temp( tempbuf, oem_size ) == -1 ) {
             k++;
         }
         if( k == 0 ) {
             Print( "Ok." );
             if( verbose ) {
-                Print( "  (%u bytes)", (unsigned)oem_size );
+                Print( "  (%u bytes)", oem_size );
             }
             Print( "\n" );
         } else {
@@ -602,42 +688,59 @@ static void CompressExec()
     CreateLCObjects();
     CreateLCFixups();
     AppendTitleFile();
-    close_temp();
-    remove( TEMPNAME1 );
-}
-
-
-/****************************************************************************/
-static void GetDOS32APath()
-{
-    char *ptr;
-    char *envname;
-    char envbuf[512];
-
-    dos32apath[0] = 0;
-    envname = getenv( "DOS32A" );
-    if( envname != 0 ) {
-        ptr = strchr( envname, ' ' );
-        if( ptr == NULL ) {
-            ptr = strchr( envname, 0 );
-        }
-        memset( envbuf, 0, 256 );
-        strncpy( envbuf, envname, (dword)ptr - (dword)envname );
-        strcat( envbuf, "\\BINW\\" );
-        strcpy( dos32apath, envbuf );
-    } else {
-        strcat( dos32apath, ".\\" );
+    if( close_temp() != 0 ) {
+        err_write( TEMPNAME2 );
     }
 }
 
 
-static void UnbindExec()
+/****************************************************************************/
+static bool GetDOS32APathBin( char *buffer )
+{
+    char *p;
+    char *envname;
+
+#ifdef __UNIX__
+    #define DOS32A_SUBDIR "/binw/"
+    #define DOS32A_CURDIR "./"
+#else
+    #define DOS32A_SUBDIR "\\BINW\\"
+    #define DOS32A_CURDIR ".\\"
+#endif
+    envname = getenv( "WATCOM" );
+    if( envname == NULL )
+        envname = getenv( "DOS32A" );
+    if( envname != NULL ) {
+        size_t  len;
+
+        p = strchr( envname, ' ' );
+        if( p == NULL ) {
+            p = strchr( envname, 0 );
+        }
+        len = (size_t)( p - envname );
+        if( len >= _MAX_PATH )
+            return( false );
+        strncpy( buffer, envname, len );
+        buffer[len] = '\0';
+        if( !PathAppend( buffer, DOS32A_SUBDIR ) ) {
+            return( false );
+        }
+    } else {
+        strcpy( buffer, DOS32A_CURDIR );
+    }
+    return( true );
+    #undef DOS32A_SUBDIR
+    #undef DOS32A_CURDIR
+}
+
+static void UnbindExec( void )
 {
     int n;
 
-    char temppath[128];             // passed as *path argument
-    char tempname[128];             // passed as *argv[0]
-    char tempparm[128];             // name of file to be processed
+    char temppath[_MAX_PATH];             // passed as *path argument
+    char tempname[_MAX_PATH];             // passed as *argv[0]
+    char tempparm[_MAX_PATH];             // name of file to be processed
+    char dos32apath[_MAX_PATH];
 
     const char *path = temppath;
     const char *arg0 = BINDNAME;
@@ -645,20 +748,22 @@ static void UnbindExec()
     const char *arg2 = "/O";
     const char *arg3 = "/S";
     const char *arg4 = tempparm;
-    const char *arg5 = oldfilename;
+    const char *arg5 = oldname;
 
     strcpy( temppath, BINDNAME );
     strcpy( tempname, BINDNAME );
-    strcpy( tempparm, "/UN" );
-    strcat( tempparm, TEMPNAME1 );
+    strcpy( tempparm, "/UN" TEMPNAME1 );
     n = spawnle( P_WAIT, path, arg0, arg1, arg2, arg3, arg4, arg5, NULL, NULL );
 
     if( n == -1 ) {
-        GetDOS32APath();
-        strcpy( temppath, dos32apath );
-        strcat( temppath, BINDNAME );
-        strcpy( tempname, dos32apath );
-        strcat( tempname, BINDNAME );
+        if( !GetDOS32APathBin( dos32apath ) )
+            err_nametoolong( dos32apath );
+        PathCopy( temppath, dos32apath );
+        if( !PathAppend( temppath, BINDNAME ) )
+            err_nametoolong( temppath );
+        PathCopy( tempname, dos32apath );
+        if( !PathAppend( tempname, BINDNAME ) )
+            err_nametoolong( tempname );
         n = spawnle( P_WAIT, path, arg0, arg1, arg2, arg3, arg4, arg5, NULL, NULL );
         if( n == -1 ) {
             strcpy( temppath, BINDNAME );
@@ -671,7 +776,7 @@ static void UnbindExec()
     }
     if( n != 0 ) {
         if( n == 127 ) {
-            err_support( oldfilename );
+            err_support( oldname );
         } else {
             DeleteTempFiles();
             exit( 1 );
@@ -680,14 +785,15 @@ static void UnbindExec()
 }
 
 /****************************************************************************/
-static void BindExec()
+static void BindExec( void )
 {
     int n;
 
-    char temppath[128];             // passed as *path argument
-    char tempname[128];             // passed as *argv[0]
-    char tempparm[128];             // -UN name of file
-    char tempparm2[128];            // -BN name of file
+    char temppath[_MAX_PATH];             // passed as *path argument
+    char tempname[_MAX_PATH];             // passed as *argv[0]
+    char tempparm[_MAX_PATH];             // -UN name of file
+    char tempparm2[_MAX_PATH];            // -BN name of file
+    char dos32apath[_MAX_PATH];
 
     const char *path = temppath;
     const char *arg0 = BINDNAME;
@@ -700,18 +806,19 @@ static void BindExec()
     strcpy( temppath, BINDNAME );
     strcpy( tempname, BINDNAME );
 
-    strcpy( tempparm, "/UN" );
-    strcat( tempparm, TEMPNAME2 );
-    strcpy( tempparm2, "/BN" );
-    strcat( tempparm2, newfilename );
+    strcpy( tempparm, "/UN" TEMPNAME2 );
+    strcpy( tempparm2, "/BN" TEMPNAME1 );
     n = spawnle( P_WAIT, path, arg0, arg1, arg2, arg3, arg4, arg5, NULL, NULL );
 
     if( n == -1 ) {
-        GetDOS32APath();
-        strcpy( temppath, dos32apath );
-        strcat( temppath, BINDNAME );
-        strcpy( tempname, dos32apath );
-        strcat( tempname, BINDNAME );
+        if( !GetDOS32APathBin( dos32apath ) )
+            err_nametoolong( dos32apath );
+        PathCopy( temppath, dos32apath );
+        if( !PathAppend( temppath, BINDNAME ) )
+            err_nametoolong( temppath );
+        PathCopy( tempname, dos32apath );
+        if( !PathAppend( tempname, BINDNAME ) )
+            err_nametoolong( tempname );
         n = spawnle( P_WAIT, path, arg0, arg1, arg2, arg3, arg4, arg5, NULL, NULL );
         if( n == -1 ) {
             strcpy( temppath, BINDNAME );
@@ -738,15 +845,20 @@ static void CreateD32AEnvVar()
 {
     int n;
     char *envname;
+    char *dos32aenv;
 
     envname = getenv( "DOS32A" );
-    if( envname != 0 ) {
+    if( envname != NULL ) {
+        dos32aenv = malloc( strlen( envname ) + sizeof( " /NOC" ) );
+        if( dos32aenv == NULL )
+            err_mem();
         strcpy( dos32aenv, envname );
         strcat( dos32aenv, " /NOC" );
+        n = setenv( "DOS32A", dos32aenv, 1 );
+        free( dos32aenv );
     } else {
-        strcpy( dos32aenv, " /NOC" );
+        n = setenv( "DOS32A", " /NOC", 1 );
     }
-    n = setenv( "DOS32A", dos32aenv, 1 );
     //      if(n!=0)
     //              Print("WARNING: could not adjust DOS32A environment variable\n");
 }
@@ -764,60 +876,51 @@ static bool CheckIfExists( char *name )
 {
     FILE *n;
 
-    n = fopen( name, "r+b" );
+    n = fopen( name, "rb" );
     if( n != NULL ) {
         fclose( n );
         return( true );
     }
     return( false );
 }
-static void CheckExec( char *argv[] )
+
+static void CheckInputFile( void )
 {
-    char *bufptr;
-
-    strcpy( oldfilename, argv[execargn] );
-    strcpy( newfilename, argv[execargn] );
-    bufptr = (char *)strchr( newfilename, '.' );
-    if( bufptr != NULL ) {
-        strset( bufptr, 0 );
+    if( !PathCopy( oldname, filename ) )
+        err_nametoolong( filename );
+    if( CheckIfExists( oldname ) )
+        return;
+    if( FindExtension( oldname ) != NULL )
+        return;
+    if( !PathSetExtension( oldname, filename, ".exe" ) )
+        err_nametoolong( filename );
+    if( CheckIfExists( oldname ) )
+        return;
+    if( !PathSetExtension( oldname, filename, ".le" ) )
+        err_nametoolong( filename );
+    if( CheckIfExists( oldname ) )
+        return;
+    if( !PathSetExtension( oldname, filename, ".lx" ) )
+        err_nametoolong( filename );
+    if( CheckIfExists( oldname ) )
+        return;
+    if( !PathCopy( oldname, filename ) ) {
+        err_nametoolong( filename );
     }
+}
+
+static void CheckOutputFile( void )
+{
+    const char          *extension;
+
     if( bind ) {
-        strcat( newfilename, ".exe" );
+        extension = ".exe";
     } else {
-        strcat( newfilename, ".lc" );
+        extension = ".lc";
     }
-
-    if( CheckIfExists( oldfilename ) ) {
-        return;
+    if( !PathSetExtension( newname, oldname, extension ) ) {
+        err_nametoolong( oldname );
     }
-    bufptr = (char *)strchr( oldfilename, '.' );
-    if( bufptr != NULL ) {
-        return;
-    }
-    strcat( oldfilename, ".exe" );
-
-    if( CheckIfExists( oldfilename ) ) {
-        return;
-    }
-    bufptr = (char *)strchr( oldfilename, '.' );
-    if( bufptr != NULL ) {
-        strset( bufptr, 0 );
-    }
-    strcat( oldfilename, ".le" );
-
-    if( CheckIfExists( oldfilename ) ) {
-        return;
-    }
-    bufptr = (char *)strchr( oldfilename, '.' );
-    if( bufptr != NULL ) {
-        strset( bufptr, 0 );
-    }
-    strcat( oldfilename, ".lx" );
-
-    if( CheckIfExists( oldfilename ) ) {
-        return;
-    }
-    strcpy( oldfilename, argv[execargn] );
 }
 
 #if 0
@@ -841,8 +944,9 @@ int main( int argc, char *argv[] )
     ArgInit( argc, argv );
     DeleteTempFiles();
     CreateD32AEnvVar();
-    CheckExec( argv );
-    oldfilesize = GetFileSize( oldfilename );
+    CheckInputFile();
+    CheckOutputFile();
+    oldfilesize = GetFileSize( oldname );
     UnbindExec();
 
     OpenExec();
@@ -864,11 +968,16 @@ int main( int argc, char *argv[] )
             Print( "Error!     \n" );
             err_relocator( n );
         }
+#if 0
+        /* Retained for possible restoration through a dedicated diagnostics API. */
         if( !verbose ) {
             Print( "Ok.\n" );
         } else {
             Print( "Ok.  (%d fixups)\n", relocated_fixups );
         }
+#else
+        Print( "Ok.\n" );
+#endif
     }
 
     OpenExec();
@@ -876,27 +985,33 @@ int main( int argc, char *argv[] )
     CloseExec();
 
     if( bind ) {
+        if( remove( TEMPNAME1 ) != 0 ) {
+            err_remove( TEMPNAME1 );
+        }
         BindExec();
+        CommitOutput( TEMPNAME1, newname );
+        if( !silent )
+            WarnDos83Name( newname );
         if( !verbose ) {
             Print( "+ Binding Exec       :   Ok.\n" );
         } else {
             Print( "+ Binding Exec       :   Ok.  (Stub file used: \"%s\")\n", stubnames[bindtype] );
         }
     } else {
-        remove( newfilename );
-        CopyFile( TEMPNAME2, newfilename );
-        remove( TEMPNAME2 );
-
+        CommitOutput( TEMPNAME2, newname );
+        if( !silent ) {
+            WarnDos83Name( newname );
+        }
     }
-    newfilesize = GetFileSize( newfilename );
+    newfilesize = GetFileSize( newname );
     DeleteTempFiles();
 
     if( !quiet ) {
-        printf( "\n  Original Exec Stats:   \"%s\", %s-style, %d bytes\n", oldfilename, execstyle[Exec_Type], oldfilesize );
-        printf( "Compressed Exec Stats:   \"%s\", %s-style, %d bytes   (%d%%)\n", newfilename, execstyle[FORMAT_LC], newfilesize, PERCENT( newfilesize, oldfilesize ) );
+        printf( "\n  Original Exec Stats:   \"%s\", %s-style, %ld bytes\n", oldname, execstyle[Exec_Type], oldfilesize );
+        printf( "Compressed Exec Stats:   \"%s\", %s-style, %ld bytes   (%d%%)\n", newname, execstyle[FORMAT_LC], newfilesize, PERCENT( newfilesize, oldfilesize ) );
     } else {
         if( !silent ) {
-            print_prefix( "File \"%s\" has been successfully compressed\n", oldfilename );
+            print_prefix( "File \"%s\" has been successfully compressed\n", oldname );
         }
     }
     return( 0 );

@@ -33,6 +33,7 @@ typedef enum {
 } encode_type;
 
 extern file_format  Exec_Type;
+extern encode_type  app_enc_status;
 extern bool         bind;
 extern bool         smart;          // auto-encode depending on size
 extern bool         strip;          // chop off post-zeroes

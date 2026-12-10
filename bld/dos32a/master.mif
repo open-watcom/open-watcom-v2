@@ -45,20 +45,9 @@ stub32c.obj : $(d32_src)/stub32a/stub32c.asm
     @%make echo_as
     $(as) -bt=dos -wx -we -zld -zq -DEXEC_TYPE=0 -I"$(d32_src)/sutils/misc" -I"$(d32_src)/stub32a" -fo=$@ $[@
 
-#sbind.obj : $(d32_src)/sb/sbind.asm
-#    $(as) $(wasm_32_flags) -I"$(d32_src)/sb" -fo=$@ $<
-
 setup.obj : $(d32_src)/ss/setup.asm
     @%make echo_as
     $(as) $(wasm_32_flags) -I"$(d32_src)/ss" -fo=$@ $<
-
-scomp.obj : $(d32_src)/sc/scomp.asm
-    @%make echo_as
-    $(as) $(wasm_32_flags) -I"$(d32_src)/sc" -fo=$@ $<
-
-sload.obj : $(d32_src)/sc/sload.asm
-    @%make echo_as
-    $(as) $(wasm_32_flags) -I"$(d32_src)/sc" -fo=$@ $<
 
 sd.obj : $(d32_src)/sd/sd.asm
     @%make echo_as
@@ -87,7 +76,7 @@ exetarg_objs = sb.obj common.obj sbind.obj sfileexc.obj extender.obj
 exetarg_name = sb
 !include exetarg.mif
 
-exetarg_objs = sc.obj common.obj encode.obj sload.obj scomp.obj
+exetarg_objs = sc.obj common.obj encode.obj sload.obj scomp.obj sfileexc.obj sfiletmp.obj
 exetarg_name = sc
 !include exetarg.mif
 

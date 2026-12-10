@@ -49,6 +49,7 @@
  *
  */
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <typedefs.h>
@@ -78,23 +79,28 @@ static ulong        codesize = 0;
 
 static int          cc = 0;
 static int          xc = 0;
-static const char   *srcaddr = NULL;
-static char         *destaddr = NULL;
+static enc_getbyte_fn get_byte_func = NULL;
+static enc_putbyte_fn put_byte_func = NULL;
 
 
-static int getbyte()
+static int read_byte( void )
 {
-    if( bytecount-- > 0 ) {
-        return( *(uchar *)srcaddr++ );
-    } else {
-        return( EOF );
+    int     value;
+
+    value = get_byte_func();
+    if( value != EOF && bytecount > 0 ) {
+        --bytecount;
     }
+    return( value );
 }
 
-static void putbyte( int c )
+static int write_byte( int c )
 {
-    *destaddr++ = ( c ^ xc );
+    if( put_byte_func( c ^ xc ) != 0 ) {
+        return( -1 );
+    }
     xc = c;
+    return( 0 );
 }
 
 static void InitTree( void )
@@ -200,7 +206,7 @@ static void DeleteNode( int p )
     node[p] = NIL;
 }
 
-static void Encode( void )
+static int Encode( void )
 {
     int     i;
     int     c;
@@ -212,7 +218,7 @@ static void Encode( void )
     char    code_buf[17];
     uchar   mask;
 
-    bytecount = textsize;
+    bytecount = textsize > INT_MAX ? INT_MAX : (int)textsize;
     InitTree();
     code_buf[0] = 0;
 
@@ -223,11 +229,11 @@ static void Encode( void )
     for( i = s; i < r; i++ ) {
         text_buf[i] = cc;
     }
-    for( len = 0; len < F && (c = getbyte()) != EOF; len++ ) {
+    for( len = 0; len < F && (c = read_byte()) != EOF; len++ ) {
         text_buf[r + len] = c;
     }
     if( textsize == 0 || len == 0 ) {
-        return;
+        return( 0 );
     }
 
     for( i = 1; i <= F; i++ ) {
@@ -248,14 +254,16 @@ static void Encode( void )
         }
         if( ( mask <<= 1 ) == 0 ) {
             for( i = 0; i < code_buf_ptr; i++ ) {
-                putbyte( ((uchar *)code_buf)[i] );
+                if( write_byte( ((uchar *)code_buf)[i] ) != 0 ) {
+                    return( -1 );
+                }
             }
             codesize += code_buf_ptr;
             code_buf[0] = 0;
             code_buf_ptr = mask = 1;
         }
         last_match_length = match_length;
-        for( i = 0; i < last_match_length && ( c = getbyte() ) != EOF; i++ ) {
+        for( i = 0; i < last_match_length && ( c = read_byte() ) != EOF; i++ ) {
             DeleteNode( s );
             text_buf[s] = c;
             if( s < F - 1 ) {
@@ -287,27 +295,40 @@ static void Encode( void )
 
     if( code_buf_ptr > 1 ) {
         for( i = 0; i < code_buf_ptr; i++ ) {
-            putbyte( ((uchar *)code_buf)[i] );
+            if( write_byte( ((uchar *)code_buf)[i] ) != 0 ) {
+                return( -1 );
+            }
         }
         codesize += code_buf_ptr;
     }
+    return( 0 );
 }
 
 
 
 /****************************************************************************/
-int CompressData( const char *src, char *dest, int size )
+int CompressData( enc_getbyte_fn get_byte, enc_putbyte_fn put_byte,
+                  uint32_t source_size, uint32_t *compressed_size )
 {
+    int     result;
 
-    srcaddr = src;
-    destaddr = dest;
-    textsize = size;
+    if( get_byte == NULL || put_byte == NULL || compressed_size == NULL ) {
+        return( -1 );
+    }
+    get_byte_func = get_byte;
+    put_byte_func = put_byte;
+    textsize = source_size;
     codesize = 0;
     printcount = 0;
     cc = 0;
     xc = 0;
-    Encode();
-    return( codesize );
+    result = Encode();
+    if( result == 0 ) {
+        *compressed_size = (uint32_t)codesize;
+    }
+    get_byte_func = NULL;
+    put_byte_func = NULL;
+    return( result );
 }
 
 

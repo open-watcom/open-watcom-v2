@@ -59,36 +59,9 @@
 #include <string.h>
 #include <process.h>
 #include <typedefs.h>
+#include "scomp.h"
+#include "sload.h"
 //#include <debug.h>
-
-extern  int app_num_objects;
-
-extern  int get_exec_type( void );
-
-extern  int open_exec( char * );
-extern  void close_exec( void );
-
-extern  int create_temp( void );
-extern  int close_temp( void );
-
-extern  int create_lc_header( void );
-extern  int create_lc_object( long );
-extern  int create_lc_fixups( void );
-
-extern  int relocate_exec( char * );
-extern  int write_oem_to_temp( int, char *, int );
-
-extern  unsigned short exec_handle;
-extern  unsigned short temp_handle;
-
-extern  int obj_old_size;
-extern  int obj_new_size;
-extern  int relocated_fixups;
-
-extern  byte app_enc_status;
-extern  byte app_obj_iscode;
-extern  byte app_obj_is32bit;
-extern  long app_obj_seekattr[];
 
 extern  void ShowCount( int count );
 
