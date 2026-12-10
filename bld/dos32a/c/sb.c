@@ -50,6 +50,7 @@
  */
 
 #include <errno.h>
+#include "common.h"
 #include "sb.h"
 #include "owbanner.h"
 

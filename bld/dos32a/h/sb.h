@@ -60,7 +60,6 @@
 #include <string.h>
 #include <typedefs.h>
 //#include <debug.h>
-#include "common.h"
 #include "sbind.h"
 #include "sfileexc.h"
 
