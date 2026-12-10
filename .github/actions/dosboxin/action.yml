@@ -42,5 +42,5 @@ runs:
       brew deps dosbox-x
 
       echo "=== INSTALLATION CONTENTS ==="
-      ls -lR /usr/local/Cellar/dosbox-x/2025.12.01
+      find /usr/local/Cellar -name 2025.12.01* -print
     shell: bash
