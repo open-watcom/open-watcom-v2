@@ -43,8 +43,8 @@ runs:
 
       echo "=== INSTALLATION CONTENTS ==="
       if [ '${{runner.arch}}' = 'X64' ]; then
-        ls -l /usr/local/Cellar
+        ls -l /usr/local/Cellar/dosbox-x
       elif [ '${{runner.arch}}' = 'ARM64' ]; then
-        ls -l /opt/homebrew/Cellar
+        ls -l /opt/homebrew/Cellar/dosbox-x
       fi
     shell: bash
