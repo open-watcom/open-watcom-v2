@@ -42,5 +42,9 @@ runs:
       brew deps dosbox-x
 
       echo "=== INSTALLATION CONTENTS ==="
-      find /usr/local/Cellar -name 2025.12.01* -print
+      if [ '${{runner.arch}}' = 'X64' ]; then
+        ls -l /usr/local/Cellar
+      elif [ '${{runner.arch}}' = 'ARM64' ]; then
+        ls -l /opt/homebrew/Cellar
+      fi
     shell: bash
