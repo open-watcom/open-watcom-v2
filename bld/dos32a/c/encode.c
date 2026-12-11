@@ -50,7 +50,6 @@
  */
 
 #include <stdio.h>
-#include <typedefs.h>
 //#include <debug.h>
 #include "encode.h"
 
@@ -62,7 +61,7 @@
 
 #define PERCENT(a,b)    (int)(((a) * 100) / (b))
 
-static uchar        text_buf[N + F - 1];
+static unsigned char    text_buf[N + F - 1];
 
 static int          match_position;
 static int          match_length;
@@ -104,10 +103,10 @@ static void InitTree( void )
 
 static void InsertNode( int r )
 {
-    int         i;
-    int         p;
-    int         cmp;
-    uchar       *key;
+    int             i;
+    int             p;
+    int             cmp;
+    unsigned char   *key;
 
     cmp = 1;
     key = &text_buf[r];
@@ -195,15 +194,15 @@ static void DeleteNode( int p )
 
 static int Encode( void )
 {
-    int     i;
-    int     c;
-    int     len;
-    int     r;
-    int     s;
-    int     last_match_length;
-    int     code_buf_ptr;
-    char    code_buf[17];
-    uchar   mask;
+    int             i;
+    int             c;
+    int             len;
+    int             r;
+    int             s;
+    int             last_match_length;
+    int             code_buf_ptr;
+    char            code_buf[17];
+    unsigned char   mask;
 
     InitTree();
     code_buf[0] = 0;
@@ -235,12 +234,12 @@ static int Encode( void )
             code_buf[0] |= mask;
             code_buf[code_buf_ptr++] = text_buf[r];
         } else {
-            code_buf[code_buf_ptr++] = (uchar)match_position;
-            code_buf[code_buf_ptr++] = (uchar)( (( match_position >> 4 ) & 0xf0) | ( match_length - ( THRESHOLD + 1 ) ) );
+            code_buf[code_buf_ptr++] = (unsigned char)match_position;
+            code_buf[code_buf_ptr++] = (unsigned char)( (( match_position >> 4 ) & 0xf0) | ( match_length - ( THRESHOLD + 1 ) ) );
         }
         if( ( mask <<= 1 ) == 0 ) {
             for( i = 0; i < code_buf_ptr; i++ ) {
-                if( write_byte( ((uchar *)code_buf)[i] ) != 0 ) {
+                if( write_byte( ((unsigned char *)code_buf)[i] ) != 0 ) {
                     return( -1 );
                 }
             }
@@ -270,7 +269,7 @@ static int Encode( void )
 
     if( code_buf_ptr > 1 ) {
         for( i = 0; i < code_buf_ptr; i++ ) {
-            if( write_byte( ((uchar *)code_buf)[i] ) != 0 ) {
+            if( write_byte( ((unsigned char *)code_buf)[i] ) != 0 ) {
                 return( -1 );
             }
         }

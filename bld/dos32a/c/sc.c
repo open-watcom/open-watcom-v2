@@ -57,6 +57,8 @@
 #include "sfiletmp.h"
 #include "sfileout.h"
 
+#include "clibext.h"
+
 
 #define PERCENT(a,b)    (int)(((a) * 100) / (b))
 
@@ -86,32 +88,32 @@ static extender_type    bindtype = EXTENDER_DOS32A;
 
 static char     *execstyle[] = {
     "UNKNOWN",
-    #define pick(e) XSTR( e ),
+    #define pick(e) #e,
     FORMATS( pick )
     #undef pick
 };
 static char     *stubnames[] = {
     "UNKNOWN",
-    #define pick(e,i,f,o) XSTR( f ),
+    #define pick(e,i,f,o) #f,
     EXTENDERS( pick )
     #undef pick
 };
 static char     *sb_options[] = {
     "UNKNOWN",
-    #define pick(e,i,f,o) XSTR( o ),
+    #define pick(e,i,f,o) #o,
     EXTENDERS( pick )
     #undef pick
 };
 #if 0
 static char     *encodetype[] = {
-    #define pick(e,t) XSTR( t ),
+    #define pick(e,t) #t,
     ENCODETYPES( pick )
     #undef pick
 };
 #endif
 
 /****************************************************************************/
-static void DeleteTempFiles()
+static void DeleteTempFiles( void )
 {
     close_temp();
     close_exec();
@@ -175,7 +177,7 @@ static void err_remove( const char *str )
     DeleteTempFiles();
     exit( 1 );
 }
-static void err_mem()
+static void err_mem( void )
 {
     print_fatal_prefix( "not enough extended memory\n" );
     DeleteTempFiles();
@@ -268,7 +270,7 @@ static void Print( char *format, ... )
     }
 }
 
-static void print_banner()
+static void print_banner( void )
 {
     Print(
         "SC/32A -- Compression Utility version " VERSION "\n"
@@ -442,7 +444,7 @@ static void CommitOutput( const char *source, const char *destination )
 }
 
 /****************************************************************************/
-static void OpenExec()
+static void OpenExec( void )
 {
     if( open_exec( TEMPNAME1 ) == -1 ) {
         CopyFile( oldname, TEMPNAME1 );
@@ -452,12 +454,12 @@ static void OpenExec()
     }
 }
 
-static void CloseExec()
+static void CloseExec( void )
 {
     close_exec();
 }
 
-static void CreateTemp()
+static void CreateTemp( void )
 {
     if( create_temp( TEMPNAME2 ) == -1 ) {
         err_temp( TEMPNAME2 );
@@ -495,7 +497,7 @@ static file_format get_exec_type( void )
     }
 }
 
-static file_format FindExecType()
+static file_format FindExecType( void )
 {
     file_format     filefmt;
 
@@ -520,7 +522,7 @@ static file_format FindExecType()
 
 
 /****************************************************************************/
-static void CreateLCHeader()
+static void CreateLCHeader( void )
 {
     int n;
 
@@ -559,7 +561,7 @@ static void CreateLCHeader()
 
 
 /****************************************************************************/
-static void CreateLCObjects()
+static void CreateLCObjects( void )
 {
     int         n;
     int         failed_object;
@@ -591,7 +593,7 @@ static void CreateLCObjects()
      */
 }
 
-static void CreateLCFixups()
+static void CreateLCFixups( void )
 {
     int n;
 
@@ -628,7 +630,7 @@ static void CreateLCFixups()
 #endif
 }
 
-static void AppendTitleFile()
+static void AppendTitleFile( void )
 {
     FILE *fp;
     int k;
@@ -680,7 +682,7 @@ static void AppendTitleFile()
 }
 
 
-static void CompressExec()
+static void CompressExec( void )
 {
     //        int n;
 
@@ -842,7 +844,7 @@ static void BindExec( void )
 
 
 /****************************************************************************/
-static void CreateD32AEnvVar()
+static void CreateD32AEnvVar( void )
 {
     int n;
     char *envname;

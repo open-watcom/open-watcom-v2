@@ -49,7 +49,6 @@
  *
  */
 
-#include <unistd.h>
 #include <math.h>
 #include <fcntl.h>
 #include <ctype.h>
@@ -58,7 +57,6 @@
 #include <stdlib.h>
 #include <stdarg.h>
 #include <string.h>
-#include <typedefs.h>
 //#include <debug.h>
 #include "sbind.h"
 #include "sfileexc.h"

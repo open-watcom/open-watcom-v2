@@ -91,6 +91,7 @@ void WarnDos83Name( const char *filename )
     bool                valid_ext;
 
     ext = NULL;
+    valid_ext = true;
     name = p = filename;
     while( *p != '\0' ) {
         if( *p == '/' || *p == '\\' ) {

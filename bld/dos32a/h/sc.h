@@ -49,7 +49,6 @@
  *
  */
 
-#include <env.h>
 #include <math.h>
 #include <ctype.h>
 #include <stdio.h>
@@ -58,7 +57,6 @@
 #include <stdarg.h>
 #include <string.h>
 #include <process.h>
-#include <typedefs.h>
 #include "scomp.h"
 #include "sload.h"
 //#include <debug.h>

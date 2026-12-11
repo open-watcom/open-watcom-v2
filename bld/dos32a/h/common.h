@@ -33,8 +33,6 @@
 
 #define FORMAT_DATA_SIZE    4
 
-#define XSTR(s)         #s
-
 typedef enum {
     FORMAT_NONE     = -1,
     FORMAT_UNKNOWN  = 0,

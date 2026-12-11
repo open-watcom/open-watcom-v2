@@ -54,7 +54,6 @@
 #include <stddef.h>
 #include <string.h>
 #include <stdarg.h>
-#include <typedefs.h>
 #include "owbanner.h"
 #include "watcom.h"
 #include "common.h"
@@ -93,38 +92,38 @@ static void print_fatal_prefix( const char *format, ... )
     va_end( arglist );
 }
 
-static void err_usage()
+static void err_usage( void )
 {
     print_fatal_prefix( "syntax is SV <execname.xxx>\n" );
     printf( "            use -h or -? to get more help\n" );
     exit( 1 );
 }
 
-static void err_open()
+static void err_open( void )
 {
     print_fatal_prefix( "cannot open file \"%s\"\n", exename );
     exit( 1 );
 }
 
-static void err_read()
+static void err_read( void )
 {
     print_fatal_prefix( "cannot read from file \"%s\"\n", exename );
     exit( 1 );
 }
 
-static void err_seek()
+static void err_seek( void )
 {
     print_fatal_prefix( "error seeking in file \"%s\"\n", exename );
     exit( 1 );
 }
 
-static void err_format()
+static void err_format( void )
 {
     print_fatal_prefix( "unsupported exec format in file \"%s\"\n", exename );
     exit( 1 );
 }
 
-static void err_extender()
+static void err_extender( void )
 {
     print_fatal_prefix( "\"%s\" is not a DOS/32A executable\n", exename );
     exit( 1 );
@@ -137,7 +136,7 @@ static void err_nametoolong( const char *name )
 }
 
 /****************************************************************************/
-static void print_banner()
+static void print_banner( void )
 {
     printf(
         "SVER -- SUNSYS Version Report Utility  Version " VERSION "\n"
@@ -147,7 +146,7 @@ static void print_banner()
 }
 
 
-static void print_usage()
+static void print_usage( void )
 {
     printf(
         "\n"
@@ -168,7 +167,7 @@ static void print_usage()
 
 
 /****************************************************************************/
-static void OpenFile()
+static void OpenFile( void )
 {
     if( !PathCopy( exename, filename ) )
         err_nametoolong( filename );
@@ -196,7 +195,7 @@ static void OpenFile()
     }
 }
 
-static void ReadFileHeader()
+static void ReadFileHeader( void )
 {
     fread( buffer, 1, sizeof( buffer ), fp );
     if( ferror( fp ) ) {
@@ -204,7 +203,7 @@ static void ReadFileHeader()
     }
 }
 
-static void CheckFileFormat()
+static void CheckFileFormat( void )
 {
     filefmt = identify_format( buffer );
     switch( filefmt ) {
@@ -220,7 +219,7 @@ static void CheckFileFormat()
     }
 }
 
-static void CheckStubExtender()
+static void CheckStubExtender( void )
 {
     unsigned int header_size;
 
@@ -242,7 +241,7 @@ static void CheckStubExtender()
 }
 
 
-static void ShowApplicationName()
+static void ShowApplicationName( void )
 {
     printf( "\n" );
     printf( "Application name:\n" );
@@ -251,7 +250,7 @@ static void ShowApplicationName()
 }
 
 
-static void ShowExtenderVersion()
+static void ShowExtenderVersion( void )
 {
     char buf[8];
 
@@ -317,7 +316,7 @@ static void ShowExtenderVersion()
     }
 }
 
-static void ShowOEMInfo()
+static void ShowOEMInfo( void )
 {
     int n;
     int objects;

@@ -487,7 +487,7 @@ static extender_type GetExtenderType( void )
     return( extender );
 }
 
-static void DisplayOEMInfo()
+static void DisplayOEMInfo( void )
 {
 
     char *ptr;
