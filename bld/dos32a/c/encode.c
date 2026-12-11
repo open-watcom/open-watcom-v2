@@ -59,21 +59,16 @@
 #define THRESHOLD   2
 #define NIL         N
 
-#define PERCENT(a,b)    (int)(((a) * 100) / (b))
-
 static unsigned char    text_buf[N + F - 1];
-
-static int          match_position;
-static int          match_length;
-static int          node[N + 1];
-static int          lnode[N + 1];
-static int          rnode[N + 257];
-
-static int          cc = 0;
-static int          xc = 0;
-static enc_getbyte_fn get_byte_func = NULL;
-static enc_putbyte_fn put_byte_func = NULL;
-
+static int              match_position;
+static int              match_length;
+static int              node[N + 1];
+static int              lnode[N + 1];
+static int              rnode[N + 257];
+static int              cc = 0;
+static int              xc = 0;
+static enc_getbyte_fn   get_byte_func = NULL;
+static enc_putbyte_fn   put_byte_func = NULL;
 
 static int read_byte( void )
 {
@@ -277,14 +272,13 @@ static int Encode( void )
     return( 0 );
 }
 
-
-
 int CompressData( enc_getbyte_fn get_byte, enc_putbyte_fn put_byte )
 /******************************************************************/
 {
     int     result;
 
-    if( get_byte == NULL || put_byte == NULL ) {
+    if( get_byte == NULL
+      || put_byte == NULL ) {
         return( -1 );
     }
     get_byte_func = get_byte;
@@ -296,5 +290,3 @@ int CompressData( enc_getbyte_fn get_byte, enc_putbyte_fn put_byte )
     put_byte_func = NULL;
     return( result );
 }
-
-
