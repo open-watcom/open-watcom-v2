@@ -882,7 +882,6 @@ static void BindExec( void )
 /****************************************************************************/
 static void CreateD32AEnvVar( void )
 {
-    int n;
     char *envname;
     char *dos32aenv;
 
@@ -893,10 +892,10 @@ static void CreateD32AEnvVar( void )
             err_mem();
         strcpy( dos32aenv, envname );
         strcat( dos32aenv, " /NOC" );
-        n = setenv( "DOS32A", dos32aenv, 1 );
+        setenv( "DOS32A", dos32aenv, 1 );
         free( dos32aenv );
     } else {
-        n = setenv( "DOS32A", " /NOC", 1 );
+        setenv( "DOS32A", " /NOC", 1 );
     }
     //      if(n!=0)
     //              Print("WARNING: could not adjust DOS32A environment variable\n");
