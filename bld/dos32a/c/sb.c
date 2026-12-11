@@ -6,7 +6,7 @@
 *
 *  ========================================================================
 *
-* Description:  WHEN YOU FIGURE OUT WHAT THIS FILE DOES, PLEASE DESCRIBE IT HERE!
+* Description:  DOS/32A executable bind utility front end.
 *
 ****************************************************************************/
 
@@ -50,17 +50,26 @@
  */
 
 #include <errno.h>
+#include <stdint.h>
+#include "watcom.h"
 #include "common.h"
 #include "sb.h"
+#include "extender.h"
 #include "sfileout.h"
 #include "owbanner.h"
 
 #include "clibext.h"
 
 
-long            filesize = 0;
-file_format     Main_Type = FORMAT_NONE;
-file_format     Exec_Type = FORMAT_NONE;
+#define INFO_BUFFER_SIZE    0x400U
+#define OEM_INFO_SIZE       512U
+
+static long             filesize = 0;
+static file_format      Main_Type = FORMAT_NONE;
+static file_format      Exec_Type = FORMAT_NONE;
+static long             exec_start = 0;
+static long             app_off_datapages = 0;
+static char             info_buffer[INFO_BUFFER_SIZE + 1U];
 
 static const char   *filename = "";
 
@@ -448,6 +457,76 @@ static void CloseExec( void )
     close_exec();
 }
 
+static extender_type get_extender_type( void )
+{
+    size_t count;
+    size_t header_size;
+    const char *version;
+    extender_type extender;
+
+    if( seek_exec( 0L ) ) {
+        return( -1 );
+    }
+    count = read_exec( info_buffer, INFO_BUFFER_SIZE );
+    if( count < 0x0aU ) {
+        return( -1 );
+    }
+
+    header_size = (size_t)MGET_LE_U16( info_buffer + 0x08 ) << 4;
+    extender = check_extender_type( info_buffer, count, header_size, &version );
+    return( extender );
+}
+
+static char *find_oem_info( void )
+{
+    size_t count;
+    unsigned int object_count;
+    unsigned int object;
+    uint32_t compressed_size;
+    long pos;
+
+    if( seek_exec( exec_start ) ) {
+        return( NULL );
+    }
+    if( read_exec( info_buffer, 0x10U ) != 0x10U ) {
+        return( NULL );
+    }
+    if( ( info_buffer[5] & 0x80U ) == 0 ) {
+        return( NULL );
+    }
+    pos = exec_start + 0x10U;
+    object_count = info_buffer[4];
+    for( object = 0; object < object_count; ++object ) {
+        if( read_exec( info_buffer, 0x10U ) != 0x10U ) {
+            return( NULL );
+        }
+        compressed_size = MGET_LE_U32( info_buffer + 4 );
+        pos += 0x10U + compressed_size;
+        if( compressed_size > 0x7fffffffUL
+          || seek_exec( pos ) ) {
+            return( NULL );
+        }
+    }
+
+    if( read_exec( info_buffer, 0x0cU ) != 0x0cU ) {
+        return( NULL );
+    }
+    compressed_size = MGET_LE_U32( info_buffer + 4 );
+    pos += 0x0cU + compressed_size;
+    if( compressed_size > 0x7fffffffUL
+      || seek_exec( pos ) ) {
+        return( NULL );
+    }
+
+    memset( info_buffer, 0, OEM_INFO_SIZE + 1U );
+    count = read_exec( info_buffer, OEM_INFO_SIZE );
+    if( count == 0 ) {
+        return( NULL );
+    }
+    info_buffer[OEM_INFO_SIZE] = 0;
+    return( info_buffer );
+}
+
 /****************************************************************************/
 static file_format GetExecType( void )
 {
@@ -469,7 +548,7 @@ static file_format FindExtExecType( void )
 {
     file_format filefmt;
 
-    filefmt = get_exec_ext_type();
+    filefmt = get_exec_ext_type( &exec_start, &app_off_datapages );
     if( filefmt == -1 ) {
         err_read( oldname );
     } else if( filefmt == -2 ) {
@@ -524,16 +603,27 @@ static void CheckIfExists( const char *name )
 static void CreateUnbound( void )
 {
     int n;
+    FILE *output;
 
-    n = unbind_exec();
+    output = fopen( TEMPNAME, "wb" );
+    if( output == NULL ) {
+        err_crtmp();
+    }
+    n = unbind_exec( output, filesize, Exec_Type,
+                     exec_start, app_off_datapages );
+    if( fclose( output ) != 0
+      && n == 0 ) {
+        n = -4;
+    }
+    if( n != 0
+      && n != -4 ) {
+        CleanupTemporary( TEMPNAME );
+    }
     if( n == -1 ) {
         err_mem( oldname );
     }
     if( n == -2 ) {
         err_read( oldname );
-    }
-    if( n == -3 ) {
-        err_crtmp();
     }
     if( n == -4 ) {
         err_wrtmp();
@@ -604,7 +694,9 @@ static void BindExec( void )
     long execsize;
     FILE *stubhandle;
     FILE *exechandle;
+    FILE *output;
     const char *bind_input;
+    file_format bind_type;
 
     CheckIfExists( newname2 );
     if( Main_Type == FORMAT_MZ ) {
@@ -650,10 +742,27 @@ static void BindExec( void )
         err_read( bind_input );
     }
 
-    n = bind_exec( stubhandle, exechandle, stubsize, execsize );
+    output = fopen( TEMPNAME2, "wb" );
+    if( output == NULL ) {
+        fclose( exechandle );
+        fclose( stubhandle );
+        err_crtmp();
+    }
+
+    bind_type = Main_Type == FORMAT_MZ ? Exec_Type : Main_Type;
+    n = bind_exec( stubhandle, exechandle, output,
+                   stubsize, execsize, bind_type );
+    if( fclose( output ) != 0
+      && n == 0 ) {
+        n = -5;
+    }
     fclose( exechandle );
     fclose( stubhandle );
     close_exec();
+    if( n != 0
+      && n != -5 ) {
+        CleanupTemporary( TEMPNAME2 );
+    }
     switch( n ) {
     case -1:
         err_mem( bind_input );
@@ -661,8 +770,6 @@ static void BindExec( void )
         err_rdstub();
     case -3:
         err_read( bind_input );
-    case -4:
-        err_crtmp();
     case -5:
         err_wrtmp();
     case -6:

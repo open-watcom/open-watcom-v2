@@ -56,6 +56,7 @@
 #include "sfileexc.h"
 #include "sfiletmp.h"
 #include "sfileout.h"
+#include "sbind.h"
 
 #include "clibext.h"
 
@@ -95,12 +96,6 @@ static char     *execstyle[] = {
 static char     *stubnames[] = {
     "UNKNOWN",
     #define pick(e,i,f,o) #f,
-    EXTENDERS( pick )
-    #undef pick
-};
-static char     *sb_options[] = {
-    "UNKNOWN",
-    #define pick(e,i,f,o) #o,
     EXTENDERS( pick )
     #undef pick
 };
@@ -195,9 +190,21 @@ static void err_arg( char *str )
     DeleteTempFiles();
     exit( 1 );
 }
-static void err_nosb( void )
+static void err_rdstub( const char *str )
 {
-    print_fatal_prefix( "cannot spawn SUNSYS Bind Utility \"" BINDNAME "\"\n" );
+    print_fatal_prefix( "error reading from stub file \"%s\"\n", str );
+    DeleteTempFiles();
+    exit( 1 );
+}
+static void err_invstub( const char *str )
+{
+    print_fatal_prefix( "invalid stub file format \"%s\"\n", str );
+    DeleteTempFiles();
+    exit( 1 );
+}
+static void err_nostub( const char *str )
+{
+    print_fatal_prefix( "cannot find stub file \"%s\"\n", str );
     DeleteTempFiles();
     exit( 1 );
 }
@@ -466,7 +473,7 @@ static void CreateTemp( void )
     }
 }
 
-static file_format get_exec_type( void )
+static file_format get_sc_exec_type( void )
 {
     size_t count;
     file_format filefmt;
@@ -501,7 +508,7 @@ static file_format FindExecType( void )
 {
     file_format     filefmt;
 
-    filefmt = get_exec_type();
+    filefmt = get_sc_exec_type();
     if( filefmt == -1 ) {
         err_read( TEMPNAME1 );
     }
@@ -738,110 +745,139 @@ static bool GetDOS32APathBin( char *buffer )
 
 static void UnbindExec( void )
 {
-    int n;
+    int             n;
+    long            exec_start;
+    long            app_off_datapages;
+    file_format     filefmt;
+    FILE            *output;
 
-    char temppath[_MAX_PATH];             // passed as *path argument
-    char tempname[_MAX_PATH];             // passed as *argv[0]
-    char tempparm[_MAX_PATH];             // name of file to be processed
-    char dos32apath[_MAX_PATH];
+    if( open_exec( oldname ) == -1 ) {
+        err_open( oldname );
+    }
 
-    const char *path = temppath;
-    const char *arg0 = BINDNAME;
-    const char *arg1 = "/U";
-    const char *arg2 = "/O";
-    const char *arg3 = "/S";
-    const char *arg4 = tempparm;
-    const char *arg5 = oldname;
+    filefmt = get_exec_type();
+    if( filefmt == -1 ) {
+        err_seek( oldname );
+    } else if( filefmt == -2 ) {
+        err_read( oldname );
+    } else if( filefmt == -3 ) {
+        err_support( oldname );
+    }
 
-    strcpy( temppath, BINDNAME );
-    strcpy( tempname, BINDNAME );
-    strcpy( tempparm, "/UN" TEMPNAME1 );
-    n = spawnle( P_WAIT, path, arg0, arg1, arg2, arg3, arg4, arg5, NULL, NULL );
+    if( filefmt != FORMAT_MZ ) {
+        close_exec();
+        return;
+    }
+
+    filefmt = get_exec_ext_type( &exec_start, &app_off_datapages );
+    if( filefmt == -1 ) {
+        err_read( oldname );
+    } else if( filefmt == -2 ) {
+        err_support( oldname );
+    }
+
+    output = fopen( TEMPNAME1, "wb" );
+    if( output == NULL ) {
+        err_temp( TEMPNAME1 );
+    }
+
+    n = unbind_exec( output, oldfilesize, filefmt,
+                     exec_start, app_off_datapages );
+    if( fclose( output ) != 0
+      && n == 0 ) {
+        n = -4;
+    }
+    close_exec();
 
     if( n == -1 ) {
-        if( !GetDOS32APathBin( dos32apath ) )
-            err_nametoolong( dos32apath );
-        PathCopy( temppath, dos32apath );
-        if( !PathAppend( temppath, BINDNAME ) )
-            err_nametoolong( temppath );
-        PathCopy( tempname, dos32apath );
-        if( !PathAppend( tempname, BINDNAME ) )
-            err_nametoolong( tempname );
-        n = spawnle( P_WAIT, path, arg0, arg1, arg2, arg3, arg4, arg5, NULL, NULL );
-        if( n == -1 ) {
-            strcpy( temppath, BINDNAME );
-            strcpy( tempname, BINDNAME );
-            n = spawnlpe( P_WAIT, path, arg0, arg1, arg2, arg3, arg4, arg5, NULL, NULL );
-            if( n == -1 ) {
-                err_nosb();
-            }
-        }
-    }
-    if( n != 0 ) {
-        if( n == 127 ) {
-            err_support( oldname );
-        } else {
-            DeleteTempFiles();
-            exit( 1 );
-        }
+        err_mem();
+    } else if( n == -2 ) {
+        err_read( oldname );
+    } else if( n == -4 ) {
+        err_write( TEMPNAME1 );
     }
 }
 
 /****************************************************************************/
 static void BindExec( void )
 {
-    int n;
+    int             n;
+    long            stubsize;
+    long            execsize;
+    FILE            *stubhandle;
+    FILE            *exechandle;
+    FILE            *output;
+    const char      *stubname;
+    char            stubpath[_MAX_PATH];
 
-    char temppath[_MAX_PATH];             // passed as *path argument
-    char tempname[_MAX_PATH];             // passed as *argv[0]
-    char tempparm[_MAX_PATH];             // -UN name of file
-    char tempparm2[_MAX_PATH];            // -BN name of file
-    char dos32apath[_MAX_PATH];
-
-    const char *path = temppath;
-    const char *arg0 = BINDNAME;
-    const char *arg1 = sb_options[bindtype];
-    const char *arg2 = "/S";
-    const char *arg3 = tempparm;
-    const char *arg4 = tempparm2;
-    const char *arg5 = TEMPNAME2;
-
-    strcpy( temppath, BINDNAME );
-    strcpy( tempname, BINDNAME );
-
-    strcpy( tempparm, "/UN" TEMPNAME2 );
-    strcpy( tempparm2, "/BN" TEMPNAME1 );
-    n = spawnle( P_WAIT, path, arg0, arg1, arg2, arg3, arg4, arg5, NULL, NULL );
-
-    if( n == -1 ) {
-        if( !GetDOS32APathBin( dos32apath ) )
-            err_nametoolong( dos32apath );
-        PathCopy( temppath, dos32apath );
-        if( !PathAppend( temppath, BINDNAME ) )
-            err_nametoolong( temppath );
-        PathCopy( tempname, dos32apath );
-        if( !PathAppend( tempname, BINDNAME ) )
-            err_nametoolong( tempname );
-        n = spawnle( P_WAIT, path, arg0, arg1, arg2, arg3, arg4, arg5, NULL, NULL );
-        if( n == -1 ) {
-            strcpy( temppath, BINDNAME );
-            strcpy( tempname, BINDNAME );
-            n = spawnlpe( P_WAIT, path, arg0, arg1, arg2, arg3, arg4, arg5, NULL, NULL );
-            if( n == -1 ) {
-                err_nosb();
-            }
+    stubname = stubnames[bindtype];
+    stubhandle = fopen( stubname, "rb" );
+    if( stubhandle == NULL ) {
+        if( !GetDOS32APathBin( stubpath ) ) {
+            err_nametoolong( stubname );
         }
+        if( !PathAppend( stubpath, stubname ) ) {
+            err_nametoolong( stubname );
+        }
+        stubhandle = fopen( stubpath, "rb" );
+        if( stubhandle == NULL ) {
+            err_nostub( stubpath );
+        }
+        stubname = stubpath;
     }
-    if( n != 0 ) {
-        if( n == 127 ) {
-            err_support( TEMPNAME2 );
-        } else {
-            DeleteTempFiles();
-            exit( 1 );
-        }
+
+    stubsize = GetFpSize( stubhandle );
+    if( stubsize == -1L ) {
+        fclose( stubhandle );
+        err_rdstub( stubname );
+    }
+
+    exechandle = fopen( TEMPNAME2, "rb" );
+    if( exechandle == NULL ) {
+        fclose( stubhandle );
+        err_open( TEMPNAME2 );
+    }
+    execsize = GetFpSize( exechandle );
+    if( execsize == -1L ) {
+        fclose( exechandle );
+        fclose( stubhandle );
+        err_read( TEMPNAME2 );
+    }
+
+    output = fopen( TEMPNAME1, "wb" );
+    if( output == NULL ) {
+        fclose( exechandle );
+        fclose( stubhandle );
+        err_temp( TEMPNAME1 );
+    }
+
+    n = bind_exec( stubhandle, exechandle, output,
+                   stubsize, execsize, FORMAT_LC );
+    if( fclose( output ) != 0
+      && n == 0 ) {
+        n = -5;
+    }
+    fclose( exechandle );
+    fclose( stubhandle );
+
+    switch( n ) {
+    case -1:
+        err_mem();
+        break;
+    case -2:
+        err_rdstub( stubname );
+        break;
+    case -3:
+        err_read( TEMPNAME2 );
+        break;
+    case -5:
+        err_write( TEMPNAME1 );
+        break;
+    case -6:
+        err_invstub( stubname );
+        break;
     }
 }
-
 
 /****************************************************************************/
 static void CreateD32AEnvVar( void )

@@ -16,7 +16,6 @@
 #define APP_MAXOBJECTS  64
 #define SC_BUFFER_SIZE  0x1000U
 
-#define BINDNAME        "sb.exe"
 #define TEMPNAME1       "$$sc32$$.111"
 #define TEMPNAME2       "$$sc32$$.222"
 #define BACKUPNAME      "$$sc32$$.bak"

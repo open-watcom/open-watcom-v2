@@ -6,7 +6,7 @@
 *
 *  ========================================================================
 *
-* Description:  ISO C implementation of the DOS/32A executable binder.
+* Description:  Shared DOS/32A executable bind/unbind transformations.
 *
 ****************************************************************************/
 
@@ -17,18 +17,15 @@
 #include <stdint.h>
 #include "watcom.h"
 #include "common.h"
-#include "sb.h"
-#include "extender.h"
+#include "sbind.h"
+#include "sfileexc.h"
 
 
 #define HEADER_SIZE         64U
 #define SEARCH_BLOCK_SIZE   0x1000U
 #define BUFFER_SIZE         0x10000U
-#define OEM_INFO_SIZE       512U
 
 static char             exec_buffer[BUFFER_SIZE];
-static long             exec_start;
-static long             app_off_datapages;
 
 static file_format read_exec_header( void *data, long offset )
 {
@@ -46,7 +43,8 @@ static int write_all( FILE *fp, const void *data, size_t size )
     return( fwrite( data, 1, size, fp ) == size ? 0 : -1 );
 }
 
-static int search_for_linear_header( long start )
+static int search_for_linear_header( long start, long *exec_start,
+                                     long *app_off_datapages )
 {
     long position;
     size_t count;
@@ -76,8 +74,8 @@ static int search_for_linear_header( long start )
                     break;
                 /* fall through */
             case FORMAT_LC:
-                exec_start = position + (long)index;
-                app_off_datapages = 0;
+                *exec_start = position + (long)index;
+                *app_off_datapages = 0;
                 return( 0 );
             default:
                 break;
@@ -91,7 +89,7 @@ static int search_for_linear_header( long start )
     }
 }
 
-int get_exec_start( void )
+static int get_exec_start( long *exec_start, long *app_off_datapages )
 {
     long position;
     long previous;
@@ -110,8 +108,8 @@ int get_exec_start( void )
         next = MGET_LE_U32( exec_buffer + 0x3c );
         if( reloc_offset == 0x40
           && next != 0 ) {
-            exec_start = (long)next;
-            app_off_datapages = 0;
+            *exec_start = (long)next;
+            *app_off_datapages = 0;
             return( 0 );
         }
     }
@@ -149,11 +147,11 @@ int get_exec_start( void )
     case FORMAT_LE:
     case FORMAT_LX:
     case FORMAT_LC:
-        exec_start = position;
-        app_off_datapages = previous;
+        *exec_start = position;
+        *app_off_datapages = previous;
         return( 0 );
     }
-    return( search_for_linear_header( position ) );
+    return( search_for_linear_header( position, exec_start, app_off_datapages ) );
 }
 
 file_format get_exec_type( void )
@@ -184,13 +182,13 @@ file_format get_exec_type( void )
     return( filefmt );
 }
 
-file_format get_exec_ext_type( void )
+file_format get_exec_ext_type( long *exec_start, long *app_off_datapages )
 {
     file_format filefmt;
 
-    filefmt = get_exec_start();
+    filefmt = get_exec_start( exec_start, app_off_datapages );
     if( filefmt >= 0 ) {
-        filefmt = read_exec_header( exec_buffer, exec_start );
+        filefmt = read_exec_header( exec_buffer, *exec_start );
         if( filefmt >= 0 ) {
             switch( filefmt ) {
             case FORMAT_LE:
@@ -211,30 +209,10 @@ file_format get_exec_ext_type( void )
     return( filefmt );
 }
 
-extender_type get_extender_type( void )
-{
-    size_t count;
-    size_t header_size;
-    const char *version;
-    extender_type extender;
-
-    if( seek_exec( 0L ) ) {
-        return( -1 );
-    }
-    count = read_exec( exec_buffer, 0x400U );
-    if( count < 0x0aU ) {
-        return( -1 );
-    }
-
-    header_size = (size_t)MGET_LE_U16( exec_buffer + 0x08 ) << 4;
-    extender = check_extender_type( exec_buffer, count, header_size, &version );
-    return( extender );
-}
-
-int unbind_exec( void )
+int unbind_exec( FILE *output, long filesize, file_format exec_type,
+                 long exec_start, long app_off_datapages )
 {
     char *memory;
-    FILE *output;
     size_t size;
     uint32_t data_pages;
     long adjustment;
@@ -255,14 +233,8 @@ int unbind_exec( void )
         return( -2 );
     }
 
-    output = fopen( TEMPNAME, "wb" );
-    if( output == NULL ) {
-        free( memory );
-        return( -3 );
-    }
-
-    if( ( Exec_Type == FORMAT_LE
-      || Exec_Type == FORMAT_LX )
+    if( ( exec_type == FORMAT_LE
+      || exec_type == FORMAT_LX )
       && size - (size_t)exec_start >= 0x84U ) {
         data_pages = MGET_LE_U32( memory + exec_start + 0x80 );
         adjustment = exec_start - app_off_datapages;
@@ -270,11 +242,6 @@ int unbind_exec( void )
     }
 
     if( write_all( output, memory + exec_start, size - (size_t)exec_start ) != 0 ) {
-        fclose( output );
-        free( memory );
-        return( -4 );
-    }
-    if( fclose( output ) != 0 ) {
         free( memory );
         return( -4 );
     }
@@ -282,10 +249,10 @@ int unbind_exec( void )
     return( 0 );
 }
 
-int bind_exec( FILE *stubhandle, FILE *exechandle, long stubsize, long execsize )
+int bind_exec( FILE *stubhandle, FILE *exechandle, FILE *output,
+               long stubsize, long execsize, file_format exec_type )
 {
     char *memory;
-    FILE *output;
     size_t total;
     size_t stub_size;
     size_t exec_size;
@@ -339,80 +306,19 @@ int bind_exec( FILE *stubhandle, FILE *exechandle, long stubsize, long execsize 
         return( -3 );
     }
 
-    if( ( Main_Type == FORMAT_LE
-      || Main_Type == FORMAT_LX
-      || ( Main_Type == FORMAT_MZ
-      && ( Exec_Type == FORMAT_LE
-      || Exec_Type == FORMAT_LX ) ) )
+    if( ( exec_type == FORMAT_LE
+      || exec_type == FORMAT_LX )
       && exec_size >= 0x84U ) {
         data_pages = MGET_LE_U32( memory + stub_size + 0x80 );
         MPUT_LE_32( memory + stub_size + 0x80, data_pages + (uint32_t)stub_size );
     }
 
-    output = fopen( TEMPNAME2, "wb" );
-    if( output == NULL ) {
-        free( memory );
-        return( -4 );
-    }
     total = stub_size + exec_size;
     write_error = write_all( output, memory, total );
-    if( fclose( output ) != 0 ) {
-        write_error = -1;
-    }
     if( write_error != 0 ) {
         free( memory );
         return( -5 );
     }
     free( memory );
     return( 0 );
-}
-
-char *find_oem_info( void )
-{
-    size_t count;
-    unsigned int object_count;
-    unsigned int object;
-    uint32_t compressed_size;
-    long pos;
-
-    if( seek_exec( exec_start ) ) {
-        return( NULL );
-    }
-    if( read_exec( exec_buffer, 0x10U ) != 0x10U ) {
-        return( NULL );
-    }
-    if( ( exec_buffer[5] & 0x80U ) == 0 ) {
-        return( NULL );
-    }
-    pos = exec_start + 0x10U;
-    object_count = exec_buffer[4];
-    for( object = 0; object < object_count; ++object ) {
-        if( read_exec( exec_buffer, 0x10U ) != 0x10U ) {
-            return( NULL );
-        }
-        compressed_size = MGET_LE_U32( exec_buffer + 4 );
-        pos += 0x10U + compressed_size;
-        if( compressed_size > 0x7fffffffUL
-          || seek_exec( pos ) ) {
-            return( NULL );
-        }
-    }
-
-    if( read_exec( exec_buffer, 0x0cU ) != 0x0cU ) {
-        return( NULL );
-    }
-    compressed_size = MGET_LE_U32( exec_buffer + 4 );
-    pos += 0x0cU + compressed_size;
-    if( compressed_size > 0x7fffffffUL
-      || seek_exec( pos ) ) {
-        return( NULL );
-    }
-
-    memset( exec_buffer, 0, OEM_INFO_SIZE + 1U );
-    count = read_exec( exec_buffer, OEM_INFO_SIZE );
-    if( count == 0 ) {
-        return( NULL );
-    }
-    exec_buffer[OEM_INFO_SIZE] = 0;
-    return( exec_buffer );
 }

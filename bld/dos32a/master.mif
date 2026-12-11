@@ -75,7 +75,7 @@ exetarg_objs = sb.obj common.obj sbind.obj extender.obj sfileexc.obj sfileout.ob
 exetarg_name = sb
 !include exetarg.mif
 
-exetarg_objs = sc.obj common.obj encode.obj sload.obj scomp.obj sfileexc.obj sfiletmp.obj sfileout.obj
+exetarg_objs = sc.obj common.obj encode.obj sload.obj scomp.obj sfileexc.obj sfiletmp.obj sfileout.obj sbind.obj
 exetarg_name = sc
 !include exetarg.mif
 

@@ -53,7 +53,6 @@
 #include <fcntl.h>
 #include <ctype.h>
 #include <stdio.h>
-#include <conio.h>
 #include <stdlib.h>
 #include <stdarg.h>
 #include <string.h>
@@ -69,6 +68,3 @@
 
 #define PERCENT(a,b)    (int)(((a) * 100) / (b))
 
-extern file_format  Main_Type;
-extern file_format  Exec_Type;
-extern long         filesize;

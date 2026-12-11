@@ -52,11 +52,9 @@
 #include <math.h>
 #include <ctype.h>
 #include <stdio.h>
-#include <conio.h>
 #include <stdlib.h>
 #include <stdarg.h>
 #include <string.h>
-#include <process.h>
 #include "scomp.h"
 #include "sload.h"
 //#include <debug.h>
