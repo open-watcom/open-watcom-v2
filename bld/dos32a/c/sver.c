@@ -59,6 +59,8 @@
 #include "common.h"
 #include "extender.h"
 
+#include "clibext.h"
+
 
 #define VERSION     "7.2"
 

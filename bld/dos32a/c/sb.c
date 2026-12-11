@@ -55,6 +55,8 @@
 #include "sfileout.h"
 #include "owbanner.h"
 
+#include "clibext.h"
+
 
 long            filesize = 0;
 file_format     Main_Type = FORMAT_NONE;

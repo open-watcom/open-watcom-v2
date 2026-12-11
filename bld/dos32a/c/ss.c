@@ -58,6 +58,8 @@
 #include "ss.h"
 #include "common.h"
 
+#include "clibext.h"
+
 
 #define VERSION                 "9.1.2"
 #define DOS32A_STATUS_MASK      0xC0

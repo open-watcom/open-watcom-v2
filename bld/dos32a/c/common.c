@@ -16,6 +16,8 @@
 #include <errno.h>
 #include "common.h"
 
+#include "clibext.h"
+
 
 file_format identify_format( const char *data )
 {
