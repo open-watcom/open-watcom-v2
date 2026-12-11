@@ -1583,6 +1583,26 @@ static void TransferCheckList( void )
     fileCheckThisPack = NULL;
 }
 
+static void FreeCheckList( void )
+/*******************************/
+{
+    file_check  *check;
+    file_check  *next;
+
+    for( check = fileCheckThisPack; check != NULL; check = next ) {
+        next = check->next;
+        VbufFree( &check->name );
+        MemFree( check );
+    }
+    fileCheckThisPack = NULL;
+    for( check = fileCheck; check != NULL; check = next ) {
+        next = check->next;
+        VbufFree( &check->name );
+        MemFree( check );
+    }
+    fileCheck = NULL;
+}
+
 static bool CheckPendingFiles( void )
 /***********************************/
 {
@@ -1590,19 +1610,25 @@ static bool CheckPendingFiles( void )
     file_check      *next;
     bool            cancel;
 
+    cancel = false;
     for( curr = fileCheck; curr != NULL; curr = next ) {
         next = curr->next;
-        if( curr->is_dll ) {
-            cancel = CheckInstallDLL( &curr->name, curr->var_handle );
-        } else {
-            cancel = CheckInstallNLM( &curr->name, curr->var_handle );
+        if( !cancel
+          && StatusCancelled() ) {
+            cancel = true;
         }
-        if( cancel )
-            return( false );
+        if( !cancel ) {
+            if( curr->is_dll ) {
+                cancel = CheckInstallDLL( &curr->name, curr->var_handle );
+            } else {
+                cancel = CheckInstallNLM( &curr->name, curr->var_handle );
+            }
+        }
         VbufFree( &curr->name );
         MemFree( curr );
     }
-    return( true );
+    fileCheck = NULL;
+    return( !cancel );
 }
 
 static void CopySetupInfFile( void )
@@ -1917,11 +1943,18 @@ static bool DoCopyFiles( void )
                     }
                 }
             }
-            if( !CheckPendingFiles() ) {
-                ok = false;
+            if( ok
+              && !StatusCancelled() ) {
+                if( !CheckPendingFiles() ) {
+                    ok = false;
+                }
             }
+            FreeCheckList();
         }
         StatusAmount( size_total_install, size_total_install );
+    }
+    if( StatusCancelled() ) {
+        ok = false;
     }
 
     VbufFree( &src_file );
@@ -2020,6 +2053,8 @@ bool CopyAllFiles( void )
     LabelDirs();
 #endif
     if( !DoCopyFiles() )
+        return( false );
+    if( StatusCancelled() )
         return( false );
     CopySetupInfFile();
     RemoveExtraFiles();
