@@ -193,7 +193,8 @@ static const char *control_argument( const char *arg )
     if( arg[0] == '/' ) {
         return( arg + 1 );
     }
-    if( arg[0] == '-' && arg[1] != '-' ) {
+    if( arg[0] == '-'
+      && arg[1] != '-' ) {
         return( arg + 1 );
     }
     return( NULL );
@@ -225,7 +226,8 @@ static bool is_help_request( int argc, char *argv[] )
     for( i = 1; i < argc; ++i ) {
         p = control_argument( argv[i] );
         if( p != NULL ) {
-            if( opt_equals( p, "h" ) || opt_equals( p, "help" )
+            if( opt_equals( p, "h" )
+              || opt_equals( p, "help" )
               || opt_equals( p, "?" ) ) {
                 return( true );
             }
@@ -243,10 +245,12 @@ static void scan_output_options( int argc, char *argv[] )
     for( i = 2; i < argc; ++i ) {
         p = control_argument( argv[i] );
         if( p != NULL ) {
-            if( opt_equals( p, "s" ) || opt_equals( p, "silent" ) ) {
+            if( opt_equals( p, "s" )
+              || opt_equals( p, "silent" ) ) {
                 silent = true;
                 quiet = true;
-            } else if( opt_equals( p, "q" ) || opt_equals( p, "quiet" ) ) {
+            } else if( opt_equals( p, "q" )
+              || opt_equals( p, "quiet" ) ) {
                 quiet = true;
             }
         }
@@ -264,7 +268,8 @@ static bool set_source( cli_options *options, source_kind source,
     options->source_seen = true;
     options->source = source;
     options->action_seen = true;
-    if( name != NULL && !PathCopy( options->source_name, name ) ) {
+    if( name != NULL
+      && !PathCopy( options->source_name, name ) ) {
         print_fatal_prefix( "configuration file name is too long\n" );
         return( false );
     }
@@ -284,19 +289,22 @@ static bool parse_controls( int argc, char *argv[], cli_options *options )
 
     for( i = 2; i < argc; ++i ) {
         arg = argv[i];
-        if( arg[0] == '-' && arg[1] == '-' ) {
+        if( arg[0] == '-'
+          && arg[1] == '-' ) {
             options->action_seen = true;
             continue;
         }
         p = control_argument( arg );
         if( p != NULL ) {
-            if( opt_equals( p, "i" ) || opt_equals( p, "info" )
+            if( opt_equals( p, "i" )
+              || opt_equals( p, "info" )
               || opt_equals( p, "print" ) ) {
                 options->print_config = true;
                 options->action_seen = true;
                 continue;
             }
-            if( opt_equals( p, "d" ) || opt_equals( p, "defaults" ) ) {
+            if( opt_equals( p, "d" )
+              || opt_equals( p, "defaults" ) ) {
                 if( !set_source( options, SOURCE_DEFAULTS, NULL ) ) {
                     return( false );
                 }
@@ -323,13 +331,17 @@ static bool parse_controls( int argc, char *argv[], cli_options *options )
                 options->action_seen = true;
                 continue;
             }
-            if( opt_equals( p, "l" ) || opt_equals( p, "lock" )
-              || opt_equals( p, "u" ) || opt_equals( p, "unlock" ) ) {
+            if( opt_equals( p, "l" )
+              || opt_equals( p, "lock" )
+              || opt_equals( p, "u" )
+              || opt_equals( p, "unlock" ) ) {
                 options->action_seen = true;
                 continue;
             }
-            if( opt_equals( p, "q" ) || opt_equals( p, "quiet" )
-              || opt_equals( p, "s" ) || opt_equals( p, "silent" ) ) {
+            if( opt_equals( p, "q" )
+              || opt_equals( p, "quiet" )
+              || opt_equals( p, "s" )
+              || opt_equals( p, "silent" ) ) {
                 continue;
             }
             if( arg[0] == '-' ) {
@@ -396,7 +408,8 @@ static FILE *open_config_file( const char *name, char *resolved )
         return( fp );
     }
 
-    if( !PathCopy( with_ext, name ) || !PathAppend( with_ext, ".d32" ) ) {
+    if( !PathCopy( with_ext, name )
+      || !PathAppend( with_ext, ".d32" ) ) {
         return( NULL );
     }
     if( !PathCopy( resolved, with_ext ) ) {
@@ -407,7 +420,8 @@ static FILE *open_config_file( const char *name, char *resolved )
         return( fp );
     }
 
-    if( !GetDOS32APathD32( envname ) || !PathAppend( envname, with_ext )
+    if( !GetDOS32APathD32( envname )
+      || !PathAppend( envname, with_ext )
       || !PathCopy( resolved, envname ) ) {
         return( NULL );
     }
@@ -481,12 +495,15 @@ static bool parse_number( const char *text, unsigned long maximum,
     char            *end;
     unsigned long   value;
 
-    if( text[0] == '\0' || text[0] == '-' ) {
+    if( text[0] == '\0'
+      || text[0] == '-' ) {
         return( false );
     }
     errno = 0;
     value = strtoul( text, &end, 0 );
-    if( errno == ERANGE || *end != '\0' || value > maximum ) {
+    if( errno == ERANGE
+      || *end != '\0'
+      || value > maximum ) {
         return( false );
     }
     *number = value;
@@ -496,13 +513,17 @@ static bool parse_number( const char *text, unsigned long maximum,
 
 static bool parse_boolean( const char *text, bool *state )
 {
-    if( opt_equals( text, "on" ) || opt_equals( text, "yes" )
-      || opt_equals( text, "true" ) || opt_equals( text, "1" ) ) {
+    if( opt_equals( text, "on" )
+      || opt_equals( text, "yes" )
+      || opt_equals( text, "true" )
+      || opt_equals( text, "1" ) ) {
         *state = true;
         return( true );
     }
-    if( opt_equals( text, "off" ) || opt_equals( text, "no" )
-      || opt_equals( text, "false" ) || opt_equals( text, "0" ) ) {
+    if( opt_equals( text, "off" )
+      || opt_equals( text, "no" )
+      || opt_equals( text, "false" )
+      || opt_equals( text, "0" ) ) {
         *state = false;
         return( true );
     }
@@ -579,37 +600,43 @@ static bool apply_item( const char *argument )
         }
         id32.kernel_phystables = (uint8_t)number;
     } else if( option_value( arg, "kernel-callbacks=", &value ) ) {
-        if( !parse_number( value, 255, &number ) || number < 8 ) {
+        if( !parse_number( value, 255, &number )
+          || number < 8 ) {
             print_fatal_prefix( "invalid --kernel-callbacks value; expected 8..255\n" );
             return( false );
         }
         id32.kernel_callbacks = (uint8_t)number;
     } else if( option_value( arg, "kernel-selectors=", &value ) ) {
-        if( !parse_number( value, 8176, &number ) || number == 0 ) {
+        if( !parse_number( value, 8176, &number )
+          || number == 0 ) {
             print_fatal_prefix( "invalid --kernel-selectors value; expected 1..8176\n" );
             return( false );
         }
         id32.kernel_selectors = (uint16_t)number;
     } else if( option_value( arg, "kernel-rm-stacks=", &value ) ) {
-        if( !parse_number( value, 255, &number ) || number == 0 ) {
+        if( !parse_number( value, 255, &number )
+          || number == 0 ) {
             print_fatal_prefix( "invalid --kernel-rm-stacks value; expected 1..255\n" );
             return( false );
         }
         id32.kernel_rmstacks = (uint8_t)number;
     } else if( option_value( arg, "kernel-pm-stacks=", &value ) ) {
-        if( !parse_number( value, 255, &number ) || number == 0 ) {
+        if( !parse_number( value, 255, &number )
+          || number == 0 ) {
             print_fatal_prefix( "invalid --kernel-pm-stacks value; expected 1..255\n" );
             return( false );
         }
         id32.kernel_pmstacks = (uint8_t)number;
     } else if( option_value( arg, "kernel-rm-stack-size=", &value ) ) {
-        if( !parse_number( value, 65535, &number ) || number == 0 ) {
+        if( !parse_number( value, 65535, &number )
+          || number == 0 ) {
             print_fatal_prefix( "invalid --kernel-rm-stack-size value; expected 1..65535\n" );
             return( false );
         }
         id32.kernel_rmstacklen = (uint16_t)number;
     } else if( option_value( arg, "kernel-pm-stack-size=", &value ) ) {
-        if( !parse_number( value, 65535, &number ) || number == 0 ) {
+        if( !parse_number( value, 65535, &number )
+          || number == 0 ) {
             print_fatal_prefix( "invalid --kernel-pm-stack-size value; expected 1..65535\n" );
             return( false );
         }
@@ -621,7 +648,8 @@ static bool apply_item( const char *argument )
             id32.kernel_maxextmem = 0;
         } else {
             if( !parse_number( value, ULONG_MAX, &number )
-              || ( number >= 0x7FFFFFFFUL && number != 0xFFFFFFFFUL ) ) {
+              || ( number >= 0x7FFFFFFFUL
+              && number != 0xFFFFFFFFUL ) ) {
                 print_fatal_prefix( "invalid --max-ext-memory value; use none, all, or 0..0x7ffffffe\n" );
                 return( false );
             }
@@ -636,12 +664,12 @@ static bool apply_item( const char *argument )
     } else if( option_value( arg, "report-modified-rm-ints=", &value ) ) {
         return( set_boolean_item( "report-modified-rm-ints", value, &id32.dos32a_misc, 0x08 ) );
     } else if( option_value( arg, "object-loading=", &value ) ) {
-        if( !parse_number( value, 4, &number ) || number == 0 ) {
+        if( !parse_number( value, 4, &number )
+          || number == 0 ) {
             print_fatal_prefix( "invalid --object-loading value; expected 1..4\n" );
             return( false );
         }
-        id32.dos32a_misc = ( id32.dos32a_misc & 0xCF )
-                          | (uint8_t)( ( number - 1 ) << 4 );
+        id32.dos32a_misc = ( id32.dos32a_misc & 0xCF ) | (uint8_t)( ( number - 1 ) << 4 );
     } else if( option_value( arg, "object-alignment=", &value ) ) {
         if( opt_equals( value, "page" ) ) {
             id32.dos32a_misc2 |= 0x04;
@@ -658,7 +686,7 @@ static bool apply_item( const char *argument )
     } else if( option_value( arg, "null-pointer-protection=", &value ) ) {
         return( set_boolean_item( "null-pointer-protection", value, &id32.dos32a_misc, 0x80 ) );
     } else if( option_value( arg, "copyright-banner=", &value ) ) {
-        if( ( id32.dos32a_misc2 & DOS32A_BETA ) != 0 ) {
+        if( id32.dos32a_misc2 & DOS32A_BETA ) {
             print_fatal_prefix( "--copyright-banner is not editable in a beta extender\n" );
             return( false );
         }
@@ -668,7 +696,8 @@ static bool apply_item( const char *argument )
     } else if( option_value( arg, "verbose=", &value ) ) {
         return( set_boolean_item( "verbose", value, &id32.dos32a_misc2, 0x10 ) );
     } else if( option_value( arg, "transfer-buffer=", &value ) ) {
-        if( !parse_number( value, 65520, &number ) || number < 1024
+        if( !parse_number( value, 65520, &number )
+          || number < 1024
           || ( number & 0x0F ) != 0 ) {
             print_fatal_prefix( "invalid --transfer-buffer value; expected 1024..65520 and a multiple of 16\n" );
             return( false );
@@ -689,7 +718,8 @@ static bool apply_changes( int argc, char *argv[], cli_options *options )
     const char  *p;
 
     for( i = 2; i < argc; ++i ) {
-        if( argv[i][0] == '-' && argv[i][1] == '-' ) {
+        if( argv[i][0] == '-'
+          && argv[i][1] == '-' ) {
             if( !apply_item( argv[i] ) ) {
                 return( false );
             }
@@ -699,10 +729,12 @@ static bool apply_changes( int argc, char *argv[], cli_options *options )
         }
         p = control_argument( argv[i] );
         if( p != NULL ) {
-            if( opt_equals( p, "l" ) || opt_equals( p, "lock" ) ) {
+            if( opt_equals( p, "l" )
+              || opt_equals( p, "lock" ) ) {
                 id32.dos32a_misc2 |= DOS32A_LOCKED;
                 options->modified = true;
-            } else if( opt_equals( p, "u" ) || opt_equals( p, "unlock" ) ) {
+            } else if( opt_equals( p, "u" )
+              || opt_equals( p, "unlock" ) ) {
                 id32.dos32a_misc2 &= (uint8_t)~DOS32A_LOCKED;
                 options->modified = true;
                 options->unlock_seen = true;
@@ -719,11 +751,12 @@ static bool validate_config( void )
         print_fatal_prefix( "invalid DOS/32A header signature\n" );
         return( false );
     }
-    if( ( id32.kernel_misc & 0x40 ) != 0 ) {
+    if( id32.kernel_misc & 0x40 ) {
         print_fatal_prefix( "kernel miscellaneous byte contains reserved bit 0x40\n" );
         return( false );
     }
-    if( id32.kernel_selectors == 0 || id32.kernel_selectors > 8176 ) {
+    if( id32.kernel_selectors == 0
+      || id32.kernel_selectors > 8176 ) {
         print_fatal_prefix( "kernel selector count must be in range 1..8176\n" );
         return( false );
     }
@@ -747,7 +780,8 @@ static bool validate_config( void )
         print_fatal_prefix( "protected-mode stack size must not be zero\n" );
         return( false );
     }
-    if( id32.kernel_pagetables == 0 && ( id32.kernel_misc & 0x04 ) == 0 ) {
+    if( id32.kernel_pagetables == 0
+      && ( id32.kernel_misc & 0x04 ) == 0 ) {
         print_fatal_prefix( "zero VCPI page tables require smart-page mode\n" );
         return( false );
     }
@@ -756,11 +790,12 @@ static bool validate_config( void )
         print_fatal_prefix( "maximum extended memory is non-canonical; use 'all' instead\n" );
         return( false );
     }
-    if( ( id32.dos32a_misc2 & 0x20 ) != 0 ) {
+    if( id32.dos32a_misc2 & 0x20 ) {
         print_fatal_prefix( "DOS/32A second miscellaneous byte contains reserved bit 0x20\n" );
         return( false );
     }
-    if( id32.dos32a_lowbufsize < 0x40 || id32.dos32a_lowbufsize > 0x0FFF ) {
+    if( id32.dos32a_lowbufsize < 0x40
+      || id32.dos32a_lowbufsize > 0x0FFF ) {
         print_fatal_prefix( "DOS transfer buffer must be 1024..65520 bytes\n" );
         return( false );
     }
@@ -785,35 +820,24 @@ static void show_config( void )
         (unsigned)( id32.dos32a_version >> 8 ),
         (unsigned)( id32.dos32a_version & 0xFF ),
         (unsigned)id32.dos32a_version );
-    printf( "locked                       %s\n",
-        on_off( ( id32.dos32a_misc2 & DOS32A_LOCKED ) != 0 ) );
-    printf( "beta                         %s\n",
-        on_off( ( id32.dos32a_misc2 & DOS32A_BETA ) != 0 ) );
+    printf( "locked                       %s\n", on_off( ( id32.dos32a_misc2 & DOS32A_LOCKED ) != 0 ) );
+    printf( "beta                         %s\n", on_off( ( id32.dos32a_misc2 & DOS32A_BETA ) != 0 ) );
     printf( "kernel-misc                  0x%02X\n", (unsigned)id32.kernel_misc );
-    printf( "vcpi-dpmi-order              %s\n",
-        ( id32.kernel_misc & 0x01 ) ? "vcpi" : "dpmi" );
-    printf( "xms-vcpi-order               %s\n",
-        ( id32.kernel_misc & 0x02 ) ? "xms" : "vcpi" );
-    printf( "smart-page                   %s\n",
-        on_off( ( id32.kernel_misc & 0x04 ) != 0 ) );
-    printf( "vcpi-xms                     %s\n",
-        on_off( ( id32.kernel_misc & 0x08 ) != 0 ) );
-    printf( "trap-emulated-irqs           %s\n",
-        on_off( ( id32.kernel_misc & 0x10 ) != 0 ) );
-    printf( "check-memory-blocks          %s\n",
-        on_off( ( id32.kernel_misc & 0x20 ) != 0 ) );
-    printf( "ignore-dos4g-api             %s\n",
-        on_off( ( id32.kernel_misc & 0x80 ) != 0 ) );
+    printf( "vcpi-dpmi-order              %s\n", ( id32.kernel_misc & 0x01 ) ? "vcpi" : "dpmi" );
+    printf( "xms-vcpi-order               %s\n", ( id32.kernel_misc & 0x02 ) ? "xms" : "vcpi" );
+    printf( "smart-page                   %s\n", on_off( ( id32.kernel_misc & 0x04 ) != 0 ) );
+    printf( "vcpi-xms                     %s\n", on_off( ( id32.kernel_misc & 0x08 ) != 0 ) );
+    printf( "trap-emulated-irqs           %s\n", on_off( ( id32.kernel_misc & 0x10 ) != 0 ) );
+    printf( "check-memory-blocks          %s\n", on_off( ( id32.kernel_misc & 0x20 ) != 0 ) );
+    printf( "ignore-dos4g-api             %s\n", on_off( ( id32.kernel_misc & 0x80 ) != 0 ) );
     printf( "kernel-page-tables           %u\n", (unsigned)id32.kernel_pagetables );
     printf( "kernel-phys-tables           %u\n", (unsigned)id32.kernel_phystables );
     printf( "kernel-callbacks              %u\n", (unsigned)id32.kernel_callbacks );
     printf( "kernel-selectors              %u\n", (unsigned)id32.kernel_selectors );
     printf( "kernel-rm-stacks              %u\n", (unsigned)id32.kernel_rmstacks );
     printf( "kernel-pm-stacks              %u\n", (unsigned)id32.kernel_pmstacks );
-    printf( "kernel-rm-stack-size          %u paragraphs\n",
-        (unsigned)id32.kernel_rmstacklen );
-    printf( "kernel-pm-stack-size          %u paragraphs\n",
-        (unsigned)id32.kernel_pmstacklen );
+    printf( "kernel-rm-stack-size          %u paragraphs\n", (unsigned)id32.kernel_rmstacklen );
+    printf( "kernel-pm-stack-size          %u paragraphs\n", (unsigned)id32.kernel_pmstacklen );
     maxext = (unsigned long)id32.kernel_maxextmem;
     if( id32.kernel_maxextmem == UINT32_C( 0xFFFFFFFF ) ) {
         printf( "max-ext-memory               all\n" );
@@ -824,33 +848,21 @@ static void show_config( void )
     }
     printf( "dos32a-misc                  0x%02X\n", (unsigned)id32.dos32a_misc );
     printf( "dos32a-misc2                 0x%02X\n", (unsigned)id32.dos32a_misc2 );
-    printf( "warnings                     %s\n",
-        on_off( ( id32.dos32a_misc & 0x01 ) != 0 ) );
-    printf( "sound                        %s\n",
-        on_off( ( id32.dos32a_misc & 0x02 ) != 0 ) );
-    printf( "restore-rm-ints              %s\n",
-        on_off( ( id32.dos32a_misc & 0x04 ) != 0 ) );
-    printf( "report-modified-rm-ints      %s\n",
-        on_off( ( id32.dos32a_misc & 0x08 ) != 0 ) );
-    printf( "object-loading               %u\n",
-        (unsigned)( ( ( id32.dos32a_misc & 0x30 ) >> 4 ) + 1 ) );
-    printf( "object-alignment             %s\n",
-        ( id32.dos32a_misc2 & 0x04 ) ? "page" : "para" );
-    printf( "clear-screen                 %s\n",
-        on_off( ( id32.dos32a_misc & 0x40 ) != 0 ) );
-    printf( "full-screen                  %s\n",
-        on_off( ( id32.dos32a_misc2 & 0x02 ) != 0 ) );
-    printf( "null-pointer-protection      %s\n",
-        on_off( ( id32.dos32a_misc & 0x80 ) != 0 ) );
+    printf( "warnings                     %s\n", on_off( ( id32.dos32a_misc & 0x01 ) != 0 ) );
+    printf( "sound                        %s\n", on_off( ( id32.dos32a_misc & 0x02 ) != 0 ) );
+    printf( "restore-rm-ints              %s\n", on_off( ( id32.dos32a_misc & 0x04 ) != 0 ) );
+    printf( "report-modified-rm-ints      %s\n", on_off( ( id32.dos32a_misc & 0x08 ) != 0 ) );
+    printf( "object-loading               %u\n", (unsigned)( ( ( id32.dos32a_misc & 0x30 ) >> 4 ) + 1 ) );
+    printf( "object-alignment             %s\n", ( id32.dos32a_misc2 & 0x04 ) ? "page" : "para" );
+    printf( "clear-screen                 %s\n", on_off( ( id32.dos32a_misc & 0x40 ) != 0 ) );
+    printf( "full-screen                  %s\n", on_off( ( id32.dos32a_misc2 & 0x02 ) != 0 ) );
+    printf( "null-pointer-protection      %s\n", on_off( ( id32.dos32a_misc & 0x80 ) != 0 ) );
     printf( "copyright-banner             %s%s\n",
         on_off( ( id32.dos32a_misc2 & 0x08 ) != 0 ),
         ( id32.dos32a_misc2 & DOS32A_BETA ) ? " (not editable for beta)" : "" );
-    printf( "use-environment              %s\n",
-        on_off( ( id32.dos32a_misc2 & 0x01 ) != 0 ) );
-    printf( "verbose                      %s\n",
-        on_off( ( id32.dos32a_misc2 & 0x10 ) != 0 ) );
-    printf( "transfer-buffer              %lu bytes\n",
-        (unsigned long)id32.dos32a_lowbufsize << 4 );
+    printf( "use-environment              %s\n", on_off( ( id32.dos32a_misc2 & 0x01 ) != 0 ) );
+    printf( "verbose                      %s\n", on_off( ( id32.dos32a_misc2 & 0x10 ) != 0 ) );
+    printf( "transfer-buffer              %lu bytes\n", (unsigned long)id32.dos32a_lowbufsize << 4 );
 }
 
 
@@ -858,7 +870,7 @@ static bool export_config( const char *name, const char *target_name )
 {
     FILE    *fp;
     char    path[_MAX_PATH];
-    int     failed;
+    bool    failed;
 
     if( !PathSetExtension( path, name, ".d32" ) ) {
         print_fatal_prefix( "export file name is too long\n" );
@@ -875,7 +887,7 @@ static bool export_config( const char *name, const char *target_name )
     }
     failed = fwrite( &id32, 1, SS_CONFIG_SIZE, fp ) != SS_CONFIG_SIZE;
     if( fclose( fp ) != 0 ) {
-        failed = 1;
+        failed = true;
     }
     if( failed ) {
         print_fatal_prefix( "cannot write configuration file \"%s\"\n", path );
@@ -896,7 +908,8 @@ static bool read_executable( const char *argument, char *resolved )
     }
     n = ReadHeader( resolved, &id32 );
     if( n == 1 ) {
-        if( !PathCopy( resolved, argument ) || !PathAppend( resolved, ".exe" ) ) {
+        if( !PathCopy( resolved, argument )
+          || !PathAppend( resolved, ".exe" ) ) {
             print_fatal_prefix( "executable file name is too long\n" );
             return( false );
         }
@@ -971,7 +984,9 @@ int main( int argc, char *argv[] )
     if( !apply_changes( argc, argv, &options ) ) {
         goto done;
     }
-    if( was_locked && options.config_modified && !options.unlock_seen ) {
+    if( was_locked
+      && options.config_modified
+      && !options.unlock_seen ) {
         print_fatal_prefix( "configuration in file \"%s\" is locked; use -unlock in the same operation\n",
             executable );
         goto done;

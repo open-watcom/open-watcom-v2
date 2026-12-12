@@ -491,7 +491,7 @@ static char *find_oem_info( void )
     if( read_exec( info_buffer, 0x10U ) != 0x10U ) {
         return( NULL );
     }
-    if( ( info_buffer[5] & 0x80U ) == 0 ) {
+    if( (info_buffer[5] & 0x80U) == 0 ) {
         return( NULL );
     }
     pos = exec_start + 0x10U;

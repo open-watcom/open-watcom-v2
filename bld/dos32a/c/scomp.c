@@ -24,13 +24,14 @@
 #include "encode.h"
 
 
+#if SIZE_MAX < UINT32_MAX
+    #error Unsupported platform: size_t cannot represent 32-bit data sizes
+#endif
+
 #define LC_SPECVER          0x04U
 #define OBJECT_HEADER_SIZE  0x18U
 #define LC_OBJECT_HDR_SIZE  0x10U
 #define LC_FIXUPS_HDR_SIZE  0x0cU
-#if SIZE_MAX < UINT32_MAX
-    #error Unsupported platform: size_t cannot represent 32-bit data sizes
-#endif
 
 encode_type             app_enc_status;
 
@@ -152,7 +153,9 @@ static int compress_data( const char *source, char *destination,
     uint32_t    compressed_size;
 
     app_enc_status = ENCTYPE_ENCODED;
-    if( encode && ( !smart || source_size != 0 ) ) {
+    if( encode
+      && ( !smart
+      || source_size != 0 ) ) {
         io.source = (const unsigned char *)source;
         io.destination = (unsigned char *)destination;
         io.source_size = source_size;
@@ -163,7 +166,8 @@ static int compress_data( const char *source, char *destination,
             return( -1 );
         }
         compressed_size = io.destination_position;
-        if( !smart || compressed_size <= source_size ) {
+        if( !smart
+          || compressed_size <= source_size ) {
             *result_size = compressed_size;
             return( 0 );
         }
@@ -213,7 +217,7 @@ int create_lc_header( void )
     MPUT_LE_32( destination + 0x08U, MGET_LE_U32( source + 0x1cU ) );
     MPUT_LE_32( destination + 0x0cU, MGET_LE_U32( source + 0x24U ) );
 
-    if( ( MGET_LE_U32( source + 0x10U ) & 0x2000U ) != 0 )
+    if( MGET_LE_U32( source + 0x10U ) & 0x2000U )
         return( -4 );
 
     value = MGET_LE_U32( source + 0x44U );
@@ -310,7 +314,7 @@ static int create_lc_object( int object )
         }
 
         aligned_size = read_size;
-        if( ( aligned_size & app_off_pageshift ) != 0 ) {
+        if( aligned_size & app_off_pageshift ) {
             aligned_size = ( aligned_size & ~app_off_pageshift ) + app_off_pageshift + 1U;
         }
         app_off_datapages += aligned_size;
@@ -357,14 +361,14 @@ static int create_lc_object( int object )
     MPUT_LE_16( temp_buffer + 0x0aU, 0 );
 
     value = MGET_LE_U32( source + 0x0cU );
-    if( ( value & 0xffff0000UL ) != 0 ) {
+    if( value & 0xffff0000UL ) {
         result = -5;
         goto done;
     }
     MPUT_LE_16( temp_buffer + 0x0cU, (uint16_t)value );
 
     value = page_count;
-    if( ( value & 0xffff0000UL ) != 0 ) {
+    if( value & 0xffff0000UL ) {
         result = -5;
         goto done;
     }

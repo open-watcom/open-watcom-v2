@@ -93,12 +93,14 @@ static char     *execstyle[] = {
     FORMATS( pick )
     #undef pick
 };
+
 static char     *stubnames[] = {
     "UNKNOWN",
     #define pick(e,i,f,o) #f,
     EXTENDERS( pick )
     #undef pick
 };
+
 #if 0
 static char     *encodetype[] = {
     #define pick(e,t) #t,

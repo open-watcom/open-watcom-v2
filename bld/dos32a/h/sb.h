@@ -50,7 +50,6 @@
  */
 
 #include <math.h>
-#include <fcntl.h>
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -67,4 +66,3 @@
 #define BACKUPNAME  "$$sb32$$.bak"
 
 #define PERCENT(a,b)    (int)(((a) * 100) / (b))
-

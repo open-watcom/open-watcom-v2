@@ -143,7 +143,7 @@ static int load_header( void )
     if( seek_exec( 0 )
       || read_exec( header, sizeof( header ) ) != sizeof( header ) )
         return( ERR_APP_FILE );
-    if( (MGET_LE_U16( header + 0x10U ) & 0x2000U) != 0 )
+    if( MGET_LE_U16( header + 0x10U ) & 0x2000U )
         return( ERR_NOT_LOADABLE );
 
     value = MGET_LE_U32( header + 0x44U );
@@ -233,7 +233,7 @@ static int load_object( int object )
         }
         info->file_size = read_size;
         aligned_size = read_size;
-        if( ( aligned_size & app_off_pageshift ) != 0 ) {
+        if( aligned_size & app_off_pageshift ) {
             aligned_size = ( aligned_size & ~app_off_pageshift ) + app_off_pageshift + 1U;
         }
         app_off_datapages += aligned_size;
@@ -314,12 +314,12 @@ static int patch_data( int object, size_t offset, size_t size )
 
 static int check_range( const object_info *current, uint16_t source_flags, uint32_t value )
 {
-    if( ( current->flags & 0x1000U ) == 0
-      && ( source_flags & 0x0010U ) == 0 ) {
+    if( (current->flags & 0x1000U) == 0
+      && (source_flags & 0x0010U) == 0 ) {
         return( 0 );
     }
-    if( ( source_flags & 0x0010U ) != 0
-      && ( value & 0xffff0000UL ) != 0 ) {
+    if( (source_flags & 0x0010U) != 0
+      && (value & 0xffff0000UL) != 0 ) {
         return( ERR_FIXUP_OVERFLOW );
     }
     return( 0 );
@@ -381,7 +381,7 @@ static int apply_one_fixup( int current_object, uint32_t page,
         return( patch_data( current_object, destination, 4 ) );
     case 0x08:
         relative = target_address - ( source_address + 4U );
-        if( ( current->flags & 0x2000U ) == 0 ) {
+        if( (current->flags & 0x2000U) == 0 ) {
             if( ( ( relative + 0x8002U ) >> 16 ) != 0 )
                 return( ERR_FIXUP_OVERFLOW );
             return( patch_data( current_object, destination, 2 ) );
@@ -420,10 +420,10 @@ static int apply_fixups( int current_object, uint32_t page,
 
         source_flags = MGET_LE_U16( fixup_buffer + position );
         source_offset = MGET_LE_S16( fixup_buffer + position + 2U );
-        if( ( source_flags & 0x0f20U ) != 0 )
+        if( source_flags & 0x0f20U )
             return( ERR_FIXUP_DATA );
 
-        if( ( source_flags & 0x4000U ) != 0 ) {
+        if( source_flags & 0x4000U ) {
             if( limit - position < 6U )
                 return( ERR_FIXUP_DATA );
             target_object = MGET_LE_U16( fixup_buffer + position + 4U );
@@ -439,7 +439,7 @@ static int apply_fixups( int current_object, uint32_t page,
         fixup_type = source_flags & 0x000fU;
         target_offset = 0;
         if( fixup_type != 0x02U ) {
-            if( ( source_flags & 0x1000U ) != 0 ) {
+            if( source_flags & 0x1000U ) {
                 if( limit - position < 4U )
                     return( ERR_FIXUP_DATA );
                 target_offset = MGET_LE_U32( fixup_buffer + position );
