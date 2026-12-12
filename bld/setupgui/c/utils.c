@@ -1573,48 +1573,42 @@ static void TransferCheckList( void )
 /***********************************/
 {
     file_check  *check;
-    file_check  *next;
 
-    for( check = fileCheckThisPack; check != NULL; check = next ) {
-        next = check->next;
+    while( (check = fileCheckThisPack) != NULL ) {
+        fileCheckThisPack = check->next;
         check->next = fileCheck;
         fileCheck = check;
     }
-    fileCheckThisPack = NULL;
 }
 
 static void FreeCheckList( void )
 /*******************************/
 {
     file_check  *check;
-    file_check  *next;
 
-    for( check = fileCheckThisPack; check != NULL; check = next ) {
-        next = check->next;
+    while( (check = fileCheckThisPack) != NULL ) {
+        fileCheckThisPack = check->next;
         VbufFree( &check->name );
         MemFree( check );
     }
-    fileCheckThisPack = NULL;
-    for( check = fileCheck; check != NULL; check = next ) {
-        next = check->next;
+    while( (check = fileCheck) != NULL ) {
+        fileCheck = check->next;
         VbufFree( &check->name );
         MemFree( check );
     }
-    fileCheck = NULL;
 }
 
 static bool CheckPendingFiles( void )
 /***********************************/
 {
     file_check      *curr;
-    file_check      *next;
     bool            cancel;
 
     cancel = false;
-    for( curr = fileCheck; curr != NULL; curr = next ) {
-        next = curr->next;
-        if( !cancel
-          && StatusCancelled() ) {
+    while( (curr = fileCheck) != NULL ) {
+        fileCheck = curr->next;
+        if( StatusCancelled()
+          || GetVariableBoolVal( "DLL_Abort_Install" ) ) {
             cancel = true;
         }
         if( !cancel ) {
