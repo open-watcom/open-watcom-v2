@@ -1581,47 +1581,27 @@ static void TransferCheckList( void )
     }
 }
 
-static void FreeCheckList( void )
-/*******************************/
-{
-    file_check  *check;
-
-    while( (check = fileCheckThisPack) != NULL ) {
-        fileCheckThisPack = check->next;
-        VbufFree( &check->name );
-        MemFree( check );
-    }
-    while( (check = fileCheck) != NULL ) {
-        fileCheck = check->next;
-        VbufFree( &check->name );
-        MemFree( check );
-    }
-}
-
-static bool CheckPendingFiles( void )
-/***********************************/
+static bool CheckPendingFiles( bool ok )
+/**************************************/
 {
     file_check      *curr;
-    bool            cancel;
 
-    cancel = false;
     while( (curr = fileCheck) != NULL ) {
         fileCheck = curr->next;
-        if( StatusCancelled()
-          || GetVariableBoolVal( "DLL_Abort_Install" ) ) {
-            cancel = true;
-        }
-        if( !cancel ) {
-            if( curr->is_dll ) {
-                cancel = CheckInstallDLL( &curr->name, curr->var_handle );
+        if( ok ) {
+            if( StatusCancelled()
+              || GetVariableBoolVal( "DLL_Abort_Install" ) ) {
+                ok = false;
+            } else if( curr->is_dll ) {
+                ok = CheckInstallDLL( &curr->name, curr->var_handle );
             } else {
-                cancel = CheckInstallNLM( &curr->name, curr->var_handle );
+                ok = CheckInstallNLM( &curr->name, curr->var_handle );
             }
         }
         VbufFree( &curr->name );
         MemFree( curr );
     }
-    return( !cancel );
+    return( ok );
 }
 
 static void CopySetupInfFile( void )
@@ -1924,9 +1904,8 @@ static bool DoCopyFiles( void )
                         UpdateCheckList( &dst_file, var_handle );
                     }
                 }
+                TransferCheckList();
                 if( ok ) {
-                    TransferCheckList();
-
                     size_installed += SimFileSize( filenum );
                     if( size_installed > size_total_install )
                         size_installed = size_total_install;
@@ -1936,13 +1915,7 @@ static bool DoCopyFiles( void )
                     }
                 }
             }
-            if( ok
-              && !StatusCancelled() ) {
-                if( !CheckPendingFiles() ) {
-                    ok = false;
-                }
-            }
-            FreeCheckList();
+            ok = CheckPendingFiles( ok );
         }
         StatusAmount( size_total_install, size_total_install );
     }

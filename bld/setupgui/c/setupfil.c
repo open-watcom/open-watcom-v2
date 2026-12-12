@@ -1661,7 +1661,7 @@ bool CheckInstallDLL( const VBUF *name, vhandle var_handle )
     VbufFree( &dir );
     VbufFree( &drive );
     VbufFree( &dst_dir );
-    return( cancel );
+    return( !cancel );
 }
 
 

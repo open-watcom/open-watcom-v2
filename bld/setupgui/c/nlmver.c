@@ -2,7 +2,7 @@
 *
 *                            Open Watcom Project
 *
-* Copyright (c) 2002-2025 The Open Watcom Contributors. All Rights Reserved.
+* Copyright (c) 2002-2026 The Open Watcom Contributors. All Rights Reserved.
 *    Portions Copyright (c) 1983-2002 Sybase, Inc. All Rights Reserved.
 *
 *  ========================================================================
@@ -192,8 +192,6 @@ bool CheckInstallNLM( const VBUF *name, vhandle var_handle )
     VBUF        dir;
     VBUF        fname;
     VBUF        ext;
-    bool        cancel;
-
     VbufInit( &unpacked_as );
     VbufInit( &temp_vbuf );
     VbufInit( &drive );
@@ -201,7 +199,6 @@ bool CheckInstallNLM( const VBUF *name, vhandle var_handle )
     VbufInit( &fname );
     VbufInit( &ext );
 
-    cancel = false;
     VbufSplitpath( name, &drive, &dir, &fname, &ext );
     VbufConcStr( &temp_vbuf, "_N_" );
     VbufMakepath( &unpacked_as, &drive, &dir, &fname, &temp_vbuf );
@@ -225,6 +222,6 @@ bool CheckInstallNLM( const VBUF *name, vhandle var_handle )
     VbufFree( &drive );
     VbufFree( &temp_vbuf );
     VbufFree( &unpacked_as );
-    return( cancel );
+    return( true );
 }
 
