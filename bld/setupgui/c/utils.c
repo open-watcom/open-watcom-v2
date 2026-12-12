@@ -1621,7 +1621,6 @@ static bool CheckPendingFiles( void )
         VbufFree( &curr->name );
         MemFree( curr );
     }
-    fileCheck = NULL;
     return( !cancel );
 }
 
