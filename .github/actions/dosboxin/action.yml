@@ -26,11 +26,12 @@ runs:
       HOMEBREW_NO_AUTO_UPDATE: 1
       HOMEBREW_NO_ENV_HINTS: 1
     shell: bash
-  - if: runner.os == 'macOS'
+  - if: ${{ always() && runner.os == 'macOS' }}
     name: Diagnose installed DOSBox-X
     run: |
       echo "=== EXECUTABLE ==="
-      which dosbox-x
+      executable="$(brew --cellar)/dosbox-x/2025.12.01/bin/dosbox-x"
+      ls -l "$executable"
 
       echo "=== ARCHITECTURE ==="
       file "$(which dosbox-x)"
