@@ -43,7 +43,14 @@ runs:
       brew deps --installed --tree local/custom/dosbox-x
 
       echo "=== AVAILABLE SDL2 ==="
-      brew list --versions sdl2 sdl2-compat sdl3
+      for formula in sdl2 sdl2-compat sdl3
+      do
+          if brew list --versions "$formula"; then
+              :
+          else
+              echo "$formula: not installed"
+          fi
+      done
 
       echo "=== HOMEBREW ENVIRONMENT ==="
       env | grep '^HOMEBREW_' || true
