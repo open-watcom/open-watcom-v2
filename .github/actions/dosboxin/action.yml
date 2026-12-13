@@ -15,8 +15,9 @@ runs:
         fi
       done
     shell: bash
+
   - if: runner.os == 'macOS'
-    name: Install DOSBox-X (v2025.12.01)
+    name: Prepare DOSBox-X formula (v2025.12.01)
     run: |
       brew tap-new local/custom --no-git
       cp ci/dosbox-x.rb "$(brew --repository local/custom)/Formula/dosbox-x.rb"
@@ -25,6 +26,7 @@ runs:
       HOMEBREW_NO_AUTO_UPDATE: 1
       HOMEBREW_NO_ENV_HINTS: 1
     shell: bash
+
   - if: runner.os == 'macOS'
     name: Diagnose Homebrew environment
     run: |
@@ -42,19 +44,44 @@ runs:
       echo "=== INSTALLED DEPENDENCIES ==="
       brew deps --installed --tree local/custom/dosbox-x
 
+      echo "=== DOSBOX-X DEPENDENCY STATUS ==="
+      for formula in $(brew deps local/custom/dosbox-x)
+      do
+        echo "--- $formula ---"
+        brew list --versions "$formula" || true
+        brew info --json=v2 "$formula" | ruby -rjson -e '
+          data = JSON.parse(STDIN.read)
+          f = data["formulae"].first
+          puts "Stable: #{f.dig("versions", "stable")}"
+          puts "Installed: #{f["installed"].map { |i| i["version"] }.join(", ")}"
+          puts "Linked: #{f["linked_keg"]}"
+        ' || true
+      done
+
       echo "=== AVAILABLE SDL2 ==="
       for formula in sdl2 sdl2-compat sdl3
       do
-          if brew list --versions "$formula"; then
-              :
-          else
-              echo "$formula: not installed"
-          fi
+        if brew list --versions "$formula"; then
+          :
+        else
+          echo "$formula: not installed"
+        fi
+      done
+
+      echo "=== DOSBOX-X RUNTIME LIBRARIES ==="
+      for formula in sdl2 sdl2-compat sdl3 freetype libpng libslirp glib gettext fluid-synth
+      do
+        echo "--- $formula ---"
+        ls -ld "$(brew --prefix)/opt/$formula" 2>&1 || true
       done
 
       echo "=== HOMEBREW ENVIRONMENT ==="
       env | grep '^HOMEBREW_' || true
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_ENV_HINTS: 1
     shell: bash
+
   - if: runner.os == 'macOS'
     name: Install DOSBox-X (v2025.12.01)
     run: |
@@ -63,33 +90,39 @@ runs:
       HOMEBREW_NO_AUTO_UPDATE: 1
       HOMEBREW_NO_ENV_HINTS: 1
     shell: bash
+
   - if: ${{ always() && runner.os == 'macOS' }}
     name: Diagnose installed DOSBox-X
     run: |
       echo "=== EXECUTABLE ==="
       executable="$(brew --cellar)/dosbox-x/2025.12.01/bin/dosbox-x"
-      ls -l "$executable"
 
-      echo "=== ARCHITECTURE ==="
-      file "$(which dosbox-x)"
+      if [ -f "$executable" ]; then
+        ls -l "$executable"
 
-      echo "=== DYNAMIC LIBRARIES ==="
-      otool -L "$(which dosbox-x)"
+        echo "=== ARCHITECTURE ==="
+        file "$executable"
+
+        echo "=== DYNAMIC LIBRARIES ==="
+        otool -L "$executable"
+      else
+        echo "DOSBox-X executable not found"
+      fi
 
       echo "=== HOMEBREW DEPENDENCIES ==="
-      brew deps dosbox-x
+      brew deps local/custom/dosbox-x || true
 
       echo "=== INSTALLATION CONTENTS ==="
-      if [ '${{runner.arch}}' = 'X64' ]; then
-        ls -l /usr/local/Cellar/dosbox-x/2025.12.01
-      elif [ '${{runner.arch}}' = 'ARM64' ]; then
-        ls -l /opt/homebrew/Cellar/dosbox-x/2025.12.01
-      fi
+      ls -l "$(brew --cellar)/dosbox-x/2025.12.01" || true
+
       echo "=== INSTALLED FORMULAE AFTER INSTALLATION ==="
-      brew list --versions
+      brew list --versions || true
 
       echo "=== DOSBOX-X RUNTIME TEST ==="
       if command -v dosbox-x >/dev/null 2>&1; then
-          dosbox-x -version || true
+        dosbox-x -version || true
       fi
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_ENV_HINTS: 1
     shell: bash
