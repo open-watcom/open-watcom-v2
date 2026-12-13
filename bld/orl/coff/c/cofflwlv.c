@@ -360,6 +360,45 @@ orl_reloc_type CoffConvertRelocType( coff_file_handle coff_file_hnd, coff_reloc_
         default:
             return( ORL_RELOC_TYPE_NONE );
         }
+    } else if( coff_file_hnd->machine_type == ORL_MACHINE_TYPE_ARM
+            || coff_file_hnd->machine_type == ORL_MACHINE_TYPE_ARMNT ) {
+        switch( coff_type ) {
+        case COFF_IMAGE_REL_ARM_ABSOLUTE:
+            return( ORL_RELOC_TYPE_ABSOLUTE );
+        case COFF_IMAGE_REL_ARM_ADDR32:
+            return( ORL_RELOC_TYPE_WORD_32 );
+        case COFF_IMAGE_REL_ARM_ADDR32NB:
+            return( ORL_RELOC_TYPE_WORD_32_NB );
+        case COFF_IMAGE_REL_ARM_BRANCH24:
+            /*
+             * BRANCH24 is the A32 encoding: a plain 24-bit word-offset field,
+             * which the generic JUMP fixup can apply.  Thumb-2 B/BL instead
+             * use the separate split-halfword relocations (THUMB_BRANCH20/24,
+             * THUMB_BLX23), which fall through to the default below; an ARMNT
+             * object is a Thumb-2 object, so do not accept BRANCH24 there.
+             */
+            if( coff_file_hnd->machine_type == ORL_MACHINE_TYPE_ARM ) {
+                return( ORL_RELOC_TYPE_JUMP );
+            }
+            return( ORL_RELOC_TYPE_NONE );
+        case COFF_IMAGE_REL_ARM_SECTION:
+            return( ORL_RELOC_TYPE_SEGMENT );
+        case COFF_IMAGE_REL_ARM_SECREL:
+            return( ORL_RELOC_TYPE_SEC_REL );
+        case COFF_IMAGE_REL_ARM_REL32:
+            return( ORL_RELOC_TYPE_REL_32 );
+        default:
+            /*
+             * MOV32 (a single relocation covering a MOVW/MOVT immediate
+             * pair), PAIR (only valid after REFHI and itself carrying a
+             * displacement rather than a symbol index), Thumb branch forms
+             * and other ARM COFF relocations use encodings which the generic
+             * linker fixup types do not represent.  Report them as
+             * unsupported instead of applying a wrong relocation (wlink
+             * diagnoses ORL_RELOC_TYPE_NONE as a bad reloc type).
+             */
+            return( ORL_RELOC_TYPE_NONE );
+        }
     }
     return( 0 );
 }

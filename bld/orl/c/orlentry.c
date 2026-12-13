@@ -111,6 +111,9 @@ static bool checkPEMachine( unsigned char *buffer )
     case COFF_IMAGE_FILE_MACHINE_ALPHA:
     case COFF_IMAGE_FILE_MACHINE_POWERPC:
     case COFF_IMAGE_FILE_MACHINE_AMD64:
+    case COFF_IMAGE_FILE_MACHINE_ARM:
+    case COFF_IMAGE_FILE_MACHINE_THUMB:
+    case COFF_IMAGE_FILE_MACHINE_ARMNT:
         return( true );
     }
     return( false );

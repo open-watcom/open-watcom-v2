@@ -86,6 +86,13 @@ static bool determine_file_specs( coff_file_handle coff_file_hnd, coff_file_head
     case COFF_IMAGE_FILE_MACHINE_AMD64:
         coff_file_hnd->machine_type = ORL_MACHINE_TYPE_AMD64;
         break;
+    case COFF_IMAGE_FILE_MACHINE_ARM:
+        coff_file_hnd->machine_type = ORL_MACHINE_TYPE_ARM;
+        break;
+    case COFF_IMAGE_FILE_MACHINE_THUMB:
+    case COFF_IMAGE_FILE_MACHINE_ARMNT:
+        coff_file_hnd->machine_type = ORL_MACHINE_TYPE_ARMNT;
+        break;
     case COFF_IMAGE_FILE_MACHINE_UNKNOWN:
         coff_file_hnd->machine_type = ORL_MACHINE_TYPE_NONE;
         break;

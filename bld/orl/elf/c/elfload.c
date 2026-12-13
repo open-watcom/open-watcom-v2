@@ -229,6 +229,9 @@ static void determine_file_specs( elf_file_handle elf_file_hnd, elf_half e_machi
     case EM_ALPHA:
         elf_file_hnd->machine_type = ORL_MACHINE_TYPE_ALPHA;
         break;
+    case EM_ARM:
+        elf_file_hnd->machine_type = ORL_MACHINE_TYPE_ARM;
+        break;
     default:
         elf_file_hnd->machine_type = ORL_MACHINE_TYPE_NONE;
     }

@@ -65,6 +65,35 @@
 /* OWL_RELOC_TOC_OFFSET */      MIPS_RELOC( COFF_IMAGE_REL_MIPS_GPREL,      R_MIPS_GOT16,   0x0000ffff ) \
 /* OWL_RELOC_GLUE */            MIPS_RELOC( 0,                              R_MIPS_NONE,    0xffffffff )
 
+/*
+ * A32 notes:
+ *  - B, B<cond> and BL share the same 24-bit PC-relative field in bits 23-0,
+ *    so all four OWL branch/jump types carry the same mask.  (BLX immediate
+ *    also uses bits 23-0 for imm24, but bit 24 (H) selects the low target
+ *    bits, so it is not the same encoding; the ARM codegen does not emit it.)
+ *    The ARM codegen's EncodeCall() emits OWL_RELOC_JUMP_ABS (BL);
+ *    EncodeJump()/EncodeCond() emit OWL_RELOC_BRANCH_REL (B/B<cond>).
+ *    BRANCH_ABS and JUMP_REL are unused, but share the field.
+ *  - there is no hi/lo split of a 32-bit address in A32 (MOVW/MOVT take
+ *    imm4:imm12, which is not contiguous), so the ARM codegen emits no HALF_*
+ *    types; symbol addresses go through a literal pool plus OWL_RELOC_WORD.
+ */
+#define ARM_RELOCS                         /* coff                         elf                 mask */ \
+/* OWL_RELOC_ABSOLUTE */        ARM_RELOC( COFF_IMAGE_REL_ARM_ABSOLUTE,    R_ARM_NONE,     0xffffffff ) \
+/* OWL_RELOC_WORD */            ARM_RELOC( COFF_IMAGE_REL_ARM_ADDR32,      R_ARM_ABS32,    0xffffffff ) \
+/* OWL_RELOC_HALF_HI */         ARM_RELOC( 0,                              R_ARM_NONE,     0x0000ffff ) \
+/* OWL_RELOC_HALF_HA */         ARM_RELOC( 0,                              R_ARM_NONE,     0x0000ffff ) \
+/* OWL_RELOC_PAIR */            ARM_RELOC( COFF_IMAGE_REL_ARM_PAIR,        R_ARM_NONE,     0x00000000 ) \
+/* OWL_RELOC_HALF_LO */         ARM_RELOC( 0,                              R_ARM_NONE,     0x0000ffff ) \
+/* OWL_RELOC_BRANCH_REL */      ARM_RELOC( COFF_IMAGE_REL_ARM_BRANCH24,    R_ARM_JUMP24,   0x00ffffff ) \
+/* OWL_RELOC_BRANCH_ABS */      ARM_RELOC( COFF_IMAGE_REL_ARM_BRANCH24,    R_ARM_JUMP24,   0x00ffffff ) \
+/* OWL_RELOC_JUMP_REL */        ARM_RELOC( COFF_IMAGE_REL_ARM_BRANCH24,    R_ARM_JUMP24,   0x00ffffff ) \
+/* OWL_RELOC_JUMP_ABS */        ARM_RELOC( COFF_IMAGE_REL_ARM_BRANCH24,    R_ARM_CALL,     0x00ffffff ) \
+/* OWL_RELOC_SECTION_INDEX */   ARM_RELOC( COFF_IMAGE_REL_ARM_SECTION,     R_ARM_NONE,     0x0000ffff ) \
+/* OWL_RELOC_SECTION_OFFSET */  ARM_RELOC( COFF_IMAGE_REL_ARM_SECREL,      R_ARM_NONE,     0xffffffff ) \
+/* OWL_RELOC_TOC_OFFSET */      ARM_RELOC( 0,                              R_ARM_NONE,     0x0000ffff ) \
+/* OWL_RELOC_GLUE */            ARM_RELOC( 0,                              R_ARM_NONE,     0xffffffff )
+
 #define ALPHA_RELOCS                        /* coff                         elf                 mask */ \
 /* OWL_RELOC_ABSOLUTE */        ALPHA_RELOC( COFF_IMAGE_REL_ALPHA_ABSOLUTE, R_ALPHA_NONE,       0xffffffff ) \
 /* OWL_RELOC_WORD */            ALPHA_RELOC( COFF_IMAGE_REL_ALPHA_REFLONG,  R_ALPHA_REFLONG,    0xffffffff ) \
@@ -110,6 +139,12 @@ static uint_32 coffRelocTypesMIPS[] = {
     #undef MIPS_RELOC
 };
 
+static uint_32 coffRelocTypesARM[] = {
+    #define ARM_RELOC(coff,elf,mask)   coff,
+    ARM_RELOCS
+    #undef ARM_RELOC
+};
+
 static uint_32 coffRelocTypesAlpha[] = {
     #define ALPHA_RELOC(coff,elf,mask)  coff,
     ALPHA_RELOCS
@@ -132,6 +167,12 @@ static Elf32_Word elfRelocTypesMIPS[] = {
     #define MIPS_RELOC(coff,elf,mask)    elf,
     MIPS_RELOCS
     #undef MIPS_RELOC
+};
+
+static Elf32_Word elfRelocTypesARM[] = {
+    #define ARM_RELOC(coff,elf,mask)    elf,
+    ARM_RELOCS
+    #undef ARM_RELOC
 };
 
 // Someone should really make these up...
@@ -159,6 +200,9 @@ Elf32_Word OWLENTRY ElfRelocType( owl_reloc_type reloc_type, owl_cpu cpu ) {
     case OWL_CPU_MIPS:
         elf_relocs = elfRelocTypesMIPS;
         break;
+    case OWL_CPU_ARM:
+        elf_relocs = elfRelocTypesARM;
+        break;
     case OWL_CPU_ALPHA:
         elf_relocs = elfRelocTypesAlpha;
         break;
@@ -183,6 +227,9 @@ uint_32 OWLENTRY CoffRelocType( owl_reloc_type reloc_type, owl_cpu cpu ) {
     case OWL_CPU_MIPS:
         coff_relocs = coffRelocTypesMIPS;
         break;
+    case OWL_CPU_ARM:
+        coff_relocs = coffRelocTypesARM;
+        break;
     case OWL_CPU_ALPHA:
         coff_relocs = coffRelocTypesAlpha;
         break;
@@ -205,6 +252,12 @@ static unsigned mipsMasks[] = {
     #define MIPS_RELOC(coff,elf,mask)    mask,
     MIPS_RELOCS
     #undef MIPS_RELOC
+};
+
+static unsigned armMasks[] = {
+    #define ARM_RELOC(coff,elf,mask)    mask,
+    ARM_RELOCS
+    #undef ARM_RELOC
 };
 
 static unsigned alphaMasks[] = {
@@ -231,6 +284,9 @@ unsigned OWLENTRY OWLRelocBitMask( owl_file_handle file, owl_reloc_info *reloc )
     case OWL_CPU_MIPS:
         mask_array = mipsMasks;
         break;
+    case OWL_CPU_ARM:
+        mask_array = armMasks;
+        break;
     default:
         assert( 0 );
     }
@@ -244,7 +300,9 @@ owl_offset OWLENTRY OWLRelocTargetDisp( owl_section_handle section, owl_offset f
     owl_cpu     cpu;
 
     cpu = section->file->info->cpu;
-    if( cpu == OWL_CPU_ALPHA || cpu == OWL_CPU_X86 || cpu == OWL_CPU_MIPS ) {
+    if( cpu == OWL_CPU_ARM ) {
+        from += 8;  // A32 branches are based at the instruction address plus 8
+    } else if( cpu == OWL_CPU_ALPHA || cpu == OWL_CPU_X86 || cpu == OWL_CPU_MIPS ) {
         from += 4;  // Intel, Alpha and MIPS use updated PC
     } // PowerPC uses current PC
     if( cpu != OWL_CPU_X86 ) {    // no alignment restrictions for Intel
@@ -255,7 +313,7 @@ owl_offset OWLENTRY OWLRelocTargetDisp( owl_section_handle section, owl_offset f
     if( cpu == OWL_CPU_PPC || cpu == OWL_CPU_X86 ) {
         return( ret );
     }
-    return( ret >> 2 ); // Alpha and MIPS chop off the low two bits
+    return( ret >> 2 ); // Alpha, ARM and MIPS chop off the low two bits
 }
 
 uint_8 OWLENTRY OWLRelocIsRelative( owl_file_handle file, owl_reloc_info *reloc ) {

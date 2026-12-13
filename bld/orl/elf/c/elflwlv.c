@@ -449,6 +449,41 @@ static orl_reloc_type convertAlphaReloc( elf_reloc_type elf_type )
 }
 
 
+static orl_reloc_type convertARMReloc( elf_reloc_type elf_type )
+{
+    switch( elf_type ) {
+    case R_ARM_NONE:
+        return( ORL_RELOC_TYPE_ABSOLUTE );
+    case R_ARM_ABS16:
+        return( ORL_RELOC_TYPE_WORD_16 );
+    case R_ARM_ABS32:
+    case R_ARM_ABS32_NOI:
+        return( ORL_RELOC_TYPE_WORD_32 );
+    case R_ARM_REL32:
+    case R_ARM_REL32_NOI:
+        /* ELF computes S + A - P, without the implicit -4 of REL_32 */
+        return( ORL_RELOC_TYPE_REL_32_NOADJ );
+    case R_ARM_PC24:
+    case R_ARM_CALL:
+    case R_ARM_JUMP24:
+        /* A32 branch target; reported like other jump relocations */
+        return( ORL_RELOC_TYPE_JUMP );
+    default:
+        /*
+         * Relocations such as ABS8, MOVW/MOVT, PREL31, COPY, V4BX,
+         * TARGET1/TARGET2, the segment-base forms (BASE_ABS/BASE_PREL, whose
+         * B(S) term the generic types cannot express), the GOT/PLT/dynamic
+         * forms (GLOB_DAT, GOTOFF32, GOT_BREL, JUMP_SLOT, RELATIVE) and Thumb
+         * branch fixups use encodings (or dynamic-linker semantics) which the
+         * generic linker fixup types do not represent.  Report them as
+         * unsupported instead of applying a wrong relocation (wlink diagnoses
+         * ORL_RELOC_TYPE_NONE as a bad reloc type).
+         */
+        return( ORL_RELOC_TYPE_NONE );
+    }
+}
+
+
 orl_reloc_type ElfConvertRelocType( elf_file_handle elf_file_hnd, elf_reloc_type elf_type )
 {
     switch( elf_file_hnd->machine_type ) {
@@ -466,6 +501,9 @@ orl_reloc_type ElfConvertRelocType( elf_file_handle elf_file_hnd, elf_reloc_type
         return( convertMIPSReloc( elf_type ) );
     case ORL_MACHINE_TYPE_ALPHA:
         return( convertAlphaReloc( elf_type ) );
+    case ORL_MACHINE_TYPE_ARM:
+    case ORL_MACHINE_TYPE_ARMNT:
+        return( convertARMReloc( elf_type ) );
     default:
         assert( 0 );
     }
