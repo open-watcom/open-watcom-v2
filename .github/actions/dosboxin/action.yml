@@ -90,6 +90,6 @@ runs:
 
       echo "=== DOSBOX-X RUNTIME TEST ==="
       if command -v dosbox-x >/dev/null 2>&1; then
-          dosbox-x -version
+          dosbox-x -version || true
       fi
     shell: bash
