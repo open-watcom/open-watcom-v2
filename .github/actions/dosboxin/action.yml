@@ -241,6 +241,9 @@ runs:
               return response.read()
 
       def install(name, version):
+          bottle_version = version
+          formula_version = version.rsplit('-', 1)[0] if version.rsplit('-', 1)[-1].isdigit()
+      else version
           repository = 'homebrew/core/' + name
           token_url = ('https://ghcr.io/token?scope=repository:' + repository +
                        ':pull&service=ghcr.io')
@@ -289,12 +292,12 @@ runs:
           blob = read_url(base + 'blobs/' + digest, token)
           if 'sha256:' + hashlib.sha256(blob).hexdigest() != digest:
               raise RuntimeError(f'{name} {version}: SHA-256 mismatch')
-          keg = cellar / name / version
+          keg = cellar / name / formula_version
           with tarfile.open(fileobj=io.BytesIO(blob), mode='r:gz') as archive:
               members = archive.getmembers()
               for member in members:
                   parts = Path(member.name).parts
-                  if (parts != (name,) and parts[:2] != (name, version)) or '..' in parts or member.name.startswith('/'):
+                  if (parts != (name,) and parts[:2] != (name, formula_version)) or '..' in parts or member.name.startswith('/'):
                       raise RuntimeError(f'{name}: unsafe bottle path {member.name}')
                   if member.issym() or member.islnk():
                       target = member.linkname
