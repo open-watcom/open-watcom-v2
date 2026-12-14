@@ -368,6 +368,16 @@ runs:
       echo "=== INSTALLED FORMULAE AFTER INSTALLATION ==="
       brew list --versions || true
 
+      echo "=== FREETYPE LINKAGE ==="
+      otool -L "$executable" | grep -i freetype || true
+
+      echo "=== FREETYPE SYMBOL ==="
+      nm -gU /usr/local/opt/freetype/lib/libfreetype.dylib \
+          | grep _FT_Done_Face || true
+
+      echo "=== FREETYPE LIBRARY ==="
+      file /usr/local/opt/freetype/lib/libfreetype.dylib
+
       echo "=== DOSBOX-X RUNTIME TEST ==="
       if command -v dosbox-x >/dev/null 2>&1; then
         dosbox-x -version || true
