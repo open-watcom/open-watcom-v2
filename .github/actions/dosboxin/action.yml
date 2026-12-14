@@ -256,6 +256,28 @@ runs:
               print(f'Available platforms for {name} {version}:', flush=True)
               for entry in index.get('manifests', []):
                   print(entry.get('platform', {}), flush=True)
+              print(f'Available tags for {name}:', flush=True)
+              tags = []
+              last = None
+        
+              while True:
+                  url = base + 'tags/list?n=1000'
+                  if last:
+                      url += '&last=' + last
+        
+                  data = json.loads(read_url(url, token))
+                  page = data.get('tags', [])
+                  tags.extend(page)
+        
+                  if len(page) < 1000:
+                      break
+        
+                  last = page[-1]
+        
+              for tag in sorted(tags):
+                  if tag.startswith(version):
+                      print(tag, flush=True)
+        
               raise RuntimeError(f'{name} {version}: expected one Intel Sonoma bottle, found {len(matches)}')
           manifest = json.loads(read_url(base + 'manifests/' + matches[0]['digest'], token,
               'application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json'))
