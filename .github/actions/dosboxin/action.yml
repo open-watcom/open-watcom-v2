@@ -242,8 +242,7 @@ runs:
 
       def install(name, version):
           bottle_version = version
-          formula_version = version.rsplit('-', 1)[0] if version.rsplit('-', 1)[-1].isdigit()
-      else version
+          formula_version = version.rsplit('-', 1)[0] if version.rsplit('-', 1)[-1].isdigit() else version
           repository = 'homebrew/core/' + name
           token_url = ('https://ghcr.io/token?scope=repository:' + repository +
                        ':pull&service=ghcr.io')
