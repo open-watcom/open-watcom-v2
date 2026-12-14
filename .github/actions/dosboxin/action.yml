@@ -316,6 +316,67 @@ runs:
       for name, version in packages:
           install(name, version)
 
+      import subprocess
+        
+      def relocate(path):
+          result = subprocess.run(
+              ['otool', '-L', str(path)],
+              capture_output=True,
+              text=True
+          )
+          if result.returncode != 0:
+              return
+        
+          changed = False
+        
+          for line in result.stdout.splitlines()[1:]:
+              old = line.strip().split(' (', 1)[0]
+              new = old.replace('@@HOMEBREW_PREFIX@@', str(prefix))
+              new = new.replace('@@HOMEBREW_CELLAR@@', str(cellar))
+        
+              if old != new:
+                  subprocess.run(
+                      ['install_name_tool', '-change', old, new, str(path)],
+                      check=True
+                  )
+                 changed = True
+        
+          result = subprocess.run(
+              ['otool', '-D', str(path)],
+              capture_output=True,
+              text=True
+          )
+          if result.returncode == 0:
+              lines = result.stdout.splitlines()
+              if len(lines) > 1:
+                  old = lines[1].strip()
+                  new = old.replace('@@HOMEBREW_PREFIX@@', str(prefix))
+                  new = new.replace('@@HOMEBREW_CELLAR@@', str(cellar))
+        
+                  if old != new:
+                      subprocess.run(
+                          ['install_name_tool', '-id', new, str(path)],
+                          check=True
+                      )
+                      changed = True
+        
+          if changed:
+              subprocess.run(
+                  ['codesign', '--force', '--sign', '-', str(path)],
+                  check=True
+              )
+        
+      for name, version in packages:
+          formula_version = version
+          if version.rsplit('-', 1)[-1].isdigit():
+              formula_version = version.rsplit('-', 1)[0]
+        
+          keg = cellar / name / formula_version
+        
+          for path in keg.rglob('*'):
+              if path.is_file() and not path.is_symlink():
+                  relocate(path)
+
       sdl2 = opt / 'sdl2'
       if sdl2.is_symlink():
           sdl2.unlink()
