@@ -339,7 +339,7 @@ runs:
                       ['install_name_tool', '-change', old, new, str(path)],
                       check=True
                   )
-                 changed = True
+                  changed = True
         
           result = subprocess.run(
               ['otool', '-D', str(path)],
