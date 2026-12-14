@@ -253,6 +253,9 @@ runs:
                      and entry.get('platform', {}).get('architecture') == 'amd64'
                      and entry.get('platform', {}).get('os.version', '').startswith('macOS 14')]
           if len(matches) != 1:
+              print(f'Available platforms for {name} {version}:', flush=True)
+              for entry in index.get('manifests', []):
+                  print(entry.get('platform', {}), flush=True)
               raise RuntimeError(f'{name} {version}: expected one Intel Sonoma bottle, found {len(matches)}')
           manifest = json.loads(read_url(base + 'manifests/' + matches[0]['digest'], token,
               'application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json'))
