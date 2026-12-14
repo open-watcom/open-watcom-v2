@@ -82,8 +82,8 @@ static reloc_info AllocRelocInfo( void )
     return( reloclist );
 }
 
-static void *OS2PagedRelocInit( offset size, unsigned unitsize )
-/***************************************************************
+static void *PagedRelocInit( offset size, unsigned unitsize )
+/************************************************************
  * allocate simple array for all pages
  */
 {
@@ -96,24 +96,8 @@ static void *OS2PagedRelocInit( offset size, unsigned unitsize )
     return( mem );
 }
 
-static os2_reloc_header *OS2FlatRelocInit( offset size )
-/*******************************************************
- * initialize relocations for OS2 flat memory manager.
- */
-{
-    return( (os2_reloc_header *)OS2PagedRelocInit( size, sizeof( os2_reloc_header ) ) );
-}
-
-static reloc_info *PERelocInit( offset size )
-/********************************************
- * initialize relocations for PE executable format
- */
-{
-    return( (reloc_info *)OS2PagedRelocInit( size, sizeof( reloc_info ) ) );
-}
-
-static void DoWriteReloc( reloc_info *reloclist_head, const void *reloc, size_t size )
-/************************************************************************************/
+static void StoreRelocItem( reloc_info *reloclist_head, const void *reloc, size_t size )
+/**************************************************************************************/
 {
     reloc_info      reloclist;
     size_t          offset;
@@ -152,12 +136,12 @@ void WriteReloc( group_entry *group, offset off, void *reloc, size_t size )
 
         reloclist_array = group->g.reloclist_array;
         if( reloclist_array == NULL ) {
-           reloclist_array = PERelocInit( group->totalsize );
+           reloclist_array = PagedRelocInit( group->totalsize, sizeof( reloc_info ) );
            group->g.reloclist_array = reloclist_array;
         }
         idx = ( off - group->addr.off ) >> OSF_PAGE_SHIFT;
         reloclist_head = &reloclist_array[idx];
-        DoWriteReloc( reloclist_head, reloc, size );
+        StoreRelocItem( reloclist_head, reloc, size );
         group->section->relocs++;
         return;
     }
@@ -167,7 +151,7 @@ void WriteReloc( group_entry *group, offset off, void *reloc, size_t size )
 
         pagelist_array = group->g.pagelist_array;
         if( pagelist_array == NULL ) {
-            pagelist_array = OS2FlatRelocInit( group->totalsize );
+            pagelist_array = PagedRelocInit( group->totalsize, sizeof( os2_reloc_header ) );
             group->g.pagelist_array = pagelist_array;
         }
         idx = ( off - group->addr.off ) >> OSF_PAGE_SHIFT;
@@ -185,24 +169,24 @@ void WriteReloc( group_entry *group, offset off, void *reloc, size_t size )
             }
             break;
         }
-        DoWriteReloc( reloclist_head, reloc, size );
+        StoreRelocItem( reloclist_head, reloc, size );
         group->section->relocs++;
         return;
     }
     if( FmtData.type & MK_NE ) {
-        DoWriteReloc( &group->g.reloclist, reloc, size );
+        StoreRelocItem( &group->g.reloclist, reloc, size );
         group->section->relocs++;
         return;
     }
 #endif
 #ifdef _ELF
     if( FmtData.type & MK_ELF ) {
-        DoWriteReloc( &group->g.reloclist, reloc, size );
+        StoreRelocItem( &group->g.reloclist, reloc, size );
         group->section->relocs++;
         return;
     }
 #endif
-    DoWriteReloc( &group->section->reloclist, reloc, size );
+    StoreRelocItem( &group->section->reloclist, reloc, size );
     group->section->relocs++;
 }
 
@@ -210,13 +194,13 @@ void WriteReloc( group_entry *group, offset off, void *reloc, size_t size )
 void WriteQNXFloatReloc( qnx_reloc_item *item )
 /*********************************************/
 {
-    DoWriteReloc( &FloatFixups, item, sizeof( *item ) );
+    StoreRelocItem( &FloatFixups, item, sizeof( *item ) );
 }
 
 void WriteQNXLinearReloc( group_entry *group, qnx_linear_item *item )
 /*******************************************************************/
 {
-    DoWriteReloc( &group->g.reloclist, item, sizeof( *item ) );
+    StoreRelocItem( &group->g.reloclist, item, sizeof( *item ) );
 }
 #endif
 
