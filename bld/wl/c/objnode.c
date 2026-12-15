@@ -47,7 +47,7 @@
 
 
 #define NODE_ARRAY_SIZE 256
-#define MAX_NUM_NODES   128
+#define INIT_NUM_ARRAYS 128
 #define NEED_NEW_ARRAY( x ) (((x) & 0xFF) == 0)
 #define ARRAY_NUM( x )      ((x) >> 8 )
 #define ELEMENT_NUM( x )    ((x) & 0xFF)
@@ -56,7 +56,8 @@ typedef struct nodearray {
     unsigned    num;            // number of nodes inserted
     unsigned    elsize;         // size of individual element in array.
     unsigned    arraymax;       // the number of node arrays allocated - 1
-    char        *array[MAX_NUM_NODES];   // the array.
+    unsigned    arraysize;      // the number of entries in array
+    char        **array;        // the array.
 } nodearray;
 
 nodearray_handle    ExtNodes;   // ptr to obj file import list
@@ -73,6 +74,8 @@ static void *MakeArray( unsigned size )
     nodes->num = 0;
     nodes->elsize = size;
     nodes->arraymax = 0;
+    nodes->arraysize = INIT_NUM_ARRAYS;
+    nodes->array = MemAllocSafe( INIT_NUM_ARRAYS * sizeof( char * ) );
     size *= NODE_ARRAY_SIZE;
     nodes->array[0] = MemAllocSafe( size );
     memset( nodes->array[0], 0, size );
@@ -97,6 +100,7 @@ static void BurnNodeArray( nodearray_handle list )
     for( index = 0; index <= list->arraymax; index++ ) {
         MemFree( list->array[index] );
     }
+    MemFree( list->array );
     MemFree( list );
 }
 
@@ -122,6 +126,10 @@ static void AllocNewArray( nodearray_handle list )
     unsigned    size;
 
     list->arraymax++;
+    if( list->arraymax >= list->arraysize ) {
+        list->arraysize *= 2;
+        list->array = MemReallocSafe( list->array, list->arraysize * sizeof( char * ) );
+    }
     size = list->elsize * NODE_ARRAY_SIZE;
     list->array[list->arraymax] = MemAllocSafe( size );
     memset( list->array[list->arraymax], 0, size );
