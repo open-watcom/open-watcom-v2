@@ -24,9 +24,11 @@ set PROJDIR=<CWD>
     <CCCMD> linux386/sb.exe                             "<OWRELROOT>/binl/sb"
     <CCCMD> linux386/sc.exe                             "<OWRELROOT>/binl/sc"
     <CCCMD> linux386/ss.exe                             "<OWRELROOT>/binl/ss"
+    <CCCMD> linux386/sver.exe                           "<OWRELROOT>/binl/sver"
     <CCCMD> linuxx64/sb.exe                             "<OWRELROOT>/binl64/sb"
     <CCCMD> linuxx64/sc.exe                             "<OWRELROOT>/binl64/sc"
     <CCCMD> linuxx64/ss.exe                             "<OWRELROOT>/binl64/ss"
+    <CCCMD> linuxx64/sver.exe                           "<OWRELROOT>/binl64/sver"
     <CCCMD> os2386/*.exe                                "<OWRELROOT>/binp/"
 
 [ BLOCK . . ]
