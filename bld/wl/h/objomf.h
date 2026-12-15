@@ -31,7 +31,7 @@
 ****************************************************************************/
 
 
-extern list_of_names    *FindName( unsigned_16 );
+extern list_of_names    *FindLName( omf_name_index );
 extern unsigned_16      GetIdx( void );
 extern void             SkipIdx( void );
 extern unsigned long    OMFPass1( void );

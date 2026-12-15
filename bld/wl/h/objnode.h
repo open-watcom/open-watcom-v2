@@ -33,8 +33,12 @@
 
 typedef struct nodearray        *nodearray_handle;
 
+typedef unsigned_16             omf_name_index;
+typedef unsigned                name_node_index;
+
 extern void             InitNodes( void );
 extern void             *FindNode( nodearray_handle , unsigned );
+extern list_of_names    *GetNameNode( name_node_index );
 extern unsigned         GetNumNodes( nodearray_handle );
 extern void             *AllocNode( nodearray_handle );
 extern void             *AllocNodeIdx( nodearray_handle, unsigned );

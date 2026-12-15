@@ -116,6 +116,12 @@ void *FindNode( nodearray_handle list, unsigned index )
     return( list->array[ARRAY_NUM( index )] + ELEMENT_NUM( index ) * list->elsize );
 }
 
+list_of_names *GetNameNode( name_node_index index )
+/************************************************/
+{
+    return( *((list_of_names **)FindNode( NameNodes, index )) );
+}
+
 static void AllocNewArray( nodearray_handle list )
 /************************************************/
 {
