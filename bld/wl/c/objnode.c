@@ -46,113 +46,96 @@
 #include "objnode.h"
 
 
-#define NODE_ARRAY_SIZE 256
-#define MAX_NUM_NODES   128
-#define NEED_NEW_ARRAY( x ) (((x) & 0xFF) == 0)
-#define ARRAY_NUM( x )      ((x) >> 8 )
-#define ELEMENT_NUM( x )    ((x) & 0xFF)
+#define GRP_NODES_INITIAL      256
+#define GRP_NODES_INCREMENT    256
+#define SEG_NODES_INITIAL      256
+#define SEG_NODES_INCREMENT    256
+#define EXT_NODES_INITIAL      256
+#define EXT_NODES_INCREMENT    256
+#define NAME_NODES_INITIAL     256
+#define NAME_NODES_INCREMENT   256
 
-typedef struct nodearray {
-    node_index  num;            // number of nodes inserted
-    unsigned    elsize;         // size of individual element in array.
-    unsigned    arraymax;       // the number of node arrays allocated - 1
-    char        *array[MAX_NUM_NODES];   // the array.
-} nodearray;
+typedef bool fn3( void *, void * );
 
-nodearray_handle    ExtNodes;   // ptr to obj file import list
-nodearray_handle    SegNodes;   // ptr to obj file segment list
-nodearray_handle    GrpNodes;   // ptr to obj file group list
-nodearray_handle    NameNodes;  // ptr to obj file lname list
+nodearray           ExtNodes;   // obj file import list
+nodearray           SegNodes;   // obj file segment list
+nodearray           GrpNodes;   // obj file group list
+nodearray           NameNodes;  // obj file lname list
 
-static void *MakeArray( unsigned size )
-/*************************************/
+static void InitNodeArray( nodearray *nodes, size_t size, node_index initial, node_index increment )
+/**************************************************************************************************/
 {
-    nodearray_handle    nodes;
-
-    nodes = MemAllocSafe( sizeof( nodearray ) );
     nodes->num = 0;
+    nodes->capacity = initial;
+    nodes->increment = increment;
     nodes->elsize = size;
-    nodes->arraymax = 0;
-    size *= NODE_ARRAY_SIZE;
-    nodes->array[0] = MemAllocSafe( size );
-    memset( nodes->array[0], 0, size );
-    return( nodes );
+    size *= nodes->capacity;
+    nodes->array = MemAllocSafe( size );
+    memset( nodes->array, 0, size );
 }
 
 void InitNodes( void )
-/***************************/
-// initialize the node array structures.
+/*********************
+ * nitialize the node array structures.
+ */
 {
-    GrpNodes = MakeArray( sizeof( grpnode ) );
-    SegNodes = MakeArray( sizeof( segnode ) );
-    ExtNodes = MakeArray( sizeof( extnode ) );
-    NameNodes = MakeArray( sizeof( list_of_names * ) );
+    InitNodeArray( &GrpNodes,  sizeof( grpnode ), GRP_NODES_INITIAL, GRP_NODES_INCREMENT );
+    InitNodeArray( &SegNodes,  sizeof( segnode ), SEG_NODES_INITIAL, SEG_NODES_INCREMENT );
+    InitNodeArray( &ExtNodes,  sizeof( extnode ), EXT_NODES_INITIAL, EXT_NODES_INCREMENT );
+    InitNodeArray( &NameNodes,  sizeof( list_of_names * ), NAME_NODES_INITIAL, NAME_NODES_INCREMENT );
 }
 
-static void BurnNodeArray( nodearray_handle list )
-/************************************************/
+static void BurnNodeArray( nodearray *list )
+/******************************************/
 {
-    unsigned    index;
-
-    for( index = 0; index <= list->arraymax; index++ ) {
-        MemFree( list->array[index] );
-    }
-    MemFree( list );
+    MemFree( list->array );
+    memset( list, 0, sizeof( *list ) );
 }
 
 void BurnNodes( void )
-/***************************/
+/********************/
 {
-    BurnNodeArray( GrpNodes );
-    BurnNodeArray( SegNodes );
-    BurnNodeArray( ExtNodes );
-    BurnNodeArray( NameNodes );
+    BurnNodeArray( &GrpNodes );
+    BurnNodeArray( &SegNodes );
+    BurnNodeArray( &ExtNodes );
+    BurnNodeArray( &NameNodes );
 }
 
-void *FindNode( nodearray_handle list, node_index index )
-/*****************************************************/
+static void GrowNodeArray( nodearray *list, node_index needed )
+/*************************************************************/
 {
-    index--;            // index is base 1
-    return( list->array[ARRAY_NUM( index )] + ELEMENT_NUM( index ) * list->elsize );
+    node_index  capacity;
+    size_t      old_size;
+    size_t      new_size;
+
+    capacity = list->capacity + ( ( needed - list->capacity - 1 ) / list->increment + 1 ) * list->increment;
+    old_size = (size_t)list->capacity * list->elsize;
+    new_size = (size_t)capacity * list->elsize;
+    list->array = MemReallocSafe( list->array, new_size );
+    memset( list->array + old_size, 0, new_size - old_size );
+    list->capacity = capacity;
 }
 
-list_of_names *GetNameNode( node_index index )
-/************************************************/
+node_index AllocNode( nodearray *list )
+/*************************************/
 {
-    return( *((list_of_names **)FindNode( NameNodes, index )) );
-}
-
-static void AllocNewArray( nodearray_handle list )
-/************************************************/
-{
-    unsigned    size;
-
-    list->arraymax++;
-    size = list->elsize * NODE_ARRAY_SIZE;
-    list->array[list->arraymax] = MemAllocSafe( size );
-    memset( list->array[list->arraymax], 0, size );
-}
-
-void *AllocNode( nodearray_handle list )
-/**************************************/
-{
-    if( ARRAY_NUM( list->num ) > list->arraymax ) {
-        AllocNewArray( list );
+    if( list->num == list->capacity ) {
+        GrowNodeArray( list, list->num + 1 );
     }
     list->num++;
-    return( FindNode( list, list->num ) );
+    return( list->num );
 }
 
-void *AllocNodeIdx( nodearray_handle list, node_index index )
-/*********************************************************/
+node_index AllocNodeIdx( nodearray *list, node_index index )
+/**********************************************************/
 {
     if( list->num < index ) {
-        list->num = index;
-        while( ARRAY_NUM( index - 1 ) > list->arraymax ) {
-            AllocNewArray( list );
+        if( index > list->capacity ) {
+            GrowNodeArray( list, index );
         }
+        list->num = index;
     }
-    return( FindNode( list, index ) );
+    return( index );
 }
 
 mod_entry *NewModEntry( void )
@@ -171,72 +154,61 @@ mod_entry *NewModEntry( void )
 }
 
 void FreeModEntry( mod_entry *mod )
-/****************************************/
+/*********************************/
 {
     CarveFree( CarveModEntry, mod );
 }
 
-void FreeNodes( nodearray_handle nodes )
-/**************************************/
+void FreeNodes( nodearray *nodes )
+/********************************/
 {
-    unsigned    index;
-
-    for( index = 0; index <= nodes->arraymax; index++ ) {
-        memset( nodes->array[index], 0, nodes->elsize * NODE_ARRAY_SIZE );
-    }
+    memset( nodes->array, 0, (size_t)nodes->capacity * nodes->elsize );
     nodes->num = 0;
 }
 
-static void ReleaseNamelist( void *node, void *dummy )
-/****************************************************/
+static void ReleaseNamelist( void *node, void *cookie )
+/*****************************************************/
 {
-    /* unused parameters */ (void)dummy;
+    /* unused parameters */ (void)cookie;
 
     MemFree( *((void **)node) );
 }
 
-static void IterateNodeArray( char *narray, void (*fn)(void *, void *),
-                              unsigned elsize, int limit, void *cookie )
-/**********************************************************************/
+void IterateNodelist( nodearray *list, fn1 *fn, void *cookie )
+/************************************************************/
 {
-    int index;
+    node_index  index;
 
-    for( index = 0; index < limit; index++ ) {
-        fn( narray, cookie );
-        narray += elsize;
+    for( index = 1; index <= list->num; index++ ) {
+        fn( list->array + ( (size_t)( index - 1 ) * list->elsize ), cookie );
     }
 }
 
-void IterateNodelist( nodearray_handle list, void (*fn)(void *, void *),
-                             void *cookie )
-/***********************************************************************/
+void IterateNodeIndices( nodearray *list, fn2 *fn, void *cookie )
+/***************************************************************/
 {
-    int index;
-    int limit;
+    node_index  index;
 
-    if( list->num == 0 )
-        return;
-    limit = ARRAY_NUM( list->num );
-    for( index = 0; index < limit; index++ ) {
-        IterateNodeArray( list->array[index], fn, list->elsize, NODE_ARRAY_SIZE, cookie );
+    for( index = 1; index <= list->num; index++ ) {
+        fn( index, cookie );
     }
-    IterateNodeArray( list->array[limit], fn, list->elsize, ELEMENT_NUM( list->num ), cookie );
 }
 
 void ReleaseNames( void )
-/******************************/
-/* Free list of names. */
+/************************
+ * Free list of names.
+ */
 {
-    IterateNodelist( NameNodes, ReleaseNamelist, NULL );
-    FreeNodes( NameNodes );
+    IterateNodelist( &NameNodes, ReleaseNamelist, NULL );
+    FreeNodes( &NameNodes );
 }
 
-static void CollapseLazy( void *node, void *dummy )
-/*************************************************/
+static void CollapseLazy( void *node, void *cookie )
+/**************************************************/
 {
     extnode     *curr;
 
-    /* unused parameters */ (void)dummy;
+    /* unused parameters */ (void)cookie;
 
     curr = node;
     if( IS_SYM_A_REF( curr->entry ) && !curr->isweak ) {
@@ -250,42 +222,22 @@ static void CollapseLazy( void *node, void *dummy )
 }
 
 void CollapseLazyExtdefs( void )
-/*************************************/
+/******************************/
 {
-    IterateNodelist( ExtNodes, CollapseLazy, NULL );
+    IterateNodelist( &ExtNodes, CollapseLazy, NULL );
 }
 
-static void *ListFindValue( char *node, unsigned limit, unsigned elsize,
-                             void *target, bool (*compare_fn)(void *, void *) )
-/*****************************************************************************/
+static node_index IterateFindIndex( nodearray *list, void *target, fn3 *fn )
+/**************************************************************************/
 {
-    unsigned            index;
+    node_index  index;
 
-    for( index = 0; index < limit; index++ ) {
-        if( compare_fn( node, target ) )
-            return( node );
-        node += elsize;
-    }
-    return( NULL );
-}
-
-static void *IterateFindValue( nodearray_handle list, void *target, bool (*fn)(void *, void *) )
-/**********************************************************************************************/
-{
-    unsigned    index;
-    void        *retval;
-    unsigned    limit;
-
-    if( list->num == 0 )
-        return( NULL );
-    limit = ARRAY_NUM( list->num );
-    for( index = 0; index < limit; index++ ) {
-        retval = ListFindValue( list->array[index], NODE_ARRAY_SIZE, list->elsize, target, fn );
-        if( retval ) {
-            return( retval );
+    for( index = 1; index <= list->num; index++ ) {
+        if( fn( list->array + ( (size_t)( index - 1 ) * list->elsize ), target ) ) {
+            return( index );
         }
     }
-    return( ListFindValue( list->array[limit], ELEMENT_NUM( list->num ), list->elsize, target, fn ) );
+    return( INVALID_NODE_INDEX );
 }
 
 static bool DoesExtHandleMatch( void *curr, void *target )
@@ -294,10 +246,10 @@ static bool DoesExtHandleMatch( void *curr, void *target )
     return( ((extnode *)curr)->handle == target );
 }
 
-extnode *FindExtHandle( orl_symbol_handle sym_handle )
-/****************************************************/
+node_index FindExtHandle( orl_symbol_handle sym_handle )
+/******************************************************/
 {
-    return( (extnode *)IterateFindValue( ExtNodes, (void *)sym_handle, DoesExtHandleMatch ) );
+    return( IterateFindIndex( &ExtNodes, (void *)sym_handle, DoesExtHandleMatch ) );
 }
 
 segdata *AllocSegData( void )
@@ -330,9 +282,8 @@ list_of_names *MakeListName( char *name, size_t len )
 }
 
 unsigned long BadObjFormat( void )
-/***************************************/
+/********************************/
 {
     LnkMsg( FTL+MSG_BAD_OBJECT, "s", CurrMod->u1.source->infile->name );
     return( 0 );
 }
-

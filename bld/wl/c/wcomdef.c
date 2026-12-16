@@ -201,6 +201,7 @@ void ProcComdef( bool isstatic )
     unsigned_32         size;
     symbol *            sym;
     extnode *           ext;
+    node_index          extidx;
     sym_flags           symop;
 
     bits = COMDEF_bits();
@@ -220,7 +221,8 @@ void ProcComdef( bool isstatic )
         }
         sym = SymOp( symop, sym_name, sym_len );
         sym = MakeCommunalSym( sym, size, kind == COMDEF_FAR, bits );
-        ext = AllocNode( ExtNodes );
+        extidx = AllocNode( &ExtNodes );
+        ext = &EXT_NODE( extidx );
         ext->entry = sym;
         ext->ovlref = 0;
     }
@@ -235,7 +237,7 @@ void ProcLinsym( void )
     size_t              sym_len;
 
     ObjBuff++;          /* skip flags */
-    symname = FindLName( GetIdx() );
+    symname = NAME_NODE( GetIdx() );
     sym_len = strlen( symname->name );
     sym = SymOp( ST_FIND | ST_STATIC, symname->name, sym_len );
     if( sym == NULL )
@@ -452,7 +454,7 @@ void ProcComdat( void )
         SkipIdx();                              /* get public base */
         segidx = GetIdx();
         if( segidx != 0 ) {
-            snode = (segnode *)FindNode( SegNodes, segidx );
+            snode = &SEG_NODE( segidx );
             if( usealign ) {
                 align = snode->entry->align;
             }
@@ -465,7 +467,7 @@ void ProcComdat( void )
         return;
     }
     piece = AllocCDatPiece();
-    symname = FindLName( GetIdx() );
+    symname = NAME_NODE( GetIdx() );
     namelen = strlen( symname->name );
     symop = ST_COMDAT;
     if( flags & CDAT_STATIC ) {

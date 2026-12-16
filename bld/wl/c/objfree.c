@@ -218,9 +218,9 @@ void FreeSegFlags( seg_flags_struct *curr )
 void FreeObjInfo( void )
 /*****************************/
 {
-    FreeNodes( ExtNodes );
-    FreeNodes( SegNodes );
-    FreeNodes( GrpNodes );
+    FreeNodes( &ExtNodes );
+    FreeNodes( &SegNodes );
+    FreeNodes( &GrpNodes );
 }
 
 static void FreeAGroup( group_entry *group )

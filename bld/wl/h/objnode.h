@@ -31,35 +31,47 @@
 ****************************************************************************/
 
 
-typedef struct nodearray        *nodearray_handle;
+#define INVALID_NODE_INDEX      ((node_index)-1)
 
 typedef unsigned                node_index;
 
-#define INVALID_NODE_INDEX      ((node_index)-1)
+typedef struct nodearray {
+    node_index  num;            // highest allocated (1-based) index
+    node_index  capacity;       // number of elements allocated
+    node_index  increment;      // number of elements added when growing
+    size_t      elsize;         // size of an individual element
+    char        *array;         // contiguous array of elements
+} nodearray;
+
+typedef void fn1( void *, void * );
+typedef void fn2( node_index index, void *cookie );
 
 typedef unsigned_16             omf_name_index;
 
 extern void             InitNodes( void );
-extern void             *FindNode( nodearray_handle, node_index );
-extern list_of_names    *GetNameNode( node_index );
-extern node_index       GetNumNodes( nodearray_handle );
-extern void             *AllocNode( nodearray_handle );
-extern void             *AllocNodeIdx( nodearray_handle, node_index );
+extern node_index       AllocNode( nodearray * );
+extern node_index       AllocNodeIdx( nodearray *, node_index );
 extern mod_entry        *NewModEntry( void );
 extern void             FreeModEntry( mod_entry * );
-extern void             FreeNodes( nodearray_handle );
-extern void             IterateNodelist( nodearray_handle, void (*)(void *,void *), void *);
+extern void             FreeNodes( nodearray * );
+extern void             IterateNodelist( nodearray *, fn1 *, void *);
+extern void             IterateNodeIndices( nodearray *, fn2 *, void *);
 extern void             BurnNodes( void );
 extern void             ReleaseNames( void );
 extern void             CollapseLazyExtdefs( void );
 extern segnode          *FindSegdata( seg_leader * );
-extern extnode          *FindExtHandle( orl_symbol_handle );
+extern node_index       FindExtHandle( orl_symbol_handle );
 extern segdata          *AllocSegData( void );
 extern void             FreeSegData( void * );
 extern list_of_names    *MakeListName( char *, size_t );
 extern unsigned long    BadObjFormat( void );
 
-extern nodearray_handle ExtNodes;           // ptr to obj file import list
-extern nodearray_handle SegNodes;           // ptr to obj file segment list
-extern nodearray_handle GrpNodes;           // ptr to obj file group list
-extern nodearray_handle NameNodes;          // ptr to obj file lname list
+extern nodearray         ExtNodes;          // obj file import list
+extern nodearray         SegNodes;          // obj file segment list
+extern nodearray         GrpNodes;          // obj file group list
+extern nodearray         NameNodes;         // obj file lname list
+
+#define NAME_NODE( index )      (((list_of_names **)NameNodes.array)[(index) - 1])
+#define EXT_NODE( index )       (((extnode *)ExtNodes.array)[(index) - 1])
+#define SEG_NODE( index )       (((segnode *)SegNodes.array)[(index) - 1])
+#define GRP_NODE( index )       (((grpnode *)GrpNodes.array)[(index) - 1])
