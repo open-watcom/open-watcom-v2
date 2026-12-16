@@ -53,7 +53,7 @@
 #define ELEMENT_NUM( x )    ((x) & 0xFF)
 
 typedef struct nodearray {
-    unsigned    num;            // number of nodes inserted
+    node_index  num;            // number of nodes inserted
     unsigned    elsize;         // size of individual element in array.
     unsigned    arraymax;       // the number of node arrays allocated - 1
     char        *array[MAX_NUM_NODES];   // the array.
@@ -109,14 +109,14 @@ void BurnNodes( void )
     BurnNodeArray( NameNodes );
 }
 
-void *FindNode( nodearray_handle list, unsigned index )
+void *FindNode( nodearray_handle list, node_index index )
 /*****************************************************/
 {
     index--;            // index is base 1
     return( list->array[ARRAY_NUM( index )] + ELEMENT_NUM( index ) * list->elsize );
 }
 
-list_of_names *GetNameNode( name_node_index index )
+list_of_names *GetNameNode( node_index index )
 /************************************************/
 {
     return( *((list_of_names **)FindNode( NameNodes, index )) );
@@ -143,7 +143,7 @@ void *AllocNode( nodearray_handle list )
     return( FindNode( list, list->num ) );
 }
 
-void *AllocNodeIdx( nodearray_handle list, unsigned index )
+void *AllocNodeIdx( nodearray_handle list, node_index index )
 /*********************************************************/
 {
     if( list->num < index ) {

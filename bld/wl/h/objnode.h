@@ -2,7 +2,7 @@
 *
 *                            Open Watcom Project
 *
-* Copyright (c) 2025      The Open Watcom Contributors. All Rights Reserved.
+* Copyright (c) 2025-2026 The Open Watcom Contributors. All Rights Reserved.
 *    Portions Copyright (c) 1983-2002 Sybase, Inc. All Rights Reserved.
 *
 *  ========================================================================
@@ -33,15 +33,18 @@
 
 typedef struct nodearray        *nodearray_handle;
 
+typedef unsigned                node_index;
+
+#define INVALID_NODE_INDEX      ((node_index)-1)
+
 typedef unsigned_16             omf_name_index;
-typedef unsigned                name_node_index;
 
 extern void             InitNodes( void );
-extern void             *FindNode( nodearray_handle , unsigned );
-extern list_of_names    *GetNameNode( name_node_index );
-extern unsigned         GetNumNodes( nodearray_handle );
+extern void             *FindNode( nodearray_handle, node_index );
+extern list_of_names    *GetNameNode( node_index );
+extern node_index       GetNumNodes( nodearray_handle );
 extern void             *AllocNode( nodearray_handle );
-extern void             *AllocNodeIdx( nodearray_handle, unsigned );
+extern void             *AllocNodeIdx( nodearray_handle, node_index );
 extern mod_entry        *NewModEntry( void );
 extern void             FreeModEntry( mod_entry * );
 extern void             FreeNodes( nodearray_handle );

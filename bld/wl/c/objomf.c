@@ -697,12 +697,12 @@ void SkipIdx( void )
     }
 }
 
-unsigned_16 GetIdx( void )
+omf_name_index GetIdx( void )
 /*************************
  * Get an index.
  */
 {
-    unsigned_16 index;
+    omf_name_index index;
 
     index = *ObjBuff++;
     if( index & IS_2_BYTES ) {
@@ -711,13 +711,10 @@ unsigned_16 GetIdx( void )
     return( index );
 }
 
-list_of_names *FindLName( omf_name_index index )
-/**********************************************
- * OMF LNAMES and NameNodes use independent index spaces.
- * Their indices currently have identical values.
- */
+list_of_names *FindLName( node_index index )
+/******************************************/
 {
-    return( GetNameNode( (name_node_index)index ) );
+    return( GetNameNode( index ) );
 }
 
 static void ProcLinnum( void )
