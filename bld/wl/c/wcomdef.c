@@ -235,7 +235,7 @@ void ProcLinsym( void )
     size_t              sym_len;
 
     ObjBuff++;          /* skip flags */
-    symname = FindName( GetIdx() );
+    symname = FindLName( GetIdx() );
     sym_len = strlen( symname->name );
     sym = SymOp( ST_FIND | ST_STATIC, symname->name, sym_len );
     if( sym == NULL )
@@ -465,7 +465,7 @@ void ProcComdat( void )
         return;
     }
     piece = AllocCDatPiece();
-    symname = FindName( GetIdx() );
+    symname = FindLName( GetIdx() );
     namelen = strlen( symname->name );
     symop = ST_COMDAT;
     if( flags & CDAT_STATIC ) {

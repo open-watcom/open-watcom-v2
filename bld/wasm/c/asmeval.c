@@ -413,6 +413,8 @@ static bool get_operand( expr_list *new, token_buffer *tokbuf, token_idx *start,
         new->label = i;
         break;
     default:
+        if( error_msg )
+            AsmError( OPERAND_EXPECTED );
         new->type = EXPR_UNDEF;
         return( RC_ERROR );
     }

@@ -15,14 +15,218 @@ runs:
         fi
       done
     shell: bash
+
   - if: runner.os == 'macOS'
-    name: Install DOSBox-X (v2025.12.01)
+    name: Prepare DOSBox-X formula (v2025.12.01)
     run: |
       brew tap-new local/custom --no-git
       cp ci/dosbox-x.rb "$(brew --repository local/custom)/Formula/dosbox-x.rb"
       brew trust --formula local/custom/dosbox-x
-      brew install local/custom/dosbox-x
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
       HOMEBREW_NO_ENV_HINTS: 1
+    shell: bash
+
+  - if: runner.os == 'macOS' && runner.arch == 'X64'
+    name: Install DOSBox-X (v2025.12.01) using Intel bottles
+    run: |
+      set -euo pipefail
+
+      prefix=/usr/local
+      cellar="$prefix/Cellar"
+      opt="$prefix/opt"
+      tempdir="$(mktemp -d)"
+      trap 'rm -rf "$tempdir"' EXIT
+
+      packages=(
+        'libogg 1.3.6'
+        'flac 1.5.0'
+        'mpg123 1.33.6'
+        'lame 4.0'
+        'libvorbis 1.3.7-1'
+        'opus 1.6.1'
+        'libsndfile 1.2.2_1'
+        'portaudio 19.7.0-1'
+        'fluid-synth 2.5.7'
+        'libslirp 4.9.3'
+        'sdl3 3.4.14'
+        'sdl2-compat 2.32.70'
+        'dosbox-x 2025.12.01'
+      )
+
+      formula_version() {
+        local version="$1"
+        local suffix="${version##*-}"
+        if [[ "$version" == *-* && "$suffix" =~ ^[0-9]+$ ]]; then
+          version="${version%-*}"
+        fi
+        printf '%s\n' "$version"
+      }
+
+      install_bottle() {
+        local name="$1" version="$2" formula keg link repository base token digest count
+        local archive="$tempdir/bottle.tar.gz"
+        local entry path target
+
+        formula="$(formula_version "$version")"
+        repository="homebrew/core/$name"
+        base="https://ghcr.io/v2/$repository"
+        token="$(curl -fsSL --max-time 90 \
+          "https://ghcr.io/token?scope=repository:$repository:pull&service=ghcr.io" | jq -er '.token')"
+
+        curl -fsSL --max-time 90 -H "Authorization: Bearer $token" \
+          -H 'Accept: application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json' \
+          "$base/manifests/$version" -o "$tempdir/index.json"
+
+        count="$(jq '[.manifests[] | select(.platform.os == "darwin" and .platform.architecture == "amd64" and (.platform["os.version"] | startswith("macOS 14")))] | length' "$tempdir/index.json")"
+        if [ "$count" -ne 1 ]; then
+          echo "Available platforms for $name $version:"
+          jq -c '.manifests[].platform' "$tempdir/index.json"
+          echo "Available tags for $name:"
+          curl -fsSL --max-time 90 -H "Authorization: Bearer $token" \
+            "$base/tags/list?n=1000" | jq -r --arg version "$version" '.tags[] | select(startswith($version))'
+          echo "$name $version: expected one Intel Sonoma bottle, found $count" >&2
+          return 1
+        fi
+        digest="$(jq -r '.manifests[] | select(.platform.os == "darwin" and .platform.architecture == "amd64" and (.platform["os.version"] | startswith("macOS 14"))) | .digest' "$tempdir/index.json")"
+
+        curl -fsSL --max-time 90 -H "Authorization: Bearer $token" \
+          -H 'Accept: application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json' \
+          "$base/manifests/$digest" -o "$tempdir/manifest.json"
+        count="$(jq '[.layers[] | select(.mediaType == "application/vnd.oci.image.layer.v1.tar+gzip")] | length' "$tempdir/manifest.json")"
+        if [ "$count" -ne 1 ]; then
+          echo "$name $version: unexpected bottle layer count" >&2
+          return 1
+        fi
+        digest="$(jq -r '.layers[] | select(.mediaType == "application/vnd.oci.image.layer.v1.tar+gzip") | .digest' "$tempdir/manifest.json")"
+        curl -fsSL --max-time 90 -H "Authorization: Bearer $token" \
+          "$base/blobs/$digest" -o "$archive"
+        if [ "sha256:$(shasum -a 256 "$archive" | awk '{print $1}')" != "$digest" ]; then
+          echo "$name $version: SHA-256 mismatch" >&2
+          return 1
+        fi
+
+        tar -tzf "$archive" > "$tempdir/entries.txt"
+        while IFS= read -r entry; do
+          case "$entry" in
+            "$name"|"$name/"|"$name/$formula"|"$name/$formula/"|"$name/$formula/"*) ;;
+            *) echo "$name: unsafe bottle path $entry" >&2; return 1 ;;
+          esac
+          case "/$entry/" in
+            *'/../'*|*'/./'*) echo "$name: unsafe bottle path $entry" >&2; return 1 ;;
+          esac
+        done < "$tempdir/entries.txt"
+
+        # Reject links with absolute or parent-relative targets before extraction.
+        tar -tvzf "$archive" > "$tempdir/details.txt"
+        while IFS= read -r entry; do
+          case "$entry" in
+            *' -> '*) target="${entry##* -> }" ;;
+            *' link to '*) target="${entry##* link to }" ;;
+            *) continue ;;
+          esac
+          case "$target" in
+            /*|../*|*/../*|*/..) echo "$name: unsafe bottle link $target" >&2; return 1 ;;
+          esac
+        done < "$tempdir/details.txt"
+
+        tar -xzf "$archive" -C "$cellar"
+        keg="$cellar/$name/$formula"
+        if [ ! -d "$keg" ]; then
+          echo "$name $version: missing extracted keg" >&2
+          return 1
+        fi
+        link="$opt/$name"
+        if [ -L "$link" ]; then
+          rm "$link"
+        elif [ -e "$link" ]; then
+          echo "Refusing to replace $link" >&2
+          return 1
+        fi
+        ln -s "$keg" "$link"
+        echo "Installed Intel Sonoma bottle: $name $version"
+      }
+
+      relocate() {
+        local path="$1" old new changed=0
+        local dependencies="$tempdir/dependencies.txt"
+        local identifier="$tempdir/identifier.txt"
+
+        if ! otool -L "$path" > "$dependencies" 2>/dev/null; then
+          return 0
+        fi
+        while IFS= read -r old; do
+          new="${old//@@HOMEBREW_PREFIX@@/$prefix}"
+          new="${new//@@HOMEBREW_CELLAR@@/$cellar}"
+          if [ "$old" != "$new" ]; then
+            install_name_tool -change "$old" "$new" "$path"
+            changed=1
+          fi
+        done < <(sed '1d' "$dependencies" | sed -E 's/^[[:space:]]*//; s/ \(.*$//')
+
+        if otool -D "$path" > "$identifier" 2>/dev/null; then
+          old="$(sed -n '2p' "$identifier")"
+          new="${old//@@HOMEBREW_PREFIX@@/$prefix}"
+          new="${new//@@HOMEBREW_CELLAR@@/$cellar}"
+          if [ -n "$old" ] && [ "$old" != "$new" ]; then
+            install_name_tool -id "$new" "$path"
+            changed=1
+          fi
+        fi
+        if [ "$changed" -eq 1 ]; then
+          codesign --force --sign - "$path"
+        fi
+      }
+
+      for package in "${packages[@]}"; do
+        read -r name version <<< "$package"
+        install_bottle "$name" "$version"
+      done
+
+      for package in "${packages[@]}"; do
+        read -r name version <<< "$package"
+        keg="$cellar/$name/$(formula_version "$version")"
+        while IFS= read -r -d '' path; do
+          relocate "$path"
+        done < <(find "$keg" -type f -print0)
+      done
+
+      if [ -L "$opt/sdl2" ]; then
+        rm "$opt/sdl2"
+      elif [ -e "$opt/sdl2" ]; then
+        echo "Refusing to replace $opt/sdl2" >&2
+        exit 1
+      fi
+      ln -s "$opt/sdl2-compat" "$opt/sdl2"
+
+      executable="$cellar/dosbox-x/2025.12.01/bin/dosbox-x"
+      if [ -L "$prefix/bin/dosbox-x" ]; then
+        rm "$prefix/bin/dosbox-x"
+      elif [ -e "$prefix/bin/dosbox-x" ]; then
+        echo "Refusing to replace $prefix/bin/dosbox-x" >&2
+        exit 1
+      fi
+      ln -s "$executable" "$prefix/bin/dosbox-x"
+    shell: bash
+
+  - if: runner.os == 'macOS' && runner.arch == 'ARM64'
+    name: Install DOSBox-X (v2025.12.01)
+    run: |
+      brew install --force-bottle local/custom/dosbox-x
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_ENV_HINTS: 1
+    shell: bash
+
+  - if: ${{ always() && runner.os == 'macOS' && env.OWDEBUG == '1' }}
+    name: Diagnose installed DOSBox-X
+    run: |
+      executable="$(brew --cellar)/dosbox-x/2025.12.01/bin/dosbox-x"
+      if [ -f "$executable" ]; then
+        file "$executable"
+        otool -L "$executable"
+        "$executable" -version || true
+      else
+        echo "DOSBox-X executable not found"
+      fi
     shell: bash

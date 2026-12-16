@@ -6,7 +6,7 @@
 *
 *  ========================================================================
 *
-* Description:  ISO C interface for DOS/32A executable binding support.
+* Description:  Shared DOS/32A executable binding support for SB and SC.
 *
 ****************************************************************************/
 
@@ -51,12 +51,13 @@
 #ifndef SBIND_H_INCLUDED
 #define SBIND_H_INCLUDED
 
-extern int              get_exec_start( void );
-extern file_format      get_exec_ext_type( void );
+#include <stdio.h>
+
+extern file_format      get_exec_ext_type( long *exec_start, long *app_off_datapages );
 extern file_format      get_exec_type( void );
-extern extender_type    get_extender_type( void );
-extern int              unbind_exec( void );
-extern int              bind_exec( FILE *stubhandle, FILE *exechandle, long stubsize, long execsize );
-extern char             *find_oem_info( void );
+extern int              unbind_exec( FILE *output, long filesize, file_format exec_type,
+                                     long exec_start, long app_off_datapages );
+extern int              bind_exec( FILE *stubhandle, FILE *exechandle, FILE *output,
+                                   long stubsize, long execsize, file_format exec_type );
 
 #endif

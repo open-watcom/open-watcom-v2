@@ -49,16 +49,12 @@
  *
  */
 
-#include <unistd.h>
 #include <math.h>
-#include <fcntl.h>
 #include <ctype.h>
 #include <stdio.h>
-#include <conio.h>
 #include <stdlib.h>
 #include <stdarg.h>
 #include <string.h>
-#include <typedefs.h>
 //#include <debug.h>
 #include "sbind.h"
 #include "sfileexc.h"
@@ -70,7 +66,3 @@
 #define BACKUPNAME  "$$sb32$$.bak"
 
 #define PERCENT(a,b)    (int)(((a) * 100) / (b))
-
-extern file_format  Main_Type;
-extern file_format  Exec_Type;
-extern long         filesize;

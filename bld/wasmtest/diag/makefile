@@ -31,6 +31,7 @@ extern1.dum &
 include.dum &
 irp.dum &
 namedir.dum &
+shlnoleft.dum &
 cpureq.dum &
 ctrlzeof.dum &
 structlb.dum

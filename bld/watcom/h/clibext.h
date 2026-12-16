@@ -301,4 +301,3 @@
     #define READDIRXX       readdir
     #define CLOSEDIRXX      closedir
 #endif
-

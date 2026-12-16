@@ -50,8 +50,6 @@
  */
 
 #include <stdio.h>
-#include <stdlib.h>
-#include <typedefs.h>
 //#include <debug.h>
 #include "encode.h"
 
@@ -61,40 +59,29 @@
 #define THRESHOLD   2
 #define NIL         N
 
-#define PERCENT(a,b)    (int)(((a) * 100) / (b))
+static unsigned char    text_buf[N + F - 1];
+static int              match_position;
+static int              match_length;
+static int              node[N + 1];
+static int              lnode[N + 1];
+static int              rnode[N + 257];
+static int              cc = 0;
+static int              xc = 0;
+static enc_getbyte_fn   get_byte_func = NULL;
+static enc_putbyte_fn   put_byte_func = NULL;
 
-static uchar        text_buf[N + F - 1];
-
-static int          match_position;
-static int          match_length;
-static int          node[N + 1];
-static int          lnode[N + 1];
-static int          rnode[N + 257];
-
-static int          bytecount = 0;
-static int          printcount = 0;
-static ulong        textsize = 0;
-static ulong        codesize = 0;
-
-static int          cc = 0;
-static int          xc = 0;
-static const char   *srcaddr = NULL;
-static char         *destaddr = NULL;
-
-
-static int getbyte()
+static int read_byte( void )
 {
-    if( bytecount-- > 0 ) {
-        return( *(uchar *)srcaddr++ );
-    } else {
-        return( EOF );
-    }
+    return( get_byte_func() );
 }
 
-static void putbyte( int c )
+static int write_byte( int c )
 {
-    *destaddr++ = ( c ^ xc );
+    if( put_byte_func( c ^ xc ) != 0 ) {
+        return( -1 );
+    }
     xc = c;
+    return( 0 );
 }
 
 static void InitTree( void )
@@ -111,10 +98,10 @@ static void InitTree( void )
 
 static void InsertNode( int r )
 {
-    int         i;
-    int         p;
-    int         cmp;
-    uchar       *key;
+    int             i;
+    int             p;
+    int             cmp;
+    unsigned char   *key;
 
     cmp = 1;
     key = &text_buf[r];
@@ -200,19 +187,18 @@ static void DeleteNode( int p )
     node[p] = NIL;
 }
 
-static void Encode( void )
+static int Encode( void )
 {
-    int     i;
-    int     c;
-    int     len;
-    int     r;
-    int     s;
-    int     last_match_length;
-    int     code_buf_ptr;
-    char    code_buf[17];
-    uchar   mask;
+    int             i;
+    int             c;
+    int             len;
+    int             r;
+    int             s;
+    int             last_match_length;
+    int             code_buf_ptr;
+    char            code_buf[17];
+    unsigned char   mask;
 
-    bytecount = textsize;
     InitTree();
     code_buf[0] = 0;
 
@@ -223,11 +209,11 @@ static void Encode( void )
     for( i = s; i < r; i++ ) {
         text_buf[i] = cc;
     }
-    for( len = 0; len < F && (c = getbyte()) != EOF; len++ ) {
+    for( len = 0; len < F && (c = read_byte()) != EOF; len++ ) {
         text_buf[r + len] = c;
     }
-    if( textsize == 0 || len == 0 ) {
-        return;
+    if( len == 0 ) {
+        return( 0 );
     }
 
     for( i = 1; i <= F; i++ ) {
@@ -243,19 +229,20 @@ static void Encode( void )
             code_buf[0] |= mask;
             code_buf[code_buf_ptr++] = text_buf[r];
         } else {
-            code_buf[code_buf_ptr++] = (uchar)match_position;
-            code_buf[code_buf_ptr++] = (uchar)( (( match_position >> 4 ) & 0xf0) | ( match_length - ( THRESHOLD + 1 ) ) );
+            code_buf[code_buf_ptr++] = (unsigned char)match_position;
+            code_buf[code_buf_ptr++] = (unsigned char)( (( match_position >> 4 ) & 0xf0) | ( match_length - ( THRESHOLD + 1 ) ) );
         }
         if( ( mask <<= 1 ) == 0 ) {
             for( i = 0; i < code_buf_ptr; i++ ) {
-                putbyte( ((uchar *)code_buf)[i] );
+                if( write_byte( ((unsigned char *)code_buf)[i] ) != 0 ) {
+                    return( -1 );
+                }
             }
-            codesize += code_buf_ptr;
             code_buf[0] = 0;
             code_buf_ptr = mask = 1;
         }
         last_match_length = match_length;
-        for( i = 0; i < last_match_length && ( c = getbyte() ) != EOF; i++ ) {
+        for( i = 0; i < last_match_length && (c = read_byte()) != EOF; i++ ) {
             DeleteNode( s );
             text_buf[s] = c;
             if( s < F - 1 ) {
@@ -264,16 +251,6 @@ static void Encode( void )
             s = ( s + 1 ) & ( N - 1 );
             r = ( r + 1 ) & ( N - 1 );
             InsertNode( r );
-        }
-        if( codesize >= printcount ) {
-            printcount += 256;
-#if 0
-            if( bytecount <= 0 ) {
-                ShowCount( 99 );
-            } else {
-                ShowCount( PERCENT( textsize - bytecount, textsize ) );
-            }
-#endif
         }
         while( i++ < last_match_length ) {
             DeleteNode( s );
@@ -287,27 +264,29 @@ static void Encode( void )
 
     if( code_buf_ptr > 1 ) {
         for( i = 0; i < code_buf_ptr; i++ ) {
-            putbyte( ((uchar *)code_buf)[i] );
+            if( write_byte( ((unsigned char *)code_buf)[i] ) != 0 ) {
+                return( -1 );
+            }
         }
-        codesize += code_buf_ptr;
     }
+    return( 0 );
 }
 
-
-
-/****************************************************************************/
-int CompressData( const char *src, char *dest, int size )
+int CompressData( enc_getbyte_fn get_byte, enc_putbyte_fn put_byte )
+/******************************************************************/
 {
+    int     result;
 
-    srcaddr = src;
-    destaddr = dest;
-    textsize = size;
-    codesize = 0;
-    printcount = 0;
+    if( get_byte == NULL
+      || put_byte == NULL ) {
+        return( -1 );
+    }
+    get_byte_func = get_byte;
+    put_byte_func = put_byte;
     cc = 0;
     xc = 0;
-    Encode();
-    return( codesize );
+    result = Encode();
+    get_byte_func = NULL;
+    put_byte_func = NULL;
+    return( result );
 }
-
-

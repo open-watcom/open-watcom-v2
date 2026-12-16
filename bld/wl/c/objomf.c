@@ -431,9 +431,9 @@ static void ProcSegDef( void )
         }
         ObjBuff += sizeof( unsigned_16 );
     }
-    name = FindName( GetIdx() );
+    name = FindLName( GetIdx() );
     sdata->u.name.u.ptr = name->name;
-    clname = FindName( GetIdx() );
+    clname = FindLName( GetIdx() );
     if( ObjFormat & OBJFMT_EASY_OMF ) {
         SkipIdx();                          /* skip overlay name index */
         sdata->bits = BITS_32;
@@ -465,7 +465,7 @@ static void DefineGroup( void )
     grpnode             *newnode;
     group_entry         *group;
 
-    grp_name = FindName( GetIdx() );
+    grp_name = FindLName( GetIdx() );
     DEBUG(( DBG_OLD, "DefineGroup() - %s", grp_name->name ));
     anchor = ObjBuff;
     num_segs = 0;
@@ -587,7 +587,7 @@ static char *GetVFListName( void )
 {
     list_of_names       *lname;
 
-    lname = FindName( GetIdx() );
+    lname = FindLName( GetIdx() );
     return( lname->name );
 }
 
@@ -635,7 +635,7 @@ static void ProcVFReference( void )
     if( LinkFlags & LF_STRIP_CODE ) {
         if( *ObjBuff == 0 ) {   /* it is a comdat index */
             ObjBuff++;
-            lname = FindName( GetIdx() );
+            lname = FindLName( GetIdx() );
             sym = FindISymbol( lname->name );
             if( sym == NULL ) {
                 sym = MakeWeakExtdef( lname->name, NULL );
@@ -669,7 +669,7 @@ static void UseSymbols( bool static_sym, bool iscextdef )
     }
     while( ObjBuff < EOObjRec ) {
         if( iscextdef ) {
-            lnptr = FindName( GetIdx() );
+            lnptr = FindLName( GetIdx() );
             sym = RefISymbol( lnptr->name );
         } else {
             sym_len = *ObjBuff++;
@@ -711,12 +711,13 @@ unsigned_16 GetIdx( void )
     return( index );
 }
 
-list_of_names *FindName( unsigned_16 index )
-/*******************************************
- * Find name of specified index.
+list_of_names *FindLName( omf_name_index index )
+/**********************************************
+ * OMF LNAMES and NameNodes use independent index spaces.
+ * Their indices currently have identical values.
  */
 {
-    return( *((list_of_names **)FindNode( NameNodes, index ) ) );
+    return( GetNameNode( (name_node_index)index ) );
 }
 
 static void ProcLinnum( void )
