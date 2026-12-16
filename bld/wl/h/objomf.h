@@ -2,7 +2,7 @@
 *
 *                            Open Watcom Project
 *
-* Copyright (c) 2025      The Open Watcom Contributors. All Rights Reserved.
+* Copyright (c) 2025-2026 The Open Watcom Contributors. All Rights Reserved.
 *    Portions Copyright (c) 1983-2002 Sybase, Inc. All Rights Reserved.
 *
 *  ========================================================================
@@ -31,7 +31,6 @@
 ****************************************************************************/
 
 
-extern list_of_names    *FindLName( node_index );
 extern omf_name_index   GetIdx( void );
 extern void             SkipIdx( void );
 extern unsigned long    OMFPass1( void );

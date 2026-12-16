@@ -351,8 +351,8 @@ static orl_return Unsupported( orl_sec_handle dummy )
     return( ORL_OKAY );
 }
 
-static void AllocSeg( void *_snode, void *dummy )
-/***********************************************/
+static void AllocSeg( void *_snode, void *cookie )
+/************************************************/
 {
     segnode             *snode = _snode;
     segdata             *sdata;
@@ -361,7 +361,7 @@ static void AllocSeg( void *_snode, void *dummy )
     group_entry         *group;
     bool                isdbi;
 
-    /* unused parameters */ (void)dummy;
+    /* unused parameters */ (void)cookie;
 
     sdata = snode->entry;
     if( sdata == NULL )
@@ -432,13 +432,13 @@ static void AllocSeg( void *_snode, void *dummy )
     }
 }
 
-static void DefNosymComdats( void *_snode, void *dummy )
-/******************************************************/
+static void DefNosymComdats( void *_snode, void *cookie )
+/*******************************************************/
 {
     segnode             *snode = _snode;
     segdata             *sdata;
 
-    /* unused parameters */ (void)dummy;
+    /* unused parameters */ (void)cookie;
 
     sdata = snode->entry;
     if( sdata == NULL
@@ -476,7 +476,8 @@ static orl_return DeclareSegment( orl_sec_handle sec )
     name = ORLSecGetName( sec );
     sdata = AllocSegData();
     segidx = ORLCvtSecHdlToIdx( sec );
-    snode = AllocNodeIdx( SegNodes, segidx );
+    segidx = AllocNodeIdx( &SegNodes, segidx );
+    snode = &SEG_NODE( segidx );
     snode->entry = sdata;
     snode->handle = sec;
     sdata->iscdat = ( (flags & ORL_SEC_FLAG_COMDAT) != 0 );
@@ -550,7 +551,7 @@ static segnode *FindSegNode( orl_sec_handle sechdl )
     if( idx == 0 ) {
         return( NULL );
     } else {
-        return( FindNode( SegNodes, idx ) );
+        return( &SEG_NODE( idx ) );
     }
 }
 
@@ -613,7 +614,7 @@ static orl_return ProcSymbol( orl_symbol_handle symhdl )
     symbol              *sym;
     size_t              namelen;
     sym_flags           symop;
-    extnode             *newnode;
+    node_index          extidx;
     segnode             *snode;
     bool                isweak;
     orl_symbol_handle   assocsymhdl;
@@ -640,8 +641,8 @@ static orl_return ProcSymbol( orl_symbol_handle symhdl )
             ImpProcSymbol( snode, type, name, namelen );
             return( ORL_OKAY );
         }
-        newnode = AllocNode( ExtNodes );
-        newnode->handle = symhdl;
+        extidx = AllocNode( &ExtNodes );
+        EXT_NODE( extidx ).handle = symhdl;
         binding = ORLSymbolGetBinding( symhdl );
         symop = ST_CREATE;
         if( binding == ORL_SYM_BINDING_LOCAL ) {
@@ -675,11 +676,11 @@ static orl_return ProcSymbol( orl_symbol_handle symhdl )
                 } else {
                     assocsym = SymOp( ST_CREATE_REFERENCE, name, namelen );
                     DefineLazyExtdef( sym, assocsym, isweak );
-                    newnode->isweak = true;
+                    EXT_NODE( extidx ).isweak = true;
                 }
             }
         } else {
-            newnode->isdefd = true;
+            EXT_NODE( extidx ).isdefd = true;
             ORLSymbolGetValue( symhdl, &val64 );
             if( (type & ORL_SYM_TYPE_COMMON)
               && (type & ORL_SYM_TYPE_OBJECT)
@@ -694,7 +695,7 @@ static orl_return ProcSymbol( orl_symbol_handle symhdl )
                 DefineSymbol( sym, snode, U64Low( val64 ), 0 );
             }
         }
-        newnode->entry = sym;
+        EXT_NODE( extidx ).entry = sym;
     } else if( (type & ORL_SYM_TYPE_SECTION)
       && (type & ORL_SYM_CDAT_MASK)
       && snode != NULL
@@ -719,7 +720,7 @@ static orl_return DoReloc( orl_reloc reloc )
     offset      addend;
     segnode     *snode;
     segnode     *sym_snode;
-    extnode     *ext;
+    node_index  extidx;
     bool        istoc;
 
     istoc = false;
@@ -816,8 +817,8 @@ static orl_return DoReloc( orl_reloc reloc )
         addend = 0;
         SetCurrSeg( snode->entry, 0, snode->contents );
         frame.type = FIX_FRAME_TARG;
-        ext = FindExtHandle( reloc->symbol );
-        if( ext == NULL ) {
+        extidx = FindExtHandle( reloc->symbol );
+        if( extidx == INVALID_NODE_INDEX ) {
             sym_snode = FindSegNode( ORLSymbolGetSecHandle( reloc->symbol ) );
             if( sym_snode == NULL ) {
                 return( ORL_OKAY );
@@ -833,7 +834,7 @@ static orl_return DoReloc( orl_reloc reloc )
                 }
             }
         } else {
-            target.u.sym = ext->entry;
+            target.u.sym = EXT_NODE( extidx ).entry;
             target.type = FIX_TARGET_EXT;
             if( istoc ) {
                 AddSymToToc( target.u.sym );
@@ -983,11 +984,11 @@ unsigned long ORLPass1( void )
         }
         CurrMod->flags_mod |= MOD_NEED_PASS_2;
         ORLFileScan( filehdl, NULL, ProcSegments );
-        IterateNodelist( SegNodes, AllocSeg, NULL );
+        IterateNodelist( &SegNodes, AllocSeg, NULL );
         ORLFileScan( filehdl, NULL, ProcSymbols );
         ScanImported();
         ORLFileScan( filehdl, NULL, ProcP1Specific );
-        IterateNodelist( SegNodes, DefNosymComdats, NULL );
+        IterateNodelist( &SegNodes, DefNosymComdats, NULL );
     }
     FiniFile( filehdl, CurrMod->u1.source );
     return( ORLFileSeek( CurrMod->u1.source, 0, SEEK_CUR ) );

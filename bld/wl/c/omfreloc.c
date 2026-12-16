@@ -79,12 +79,12 @@ static void GetFrame( unsigned method, frame_spec *frame )
 
     switch( method ) {
     case FRAME_SEG:
-        snode = (segnode *)FindNode( SegNodes, GetIdx() );
+        snode = &SEG_NODE( GetIdx() );
         frame->u.sdata = snode->entry;
         frame->type = FIX_FRAME_SEG;
         break;
     case FRAME_GRP:
-        group = (grpnode *) FindNode( GrpNodes, GetIdx() );
+        group = &GRP_NODE( GetIdx() );
         if( group->entry == NULL ) {
             frame->type = FIX_FRAME_FLAT;
         } else {
@@ -93,7 +93,7 @@ static void GetFrame( unsigned method, frame_spec *frame )
         }
         break;
     case FRAME_EXT:
-        ext = (extnode *) FindNode( ExtNodes, GetIdx() );
+        ext = &EXT_NODE( GetIdx() );
         if( IS_SYM_IMPORTED( ext->entry ) ) {
             frame->type = FIX_FRAME_TARG;
         } else {
@@ -126,17 +126,17 @@ static void GetTarget( unsigned method, target_spec *target )
 
     switch( method ) {
     case TARGET_SEG:
-        snode = (segnode *)FindNode( SegNodes, GetIdx() );
+        snode = &SEG_NODE( GetIdx() );
         target->u.sdata = snode->entry;
         target->type = FIX_TARGET_SEG;
         break;
     case TARGET_GRP:
-        group = (grpnode *) FindNode( GrpNodes, GetIdx() );
+        group = &GRP_NODE( GetIdx() );
         target->u.group = group->entry;
         target->type = FIX_TARGET_GRP;
         break;
     case TARGET_EXT:
-        ext = (extnode *) FindNode( ExtNodes, GetIdx() );
+        ext = &EXT_NODE( GetIdx() );
         target->u.sym = ext->entry;
         target->type = FIX_TARGET_EXT;
         break;
@@ -286,7 +286,7 @@ void ProcBakpat( void )
     segnode             *snode;
     byte                loctype;
 
-    snode = (segnode *)FindNode( SegNodes, GetIdx() );
+    snode = &SEG_NODE( GetIdx() );
     if( snode->info & SEGINF_DEAD )
         return;
     loctype = *ObjBuff++;
@@ -360,7 +360,7 @@ void ProcNbkpat( void )
     byte                loctype;
 
     loctype = *ObjBuff++;
-    symname = FindLName( GetIdx() );
+    symname = NAME_NODE( GetIdx() );
     sym = RefISymbol( symname->name );
     if( !IS_SYM_COMDAT( sym ) )         /* can't handle these otherwise */
         return;
