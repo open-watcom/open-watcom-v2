@@ -45,4 +45,4 @@ extern void             EarlyEOF( void );
 extern void             ResetObjIO( void );
 extern char             *MakePath( char *fullname, const char **path_list );
 extern char             *MakeFileName( infilelist *infile, char *fullname );
-extern bool             MakeFileNameFromList( const char **path_list, char *name, char *fullname );
+extern bool             MakeFileNameFromList( const char **path_list, const char *name, char *fullname );

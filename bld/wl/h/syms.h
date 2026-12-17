@@ -181,10 +181,17 @@ typedef unsigned_16     overlay_ref;
 
 typedef struct {
     union {
-        char        *ptr;
+        const char  *ptr;
         size_t      offs;
     } u;
 } name_strtab;
+
+typedef struct {
+    union {
+        char        *ptr;
+        size_t      offs;
+    } u;
+} alias_strtab;
 
 typedef struct {
     unsigned_16     modnum;         // DOS: idx of module which defines this sym
@@ -203,7 +210,7 @@ typedef struct symbol {
     union {
         void            *edges;     // for dead code elim. when sym undefd
         struct segdata  *seg;       // seg symbol is in.
-        name_strtab     alias;      // for aliased syms.
+        alias_strtab    alias;      // for aliased syms.
         struct nov_import   *import_nov; // NOVELL only: imported symbol data.
         struct dll_sym_info *import_dll; // OS/2 only: imported symbol data.
         offset          cdefsize;   // altdef comdefs: size of comdef

@@ -1015,7 +1015,7 @@ static void ReOrderClasses( section *sect )
     class_entry         **owner;
     seg_leader          *currseg;
     seg_leader          *prevseg;
-    char                *name;
+    const char          *name;
     int                 i;
     int                 ord;
 

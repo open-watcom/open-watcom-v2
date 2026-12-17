@@ -84,10 +84,10 @@ void CleanToc( void )
     ZapHTable( Toc, MemFree );
 }
 
-static unsigned TocEntryHashFunc( void *_e, unsigned size )
-/*********************************************************/
+static unsigned TocEntryHashFunc( const void *_e, unsigned size )
+/**************************************************************/
 {
-    TocEntry *e = _e;
+    const TocEntry *e = (const TocEntry *)_e;
     return( DataHashFunc( &e->e, sizeof( e->e ), size ) );
 }
 

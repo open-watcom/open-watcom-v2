@@ -70,13 +70,14 @@ static unsigned FindClosestPrime( unsigned num )
     return( prime );
 }
 
-static unsigned_32 ElfHash( char *sym_name )
-/******************************************/
-// stolen from the ELF spec.
+static unsigned_32 ElfHash( const char *sym_name )
+/*************************************************
+ * stolen from the ELF spec.
+ */
 {
     unsigned_32 h;
     unsigned_32 g;
-    char        *name;
+    const char  *name;
 
     h = 0;
     for( name = sym_name; *name != '\0'; ++name ) {

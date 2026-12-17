@@ -42,7 +42,7 @@ typedef AllocFunc *  pAllocFunc;
 typedef void FreeFunc( void *elem );
 typedef FreeFunc *  pFreeFunc;
 
-typedef unsigned HashFunc( void *elem, unsigned size );
+typedef unsigned HashFunc( const void *elem, unsigned size );
 typedef HashFunc *pHashFunc;
 
 // Return 0 iff elem1 == elem2
@@ -106,7 +106,7 @@ void* AddHTableElem( pHTable table, void *elem );
     Return NULL if the element is not found, otherwise return a pointer
     to that element.
 */
-void* FindHTableElem( pHTable table, void *elem );
+void* FindHTableElem( pHTable table, const void *elem );
 
 /*  WalkHTableElem -- Perform 'action' for every elememnt 'elem' in hash table.
     Return number of 'elem' in hash table.
@@ -149,13 +149,13 @@ unsigned StringHashFunc( char *s, unsigned size );
 /*  StringiHashFunc -- Hash function for null-terminated strings.
     The same as StringHashFunc, but ignore the case. Size must be a power of 2.
 */
-unsigned StringiHashFunc( void *s, unsigned size );
+unsigned StringiHashFunc( const void *s, unsigned size );
 
 /* Hash a pointer. Size must be a power of 2. */
 unsigned PtrHashFunc(void *p, unsigned size);
 
 /* General purpose hash of n bytes of data. Size must be a power of 2. */
-unsigned DataHashFunc( void *data, unsigned n, unsigned size);
+unsigned DataHashFunc( const void *data, unsigned n, unsigned size);
 
 /* Collect distribution of a table */
 void CollectHTableDistribution(pHTable table, unsigned *stat);

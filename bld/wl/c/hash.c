@@ -118,7 +118,7 @@ void *AddHTableElem( pHTable table, void *elem )
 }
 
 /* ----------------------------------------------------------------------- */
-void *FindHTableElem( pHTable table, void *elem )
+void *FindHTableElem( pHTable table, const void *elem )
 {
     int key;
     pHTElem tblElem;
@@ -272,9 +272,9 @@ unsigned StringHashFunc( char *s, unsigned size )
 }
 
 /* ----------------------------------------------------------------------- */
-unsigned StringiHashFunc( void *_s, unsigned size )
+unsigned StringiHashFunc( const void *_s, unsigned size )
 {
-    char            *s = _s;
+    const char      *s = _s;
     unsigned long   key = 0;
     unsigned        i;
 
@@ -289,13 +289,13 @@ unsigned StringiHashFunc( void *_s, unsigned size )
 }
 
 /* ----------------------------------------------------------------------- */
-unsigned DataHashFunc( void *data, unsigned n, unsigned size )
+unsigned DataHashFunc( const void *data, unsigned n, unsigned size )
 {
     unsigned long   key = 0;
     unsigned        i;
 
     for( i = 0; i < n; i++ ) {
-        key += ((char*)data)[i];
+        key += ((const char *)data)[i];
         key *= HASH_MULT;
     }
 

@@ -139,7 +139,7 @@ static void SetStartAddr( void )
 static void SetupModule( mod_entry **mod, file_list *file )
 /*********************************************************/
 {
-    char        *fname;
+    const char  *fname;
     mod_entry   *currmod;
 
     currmod = *mod;

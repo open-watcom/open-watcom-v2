@@ -154,8 +154,8 @@ char *MakeFileName( infilelist *infile, char *fullname )
     return( (char *)path );
 }
 
-bool MakeFileNameFromList( const char **path_list, char *name, char *fullname )
-/*****************************************************************************/
+bool MakeFileNameFromList( const char **path_list, const char *name, char *fullname )
+/***********************************************************************************/
 {
     if( *path_list != NULL
       && **path_list != '\0' ) {
@@ -165,8 +165,8 @@ bool MakeFileNameFromList( const char **path_list, char *name, char *fullname )
     return( false );
 }
 
-static f_handle PathObjOpen( const char *path_ptr, char *name, char *new_name, infilelist *infile )
-/*************************************************************************************************/
+static f_handle PathObjOpen( const char *path_ptr, const char *name, char *new_name, infilelist *infile )
+/*******************************************************************************************************/
 {
     f_handle    fp;
 
@@ -188,7 +188,7 @@ static f_handle PathObjOpen( const char *path_ptr, char *name, char *new_name, i
 bool DoObjOpen( infilelist *infile )
 /**********************************/
 {
-    char                *name;
+    const char          *name;
     f_handle            fp;
     unsigned            err;
     char                new_name[PATH_MAX];

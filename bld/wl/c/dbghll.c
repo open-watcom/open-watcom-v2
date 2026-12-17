@@ -144,8 +144,8 @@ extern void HllInitModule( mod_entry *obj )
     memset( obj->u3.hll, 0, sizeof( hllmodinfo ) );
 }
 
-static void hllDumpInfo( unsigned sect, void *data, unsigned len )
-/****************************************************************/
+static void hllDumpInfo( unsigned sect, const void *data, unsigned len )
+/**********************************************************************/
 {
     PutInfo( SectOffsets[sect], data, len );
     SectOffsets[sect] += len;

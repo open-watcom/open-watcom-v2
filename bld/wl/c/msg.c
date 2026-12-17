@@ -55,7 +55,7 @@ static  const char      *LocFile;
 static  const char      *LocMem;
 static  unsigned        LocRec;
 static  MSG_ARG_LIST    MsgArgInfo;
-static  char *          CurrSymName;
+static  const char      *CurrSymName;
 
 #define MSG_ARRAY_SIZE ((MSG_MAX_ERR_MSG_NUM / 8) + 1)
 
@@ -213,7 +213,8 @@ size_t DoFmtStr( char *buff, size_t len, const char *src, va_list args )
 {
     char            ch;
     char            *dest;
-    char            *str;
+    char            *p;
+    const char      *str;
     unsigned_16     num;
     unsigned_32     num2;
     size_t          size;
@@ -299,11 +300,12 @@ size_t DoFmtStr( char *buff, size_t len, const char *src, va_list args )
                     return( dest - buff );    //NOTE: premature return
                 dest += 4;
                 len -= 4;
-                str = dest;
+                p = dest;
                 for( i = 4; i > 0; i-- ) {
-                    *--str = hexchar[num & 0x0f];
+                    *--p = hexchar[num & 0x0f];
                     num >>= 4;
                 }
+                str = p;
                 break;
             case 'h' :
                 num2 = va_arg( args, unsigned_32 );
@@ -311,11 +313,12 @@ size_t DoFmtStr( char *buff, size_t len, const char *src, va_list args )
                     return( dest - buff );     //NOTE: premature return
                 dest += 8;
                 len -= 8;
-                str = dest;
+                p = dest;
                 for( i = 8; i > 0; i-- ) {
-                    *--str = hexchar[num2 & 0x0f];
+                    *--p = hexchar[num2 & 0x0f];
                     num2 >>= 4;
                 }
+                str = p;
                 break;
             case 'd' :
                 if( len < 5 )

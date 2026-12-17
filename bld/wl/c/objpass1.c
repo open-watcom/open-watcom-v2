@@ -852,7 +852,7 @@ void DefineSymbol( symbol *sym, segnode *snode, offset off, unsigned_16 frame )
     }
 }
 
-static segdata *GetSegment( char *seg_name, char *class_name, char *group_name,
+static segdata *GetSegment( const char *seg_name, const char *class_name, const char *group_name,
                         unsigned align, unsigned comb, symbol *sym_communal )
 /*****************************************************************************/
 {
@@ -902,8 +902,7 @@ static void FarAllocCommunal( symbol *sym, unsigned size )
 
     first = NULL;
     for( ;; ) {
-        seg = GetSegment( sym->name.u.ptr, FarDataClassName, NULL,
-                          0, COMBINE_INVALID, sym );
+        seg = GetSegment( sym->name.u.ptr, FarDataClassName, NULL, 0, COMBINE_INVALID, sym );
         if( first == NULL )
             first = seg;
         if( size < MAX_SEGMENT ) {

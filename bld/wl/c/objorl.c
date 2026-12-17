@@ -517,7 +517,7 @@ static orl_return DeclareSegment( orl_sec_handle sec )
     sdata->align = ( flags & ORL_SEC_FLAG_NO_PADDING ) ? 0 : ORLSecGetAlignment( sec );
     sdata->bits = ( flags & ORL_FILE_FLAG_64BIT_MACHINE ) ? BITS_64 : BITS_32;
     sdata->length = ORLSecGetSize( sec );
-    sdata->u.name.u.ptr = (char *)name;
+    sdata->u.name.u.ptr = name;
     if( flags & ORL_SEC_FLAG_EXEC ) {
         sdata->iscode = true;
     } else if( flags & ORL_SEC_FLAG_UNINITIALIZED_DATA ) {

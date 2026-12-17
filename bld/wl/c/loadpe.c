@@ -349,7 +349,7 @@ static unsigned WriteDataPages( pe_exe_header *pehdr, pe_object *object, unsigne
  */
 {
     group_entry     *group;
-    char            *name;
+    const char      *name;
     unsigned        linear;
     seg_leader      *leader;
     unsigned        size_v;
