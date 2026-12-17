@@ -350,6 +350,14 @@ static void ProcModuleEnd( void )
     }
 }
 
+static void ReleaseNamelist( void *node, void *cookie )
+/*****************************************************/
+{
+    /* unused parameters */ (void)cookie;
+
+    MemFree( *((void **)node) );
+}
+
 static void AddNames( void )
 /***************************
  * Process NAMES record
@@ -1259,6 +1267,7 @@ unsigned long OMFPass1( void )
     }
     CurrMod->omfdbg = OMF_DBG_CODEVIEW; /* Assume MS style LINNUM records */
     retval = ProcObj( CurrMod->u1.source, CurrMod->location, &Pass1Cmd );
+    IterateNodelist( &NameNodes, ReleaseNamelist, NULL );
     IterateNodelist( &SegNodes, CheckUninit, NULL );
     ResolveComdats();
     return( retval );

@@ -166,14 +166,6 @@ void FreeNodes( nodearray *nodes )
     nodes->num = 0;
 }
 
-static void ReleaseNamelist( void *node, void *cookie )
-/*****************************************************/
-{
-    /* unused parameters */ (void)cookie;
-
-    MemFree( *((void **)node) );
-}
-
 void IterateNodelist( nodearray *list, fn1 *fn, void *cookie )
 /************************************************************/
 {
@@ -192,15 +184,6 @@ void IterateNodeIndices( nodearray *list, fn2 *fn, void *cookie )
     for( index = 1; index <= list->num; index++ ) {
         fn( index, cookie );
     }
-}
-
-void ReleaseNames( void )
-/************************
- * Free list of names.
- */
-{
-    IterateNodelist( &NameNodes, ReleaseNamelist, NULL );
-    FreeNodes( &NameNodes );
 }
 
 static void CollapseLazy( void *node, void *cookie )

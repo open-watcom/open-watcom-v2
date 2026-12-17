@@ -648,7 +648,6 @@ unsigned long ObjPass1( void )
     CollapseLazyExtdefs();
     SymModEnd();
     DBIP1ModuleScanned();
-    ReleaseNames();
     PermEndMod( CurrMod );
     FreeObjInfo();
     ObjFileFormat = 0;

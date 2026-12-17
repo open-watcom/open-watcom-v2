@@ -57,7 +57,6 @@ extern void             FreeNodes( nodearray * );
 extern void             IterateNodelist( nodearray *, fn1 *, void *);
 extern void             IterateNodeIndices( nodearray *, fn2 *, void *);
 extern void             BurnNodes( void );
-extern void             ReleaseNames( void );
 extern void             CollapseLazyExtdefs( void );
 extern segnode          *FindSegdata( seg_leader * );
 extern node_index       FindExtHandle( orl_symbol_handle );

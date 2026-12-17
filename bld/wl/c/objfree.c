@@ -221,6 +221,7 @@ void FreeObjInfo( void )
     FreeNodes( &ExtNodes );
     FreeNodes( &SegNodes );
     FreeNodes( &GrpNodes );
+    FreeNodes( &NameNodes );
 }
 
 static void FreeAGroup( group_entry *group )
