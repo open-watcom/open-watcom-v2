@@ -31,6 +31,8 @@
 ****************************************************************************/
 
 
+extern byte             OMFAlignTab[];
+
 extern omf_name_index   GetIdx( void );
 extern void             SkipIdx( void );
 extern unsigned long    OMFPass1( void );
@@ -38,5 +40,3 @@ extern bool             IsOMF( const file_list *, unsigned long );
 extern char             *GetOMFName( const file_list *, unsigned long * );
 extern void             OMFSkipObj( const file_list *, unsigned long * );
 extern void             ResetObjOMF( void );
-
-extern byte             OMFAlignTab[];

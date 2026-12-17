@@ -137,7 +137,7 @@ void ZapHTable( pHTable table, void (*zapElemAction)( void * ) );
     size table or better hashing function is needed
 */
 void GetHTableStats( pHTable table, int *numElem, int *longestChainLen );
-long GetHTableNumOfElems(pHTable table);
+long GetHTableNumOfElems( pHTable table );
 
 
 /*  StringHashFunc -- Hash function for null-terminated strings.
@@ -152,12 +152,12 @@ unsigned StringHashFunc( char *s, unsigned size );
 unsigned StringiHashFunc( const void *s, unsigned size );
 
 /* Hash a pointer. Size must be a power of 2. */
-unsigned PtrHashFunc(void *p, unsigned size);
+unsigned PtrHashFunc( const void *p, unsigned size );
 
 /* General purpose hash of n bytes of data. Size must be a power of 2. */
-unsigned DataHashFunc( const void *data, unsigned n, unsigned size);
+unsigned DataHashFunc( const void *data, unsigned n, unsigned size );
 
 /* Collect distribution of a table */
-void CollectHTableDistribution(pHTable table, unsigned *stat);
+void CollectHTableDistribution( pHTable table, unsigned *stat );
 
 #endif

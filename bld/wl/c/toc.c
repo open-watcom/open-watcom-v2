@@ -47,9 +47,9 @@
 
 #define BOGUS  0xa5a5a5a5
 
-static pHTable  Toc;
-static char *   TocName;
-static symbol * TocSym;
+static pHTable      Toc;
+static const char   *TocName;
+static symbol       *TocSym;
 
 offset TocSize;
 offset TocShift;

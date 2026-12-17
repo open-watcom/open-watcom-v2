@@ -305,7 +305,7 @@ unsigned DataHashFunc( const void *data, unsigned n, unsigned size )
 }
 
 /* ----------------------------------------------------------------------- */
-unsigned PtrHashFunc( void *p, unsigned size )
+unsigned PtrHashFunc( const void *p, unsigned size )
 {
     return( DataHashFunc( &p, sizeof( p ), size ) );
 }
