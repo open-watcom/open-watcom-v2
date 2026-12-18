@@ -242,6 +242,20 @@ dr_dbg_handle DRENTRY DRDbgInit( void *file, unsigned long *sizes, bool big_endi
     return( dbg );
 }
 
+static void FiniCompUnit( dr_cui_handle cui )
+{
+    DR_FiniFileTable( &cui->filetab, false );
+    if( cui->abbrevs != NULL ) {
+        --(*cui->abbrev_refs);
+        if( *cui->abbrev_refs == 0 ) {
+            DR_FREE( cui->abbrevs );
+            DR_FREE( cui->abbrev_refs );
+        }
+        cui->abbrevs = NULL;
+        cui->abbrev_refs = NULL;
+    }
+}
+
 void DRENTRY DRDbgFini( dr_dbg_handle dbg )
 /******************************************
  * don't have a way of deallocating virtual memory space.  Assume that any
@@ -254,20 +268,12 @@ void DRENTRY DRDbgFini( dr_dbg_handle dbg )
     cui = dbg->cu_info.next;
     while( cui != NULL ) {
         ncui = cui->next;
-        DR_FiniFileTable( &cui->filetab, false );
-        if( cui->abbrevs != NULL ) {
-            --(*cui->abbrev_refs);
-            if( *cui->abbrev_refs == 0 ) {
-                DR_FREE( cui->abbrevs );
-                DR_FREE( cui->abbrev_refs );
-            }
-            cui->abbrevs = NULL;
-            cui->abbrev_refs = NULL;
-        }
+        FiniCompUnit( cui );
         DR_FREE( cui );
         cui = ncui;
     }
-    DR_FiniFileTable( &dbg->cu_info.filetab, false );
+    /* the first compile unit is part of dbg */
+    FiniCompUnit( &dbg->cu_info );
     DR_FREE( dbg );
 }
 
