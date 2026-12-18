@@ -72,7 +72,6 @@ typedef enum {
 // Here is all other values except the first four bits of the info field.
 
     SYM_DEAD            = 0x00000010U,   // symbol has been eliminated.
-    SYM_FREE_ALIAS      = 0x00000010U,   // used for aliases only.
     SYM_OLDHAT          = 0x00000020U,   // symbol referenced in a previous obj
     SYM_REFERENCED      = 0x00000040U,   // used to mark unref'd symbols in map
     SYM_CHECKED         = 0x00000080U,   // symbol has been checked by FindUndefined
@@ -131,10 +130,10 @@ typedef enum {
 #define SYM_CLEAR_ON_P2  /* 0xE00000A0 flags to clear before pass 2 starts. */ \
     (SYM_OLDHAT | SYM_CHECKED | SYM_MAP_GLOBAL | SYM_2_FPP_MASK)
 #define SYM_CLEAR_ON_INC /* 0x010404F0 flags to clear when incremental linking. */ \
-    (SYM_DEAD | SYM_FREE_ALIAS | SYM_OLDHAT | SYM_REFERENCED | SYM_CHECKED \
+    (SYM_DEAD | SYM_OLDHAT | SYM_REFERENCED | SYM_CHECKED \
     | SYM_MAP_GLOBAL | SYM_TRACE | SYM_RELOC_REFD | SYM_NAME_XLATED)
 #define SYM_CLEAR_ON_ALT /* 0x00980010 */ \
-    (SYM_DEAD | SYM_FREE_ALIAS | SYM_KILL | SYM_IS_ALTDEF | SYM_HAS_DATA)
+    (SYM_DEAD | SYM_KILL | SYM_IS_ALTDEF | SYM_HAS_DATA)
 
 #define SYM_TYPE_MASK       0xF
 

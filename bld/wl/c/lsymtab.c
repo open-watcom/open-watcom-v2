@@ -623,6 +623,9 @@ symbol *SymOpNWPfx( sym_flags symop, const char *name, size_t length, const char
 static void SetSymAlias( symbol *sym, const char *target, size_t targetlen )
 /**************************************************************************/
 {
+    if( IS_SYM_ALIAS( sym ) ) {
+        WipeSym( sym );
+    }
     SET_SYM_TYPE( sym, SYM_ALIAS );
     sym->p.alias.u.ptr = MemToStringSafe( target, targetlen );
     sym->u.aliaslen = targetlen;
@@ -649,13 +652,9 @@ void MakeSymAlias( const char *name, size_t namelen, const char *target, size_t 
     sym = SymOp( ST_CREATE | ST_NOALIAS, name, namelen );
     if( IS_SYM_ALIAS( sym ) ) {
         LnkMsg( WRN+MSG_MULTIPLE_ALIASES, "S", sym );
-        if( sym->info & SYM_FREE_ALIAS ) {
-            MemFree( sym->p.alias.u.ptr );
-        }
     } else if( sym->info & SYM_DEFINED ) {
         return;                 // <--------- NOTE: premature return!!!!
     }
-    sym->info |= SYM_FREE_ALIAS;
     /*
      * need to defined aliased symbol as well, so aliases in .obj files can be
      * hauled in from libraries
@@ -823,11 +822,6 @@ symbol *SymOp( sym_flags symop, const char *symname, size_t length )
     }
     if( sym != NULL ) {
         if( symop & ST_DEFINE ) {
-            if( IS_SYM_ALIAS( sym )
-              && (sym->info & SYM_FREE_ALIAS) ) {
-                MemFree( sym->p.alias.u.ptr );
-                sym->info &= ~SYM_FREE_ALIAS;
-            }
             sym->info |= SYM_DEFINED;
         }
         if( symop & ST_REFERENCE ) {

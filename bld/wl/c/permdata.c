@@ -311,7 +311,7 @@ static void PrepSymbol( void *_sym, void *info )
 /**********************************************/
 {
     symbol      *sym = _sym;
-    char        *save;
+    char        *alias;
     symbol      *mainsym;
 
     if( sym->info & SYM_IS_FREE ) {
@@ -334,13 +334,9 @@ static void PrepSymbol( void *_sym, void *info )
     }
     sym->mod = CarveGetIndex( CarveModEntry, sym->mod );
     if( IS_SYM_ALIAS( sym ) ) {
-        if( sym->info & SYM_FREE_ALIAS ) {
-            save = sym->p.alias.u.ptr;
-            sym->p.alias.u.offs = GetString( info, sym->p.alias.u.ptr );
-            MemFree( save );
-        } else {
-            sym->p.alias.u.offs = 0;
-        }
+        alias = sym->p.alias.u.ptr;
+        sym->p.alias.u.offs = (alias != NULL) ? GetString( info, alias ) : 0;
+        MemFree( alias );
     } else if( IS_SYM_IMPORTED( sym ) ) {
         if( FmtData.type & (MK_NE | MK_OS2_FLAT | MK_PE) ) {
             sym->p.import_dll = CarveGetIndex( CarveDLLInfo, sym->p.import_dll );
@@ -726,6 +722,7 @@ static void RebuildSymbol( void *_sym, void *info )
 /*************************************************/
 {
     symbol *sym = _sym;
+    char *alias;
 
     /* unused parameters */ (void)info;
 
@@ -740,7 +737,8 @@ static void RebuildSymbol( void *_sym, void *info )
     sym->info &= ~SYM_CLEAR_ON_INC;
     sym->mod = CarveMapIndex( CarveModEntry, sym->mod );
     if( IS_SYM_ALIAS( sym ) ) {
-        sym->p.alias.u.ptr = MapString( sym->p.alias.u.offs );
+        alias = MapString( sym->p.alias.u.offs );
+        sym->p.alias.u.ptr = (alias != NULL) ? MemToStringSafe( alias, sym->u.aliaslen ) : NULL;
     } else if( IS_SYM_IMPORTED( sym ) ) {
         if( FmtData.type & (MK_NE | MK_OS2_FLAT | MK_PE) ) {
             sym->p.import_dll = CarveMapIndex( CarveDLLInfo, sym->p.import_dll );
