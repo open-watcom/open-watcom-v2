@@ -343,8 +343,8 @@ unsigned DefStackSizePE( void )
     return( PE_EXE_DEF_STACK_SIZE );
 }
 
-static bool FlatImage( void )
-/*****************************
+static bool isFlatImage( void )
+/******************************
  * With a section alignment below the page size the loader maps the file
  * as one block, so the file must be a copy of the image's RVA space:
  * the file alignment equals the section alignment and every section
@@ -361,7 +361,7 @@ static unsigned long SectionFileOffset( unsigned rva, unsigned file_align )
 {
     unsigned long   pos;
 
-    if( FlatImage() ) {
+    if( isFlatImage() ) {
         pos = PosLoad();
         DbgAssert( pos <= rva );
         PadLoad( rva - pos );
@@ -426,7 +426,7 @@ static unsigned WriteDataPages( pe_exe_header *pehdr, pe_object *object, unsigne
         //  Why weren't we filling in this field? MS do!
         */
         object->virtual_size = section_size;
-        if( FlatImage() ) {
+        if( isFlatImage() ) {
             object->physical_size = __ROUND_UP_SIZE( section_size, file_align );
         } else {
             object->physical_size = __ROUND_UP_SIZE( section_data_size, file_align );
@@ -461,7 +461,7 @@ static unsigned WriteDataPages( pe_exe_header *pehdr, pe_object *object, unsigne
             object->flags |= PE_OBJ_SHARED;
         }
         if( section_data_size != 0
-          || FlatImage() ) {
+          || isFlatImage() ) {
             object->physical_offset = SectionFileOffset( object->rva, file_align );
         }
         if( section_data_size != 0 ) {
@@ -1217,9 +1217,9 @@ void FiniPELoadFile( void )
             FmtData.u.os2fam.segment_shift = DEFAULT_SEG_SHIFT;
         }
 
-        if( FlatImage() ) {
+        if( isFlatImage() ) {
             /*
-             * the file is a copy of the RVA space, see FlatImage()
+             * the file is a copy of the RVA space, see isFlatImage()
              */
             file_align = FmtData.objalign;
         }
@@ -1318,7 +1318,7 @@ void FiniPELoadFile( void )
             image_size += __ROUND_UP_SIZE( section_size, FmtData.objalign );
             ++tbl_obj;
         }
-        if( FlatImage() ) {
+        if( isFlatImage() ) {
             SectionFileOffset( image_size, file_align );
         } else {
             NullAlign( file_align ); /* pad out last page */
@@ -1398,9 +1398,9 @@ void FiniPELoadFile( void )
         }
 
         file_align = 1UL << FmtData.u.os2fam.segment_shift;
-        if( FlatImage() ) {
+        if( isFlatImage() ) {
             /*
-             * the file is a copy of the RVA space, see FlatImage()
+             * the file is a copy of the RVA space, see isFlatImage()
              */
             file_align = FmtData.objalign;
         }
@@ -1503,7 +1503,7 @@ void FiniPELoadFile( void )
             image_size += __ROUND_UP_SIZE( section_size, FmtData.objalign );
             ++tbl_obj;
         }
-        if( FlatImage() ) {
+        if( isFlatImage() ) {
             SectionFileOffset( image_size, file_align );
         } else {
             NullAlign( file_align ); /* pad out last page */
@@ -1941,3 +1941,4 @@ void FreePELocalImports( void )
 }
 
 #endif
+
