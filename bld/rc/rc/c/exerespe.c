@@ -300,6 +300,7 @@ static bool PEResDirBuild( PEResDir *pedir, WResDir dir )
         pedir->ResRVA = 0;
         pedir->ResOffset = 0;
         pedir->ResSize = 0;
+        pedir->ResRawSize = 0;
     } else {
         StringIDNamesBlockBuild( &pedir->String, dir, true );
         pedir->DirSize = sizeof( resource_dir_header );
@@ -734,9 +735,10 @@ static void fillResourceObj( pe_object *res_obj, PEResDir *pedir,
 /****************************************************************/
 {
     strncpy( res_obj->name, RESOURCE_OBJECT_NAME, PE_OBJ_NAME_LEN );
-    res_obj->virtual_size = 0;
+    res_obj->virtual_size = pedir->ResSize;
     res_obj->rva = pedir->ResRVA;
-    res_obj->physical_size = ALIGN_VALUE( pedir->ResSize, alignment );
+    pedir->ResRawSize = ALIGN_VALUE( pedir->ResSize, alignment );
+    res_obj->physical_size = pedir->ResRawSize;
     res_obj->physical_offset = pedir->ResOffset;
     res_obj->relocs_rva = 0;
     res_obj->linnum_rva = 0;
@@ -837,7 +839,7 @@ bool BuildPEResourceObject( ExeFileInfo *dst, ResFileInfo *resfiles,
 
     pehdr = dst->u.PEInfo.WinHead;
     fillResourceObj( res_obj, pedir, PE( *pehdr, file_align ) );
-    if( padObject( pedir, dst, res_obj->physical_size ) ) {
+    if( padObject( pedir, dst, pedir->ResRawSize ) ) {
         RcError( RCMSG_WRITTING_FILE, dst->name, strerror( errno ) );
         return( true );
     }
@@ -845,7 +847,7 @@ bool BuildPEResourceObject( ExeFileInfo *dst, ResFileInfo *resfiles,
      * set the resource element of the table in the header
      */
     PE_DIRECTORY( *pehdr, PE_TBL_RESOURCE ).rva = res_obj->rva;
-    PE_DIRECTORY( *pehdr, PE_TBL_RESOURCE ).size = res_obj->physical_size;
+    PE_DIRECTORY( *pehdr, PE_TBL_RESOURCE ).size = pedir->ResSize;
 
     FreePEResDir( pedir );
 

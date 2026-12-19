@@ -135,6 +135,7 @@ typedef struct PEResDir {
     pe_va           ResRVA;
     uint_32         ResOffset;
     uint_32         ResSize;
+    uint_32         ResRawSize;
     StringsBlock    String;
 } PEResDir;
 
