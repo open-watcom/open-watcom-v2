@@ -136,10 +136,19 @@ void WriteReloc( group_entry *group, offset off, void *reloc, size_t size )
 
         reloclist_array = group->g.reloclist_array;
         if( reloclist_array == NULL ) {
-           reloclist_array = PagedRelocInit( group->totalsize, sizeof( reloc_info ) );
+           /*
+            * with an object alignment below 4K the group need not start
+            * on a page boundary, so count the pages from the one it
+            * starts in
+            */
+           reloclist_array = PagedRelocInit( ( group->linear & OSF_PAGE_MASK ) + group->totalsize, sizeof( reloc_info ) );
            group->g.reloclist_array = reloclist_array;
         }
-        idx = ( off - group->addr.off ) >> OSF_PAGE_SHIFT;
+        /*
+         * one list per 4K page of the image, because a PE base
+         * relocation block describes exactly one such page
+         */
+        idx = ( ( group->linear & OSF_PAGE_MASK ) + off - group->addr.off ) >> OSF_PAGE_SHIFT;
         reloclist_head = &reloclist_array[idx];
         StoreRelocItem( reloclist_head, reloc, size );
         group->section->relocs++;
@@ -249,6 +258,7 @@ bool TraverseOS2RelocList( group_entry *group, bool (*fn)(reloc_info) )
 
         reloclist_array = group->g.reloclist_array;
         if( reloclist_array != NULL ) {
+            numpages = OSF_PAGE_COUNT( ( group->linear & OSF_PAGE_MASK ) + group->totalsize );
             while( numpages-- > 0 ) {
                 if( fn( *reloclist_array++ ) ) {
                     return( true );

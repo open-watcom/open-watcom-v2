@@ -343,6 +343,33 @@ unsigned DefStackSizePE( void )
     return( PE_EXE_DEF_STACK_SIZE );
 }
 
+static bool FlatImage( void )
+/*****************************
+ * With a section alignment below the page size the loader maps the file
+ * as one block, so the file must be a copy of the image's RVA space:
+ * the file alignment equals the section alignment and every section
+ * starts at the file offset equal to its RVA.
+ */
+{
+    return( FmtData.objalign < OSF_PAGE_SIZE );
+}
+
+static unsigned long SectionFileOffset( unsigned rva, unsigned file_align )
+/**************************************************************************
+ * align the load file for the next section and return its file offset
+ */
+{
+    unsigned long   pos;
+
+    if( FlatImage() ) {
+        pos = PosLoad();
+        DbgAssert( pos <= rva );
+        PadLoad( rva - pos );
+        return( rva );
+    }
+    return( NullAlign( file_align ) );
+}
+
 static unsigned WriteDataPages( pe_exe_header *pehdr, pe_object *object, unsigned file_align )
 /*********************************************************************************************
  * write the enumerated data pages
@@ -399,7 +426,11 @@ static unsigned WriteDataPages( pe_exe_header *pehdr, pe_object *object, unsigne
         //  Why weren't we filling in this field? MS do!
         */
         object->virtual_size = size_v;
-        object->physical_size = __ROUND_UP_SIZE( size_ph, file_align );
+        if( FlatImage() ) {
+            object->physical_size = __ROUND_UP_SIZE( size_v, file_align );
+        } else {
+            object->physical_size = __ROUND_UP_SIZE( size_ph, file_align );
+        }
 
         object->flags = 0;
         /* segflags are in OS/2 V1.x format, we have to translate them
@@ -429,8 +460,11 @@ static unsigned WriteDataPages( pe_exe_header *pehdr, pe_object *object, unsigne
         if( group->segflags & SEG_PURE ) {
             object->flags |= PE_OBJ_SHARED;
         }
+        if( size_ph != 0
+          || FlatImage() ) {
+            object->physical_offset = SectionFileOffset( object->rva, file_align );
+        }
         if( size_ph != 0 ) {
-            object->physical_offset = NullAlign( file_align );
             WriteGroupLoad( group, false );
             PadLoad( size_ph - group->size );
         }
@@ -592,7 +626,7 @@ static unsigned WriteExportInfo( pe_object *object, unsigned file_align, pe_dir_
     size_t              num_entries;
 
     strncpy( object->name, ".edata", PE_OBJ_NAME_LEN );
-    object->physical_offset = NullAlign( file_align );
+    object->physical_offset = SectionFileOffset( object->rva, file_align );
     object->flags = PE_OBJ_INIT_DATA | PE_OBJ_READABLE;
     dir.flags = 0;
     dir.time_stamp = 0;
@@ -669,29 +703,40 @@ static unsigned WriteExportInfo( pe_object *object, unsigned file_align, pe_dir_
     return( size );
 }
 
-static unsigned_32 WriteRelocList( reloc_info reloclist, unsigned_32 size, unsigned_32 pagerva )
-/**********************************************************************************************/
+typedef struct page_relocs {
+    unsigned_32     pagerva;
+    reloc_info      reloclist;
+} page_relocs;
+
+static unsigned_32 WriteRelocBlock( page_relocs *pages, unsigned count, unsigned_32 size )
+/*****************************************************************************************
+ * write one base relocation block holding the relocations of all lists
+ * of one page
+ */
 {
-    unsigned        pagesize;
+    unsigned        blocksize;
+    unsigned        i;
     bool            padme;
 
-    pagesize = RelocSize( reloclist );
-    if( pagesize != 0 ) {
-        padme = false;
-        if( ( pagesize / sizeof( pe_reloc_item ) ) & 0x1 ) {
-            pagesize += sizeof( pe_reloc_item );
-            padme = true;
-        }
-        pagesize += 2 * sizeof( unsigned_32 );
-        WriteLoadU32( pagerva );
-        WriteLoadU32( pagesize );
-        DumpRelocList( reloclist );
-        if( padme ) {
-            PadLoad( sizeof( pe_reloc_item ) );
-        }
-        size += pagesize;
+    blocksize = 0;
+    for( i = 0; i < count; i++ ) {
+        blocksize += RelocSize( pages[i].reloclist );
     }
-    return( size );
+    padme = false;
+    if( ( blocksize / sizeof( pe_reloc_item ) ) & 0x1 ) {
+        blocksize += sizeof( pe_reloc_item );
+        padme = true;
+    }
+    blocksize += 2 * sizeof( unsigned_32 );
+    WriteLoadU32( pages[0].pagerva );
+    WriteLoadU32( blocksize );
+    for( i = 0; i < count; i++ ) {
+        DumpRelocList( pages[i].reloclist );
+    }
+    if( padme ) {
+        PadLoad( sizeof( pe_reloc_item ) );
+    }
+    return( size + blocksize );
 }
 
 static unsigned WriteFixupInfo( pe_object *object, unsigned file_align, pe_dir_entry *entry )
@@ -704,25 +749,56 @@ static unsigned WriteFixupInfo( pe_object *object, unsigned file_align, pe_dir_e
     group_entry     *group;
     reloc_info      *reloclist_array;
     unsigned long   size;
+    page_relocs     *pages;
+    unsigned        count;
+    unsigned        i;
+    unsigned        j;
 
     strncpy( object->name, ".reloc", PE_OBJ_NAME_LEN );
-    object->physical_offset = NullAlign( file_align );
+    object->physical_offset = SectionFileOffset( object->rva, file_align );
     object->flags = PE_OBJ_INIT_DATA | PE_OBJ_READABLE | PE_OBJ_DISCARDABLE;
     size = 0;
     /*
-     * When using non-default object alignment, groups and pages need
-     * not be in sync at all.
+     * Each group keeps one relocation list per image page it touches.
+     * With a section alignment below the page size two groups can share
+     * a page, so collect the non-empty lists in image order first and
+     * write a single block for each page.
      */
+    numpages = 0;
     for( group = Groups; group != NULL; group = group->next ) {
-        reloclist_array = group->g.reloclist_array;
-        if( reloclist_array != NULL ) {
-            pagerva = group->linear;
-            numpages = __ROUND_UP_SIZE_TO_4K( group->size );
-            while( numpages-- > 0 ) {
-                size = WriteRelocList( *reloclist_array++, size, pagerva );
-                pagerva += OSF_PAGE_SIZE;
+        if( group->g.reloclist_array != NULL ) {
+            numpages += OSF_PAGE_COUNT( ( group->linear & OSF_PAGE_MASK ) + group->size );
+        }
+    }
+    count = 0;
+    pages = NULL;
+    if( numpages > 0 ) {
+        pages = MemAllocSafe( numpages * sizeof( page_relocs ) );
+        for( group = Groups; group != NULL; group = group->next ) {
+            reloclist_array = group->g.reloclist_array;
+            if( reloclist_array != NULL ) {
+                pagerva = group->linear & ~OSF_PAGE_MASK;
+                numpages = OSF_PAGE_COUNT( ( group->linear & OSF_PAGE_MASK ) + group->size );
+                while( numpages-- > 0 ) {
+                    if( RelocSize( *reloclist_array ) != 0 ) {
+                        pages[count].pagerva = pagerva;
+                        pages[count].reloclist = *reloclist_array;
+                        count++;
+                    }
+                    reloclist_array++;
+                    pagerva += OSF_PAGE_SIZE;
+                }
             }
         }
+    }
+    for( i = 0; i < count; i += j ) {
+        for( j = 1; i + j < count && pages[i + j].pagerva == pages[i].pagerva; j++ ) {
+            /* same page, other group */
+        }
+        size = WriteRelocBlock( pages + i, j, size );
+    }
+    if( pages != NULL ) {
+        MemFree( pages );
     }
     PadLoad( sizeof( pe_fixup_header ) );
     size += sizeof( pe_fixup_header );
@@ -739,7 +815,7 @@ static unsigned WriteDescription( pe_object *object, unsigned file_align )
 
     desc_len = strlen( FmtData.description );
     strncpy( object->name, ".desc", PE_OBJ_NAME_LEN );
-    object->physical_offset = NullAlign( file_align );
+    object->physical_offset = SectionFileOffset( object->rva, file_align );
     object->flags = PE_OBJ_INIT_DATA | PE_OBJ_READABLE;
     object->physical_size = __ROUND_UP_SIZE( desc_len, file_align );
     WriteLoad( FmtData.description, desc_len );
@@ -814,7 +890,7 @@ static unsigned WritePEResources( pe_exe_header *pehdr, pe_object *object, unsig
     einfo.name = Root->outfile->fname;
     einfo.u.PEInfo.WinHead = pehdr;
     einfo.Type = EXE_TYPE_PE;
-    status = BuildPEResourceObject( &einfo, rinfo, object, object->rva, NullAlign( file_align ), !allopen );
+    status = BuildPEResourceObject( &einfo, rinfo, object, object->rva, SectionFileOffset( object->rva, file_align ), !allopen );
     CloseResFiles( rinfo );
     return( object->physical_size );
 }
@@ -834,7 +910,7 @@ static unsigned WriteDebugTable( pe_object *object, const char *symfilename,
         size = sizeof( debug_directory );
     }
     strncpy( object->name, ".rdata", PE_OBJ_NAME_LEN );
-    object->physical_offset = NullAlign( file_align );
+    object->physical_offset = SectionFileOffset( object->rva, file_align );
     object->flags = PE_OBJ_INIT_DATA | PE_OBJ_READABLE;
     object->physical_size = __ROUND_UP_SIZE( size, file_align );
 
@@ -1129,6 +1205,12 @@ void FiniPELoadFile( void )
             FmtData.u.os2fam.segment_shift = DEFAULT_SEG_SHIFT;
         }
 
+        if( FlatImage() ) {
+            /*
+             * the file is a copy of the RVA space, see FlatImage()
+             */
+            file_align = FmtData.objalign;
+        }
         PE64( pehdr ).file_align = file_align;
 
         if( FmtData.u.pe.osv_specd ) {
@@ -1224,7 +1306,11 @@ void FiniPELoadFile( void )
             image_size += __ROUND_UP_SIZE( size, FmtData.objalign );
             ++tbl_obj;
         }
-        NullAlign( file_align ); /* pad out last page */
+        if( FlatImage() ) {
+            SectionFileOffset( image_size, file_align );
+        } else {
+            NullAlign( file_align ); /* pad out last page */
+        }
         PE64( pehdr ).image_size = image_size;
         PE64( pehdr ).headers_size = objects[0].physical_offset;
     } else {
@@ -1300,6 +1386,12 @@ void FiniPELoadFile( void )
         }
 
         file_align = 1UL << FmtData.u.os2fam.segment_shift;
+        if( FlatImage() ) {
+            /*
+             * the file is a copy of the RVA space, see FlatImage()
+             */
+            file_align = FmtData.objalign;
+        }
         PE32( pehdr ).file_align = file_align;
 
         if( FmtData.u.pe.osv_specd ) {
@@ -1399,7 +1491,11 @@ void FiniPELoadFile( void )
             image_size += __ROUND_UP_SIZE( size, FmtData.objalign );
             ++tbl_obj;
         }
-        NullAlign( file_align ); /* pad out last page */
+        if( FlatImage() ) {
+            SectionFileOffset( image_size, file_align );
+        } else {
+            NullAlign( file_align ); /* pad out last page */
+        }
         PE32( pehdr ).image_size = image_size;
         PE32( pehdr ).headers_size = objects[0].physical_offset;
     }
