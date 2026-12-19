@@ -699,6 +699,7 @@ static unsigned WriteExportInfo( pe_object *object, unsigned file_align, pe_dir_
     }
     MemFree( sort );
     section_size = eat - object->rva;
+    object->virtual_size = section_size;
     object->physical_size = __ROUND_UP_SIZE( section_size, file_align );
     directory_size = section_size;
     directory_entry->size = directory_size;
@@ -711,7 +712,7 @@ typedef struct page_relocs {
     reloc_info      reloclist;
 } page_relocs;
 
-static unsigned_32 WriteRelocBlock( page_relocs *pages, unsigned count, unsigned_32 section_size )
+static unsigned WriteRelocBlock( page_relocs *pages, unsigned count, unsigned section_size )
 /*****************************************************************************************
  * write one base relocation block holding the relocations of all lists
  * of one page
@@ -751,8 +752,8 @@ static unsigned WriteFixupInfo( pe_object *object, unsigned file_align, pe_dir_e
     unsigned        page_rva;
     group_entry     *group;
     reloc_info      *reloclist_array;
-    unsigned long   section_size;
-    unsigned long   directory_size;
+    unsigned        section_size;
+    unsigned        directory_size;
     page_relocs     *pages;
     unsigned        count;
     unsigned        i;
@@ -806,6 +807,7 @@ static unsigned WriteFixupInfo( pe_object *object, unsigned file_align, pe_dir_e
     }
     PadLoad( sizeof( pe_fixup_header ) );
     section_size += sizeof( pe_fixup_header );
+    object->virtual_size = section_size;
     object->physical_size = __ROUND_UP_SIZE( section_size, file_align );
     directory_size = section_size - sizeof( pe_fixup_header );
     directory_entry->size = directory_size;
@@ -816,12 +818,13 @@ static unsigned WriteFixupInfo( pe_object *object, unsigned file_align, pe_dir_e
 static unsigned WriteDescription( pe_object *object, unsigned file_align )
 /************************************************************************/
 {
-    size_t          section_size;
+    unsigned        section_size;
 
     section_size = strlen( FmtData.description );
     strncpy( object->name, ".desc", PE_OBJ_NAME_LEN );
     object->physical_offset = SectionFileOffset( object->rva, file_align );
     object->flags = PE_OBJ_INIT_DATA | PE_OBJ_READABLE;
+    object->virtual_size = section_size;
     object->physical_size = __ROUND_UP_SIZE( section_size, file_align );
     WriteLoad( FmtData.description, section_size );
     return( section_size );
@@ -918,6 +921,7 @@ static unsigned WriteDebugTable( pe_object *object, const char *symfilename,
     strncpy( object->name, ".rdata", PE_OBJ_NAME_LEN );
     object->physical_offset = SectionFileOffset( object->rva, file_align );
     object->flags = PE_OBJ_INIT_DATA | PE_OBJ_READABLE;
+    object->virtual_size = section_size;
     object->physical_size = __ROUND_UP_SIZE( section_size, file_align );
 
     /* write debug dir entry for DEBUG_TYPE_MISC */
