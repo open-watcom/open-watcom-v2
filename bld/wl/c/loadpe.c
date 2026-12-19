@@ -892,15 +892,21 @@ static unsigned WritePEResources( pe_exe_header *pehdr, pe_object *object, unsig
         FmtData.resource = NULL;
     }
     status = OpenResFiles( (ExtraRes *)FmtData.u.pe.resources, &rinfo, &allopen, EXE_TYPE_PE, Root->outfile->fname );
-    if( !status )               // we had a problem opening
+    if( !status ) {             // we had a problem opening
+        LinkState |= LS_LINK_ERROR;
         return( 0 );
+    }
     einfo.fp = POSIX2FP( Root->outfile->handle );
     einfo.name = Root->outfile->fname;
     einfo.u.PEInfo.WinHead = pehdr;
     einfo.Type = EXE_TYPE_PE;
     status = BuildPEResourceObject( &einfo, rinfo, object, object->rva, SectionFileOffset( object->rva, file_align ), !allopen );
     CloseResFiles( rinfo );
-    return( object->physical_size );
+    if( status ) {
+        LinkState |= LS_LINK_ERROR;
+        return( 0 );
+    }
+    return( object->virtual_size );
 }
 
 static unsigned WriteDebugTable( pe_object *object, const char *symfilename,
@@ -1309,6 +1315,10 @@ void FiniPELoadFile( void )
           || FmtData.u.pe.resources != NULL ) {
             tbl_obj->rva = image_size;
             section_size = WritePEResources( &pehdr, tbl_obj, file_align );
+            if( section_size == 0 ) {
+                MemFree( objects );
+                return;
+            }
             image_size += __ROUND_UP_SIZE( section_size, FmtData.objalign );
             ++tbl_obj;
         }
@@ -1494,6 +1504,10 @@ void FiniPELoadFile( void )
           || FmtData.u.pe.resources != NULL ) {
             tbl_obj->rva = image_size;
             section_size = WritePEResources( &pehdr, tbl_obj, file_align );
+            if( section_size == 0 ) {
+                MemFree( objects );
+                return;
+            }
             image_size += __ROUND_UP_SIZE( section_size, FmtData.objalign );
             ++tbl_obj;
         }
