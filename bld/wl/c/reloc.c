@@ -132,6 +132,7 @@ void WriteReloc( group_entry *group, offset off, void *reloc, size_t size )
 
     if( FmtData.type & MK_PE ) {
         reloc_info  *reloclist_array;
+        unsigned    page_index;
         reloc_info  *reloclist_head;
 
         reloclist_array = group->g.reloclist_array;
@@ -148,8 +149,8 @@ void WriteReloc( group_entry *group, offset off, void *reloc, size_t size )
          * one list per 4K page of the image, because a PE base
          * relocation block describes exactly one such page
          */
-        idx = ( ( group->linear & OSF_PAGE_MASK ) + off - group->addr.off ) >> OSF_PAGE_SHIFT;
-        reloclist_head = &reloclist_array[idx];
+        page_index = ( ( group->linear & OSF_PAGE_MASK ) + off - group->addr.off ) >> OSF_PAGE_SHIFT;
+        reloclist_head = &reloclist_array[page_index];
         StoreRelocItem( reloclist_head, reloc, size );
         group->section->relocs++;
         return;

@@ -1350,28 +1350,28 @@ static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *s
     target_addr = fix->target_addr;
 #ifdef _OS2
     if( FmtData.type & MK_PE ) {
-        unsigned_32 reltype;
+        unsigned_32 pe_reloc_type;
         bool        save;
-        offset      off;
+        offset      reloc_rva;
 
         save = true;
-        off = fix->loc_addr.off + seg->u.leader->group->linear;
+        reloc_rva = fix->loc_addr.off + seg->u.leader->group->linear;
         if( fix->type & FIX_HIGH ) {
-            reltype = PE_FIX_HIGHADJ;   // NYI: can be high when objalign == 0x10000
+            pe_reloc_type = PE_FIX_HIGHADJ;   // NYI: can be high when objalign == 0x10000
             breloc->rel_size = sizeof( high_pe_reloc_item );
             breloc->item.hpe.low_off = (unsigned_16)target_addr.off;
         } else if( (LinkState & LS_HAVE_MACHTYPE_MASK) == LS_HAVE_MIPS_CODE
           && ftype == FIX_OFFSET_26 ) {
-            reltype = PE_FIX_MIPSJMP;
+            pe_reloc_type = PE_FIX_MIPSJMP;
         } else if( ftype == FIX_OFFSET_16 ) {
             if( (FmtData.objalign & 0xFFFF) == 0 ) {
                 save = false;
             }
-            reltype = PE_FIX_LOW;
+            pe_reloc_type = PE_FIX_LOW;
         } else {
-            reltype = PE_FIX_HIGHLOW;
+            pe_reloc_type = PE_FIX_HIGHLOW;
         }
-        breloc->item.pe = ( off & OSF_PAGE_MASK ) | reltype;
+        breloc->item.pe = ( reloc_rva & OSF_PAGE_MASK ) | pe_reloc_type;
         return( save );
     } else if( FmtData.type & MK_NE ) {
         os2_reloc_item  *os2item;

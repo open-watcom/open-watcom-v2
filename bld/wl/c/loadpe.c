@@ -128,7 +128,7 @@ static offset CalcIDataSize( void )
     module_import   *mod;
     import_name     *imp;
     unsigned        iatsize;
-    unsigned        size;
+    unsigned        data_offset;
 
     iatsize = ( NumImports + NumMods ) * sizeof( pe_va );
     if( 0 == iatsize ) {
@@ -138,21 +138,21 @@ static offset CalcIDataSize( void )
     IData.eof_ilt_off = IData.ilt_off + iatsize;
     IData.iat_off = IData.eof_ilt_off + TocSize;
     IData.mod_name_off = IData.iat_off + iatsize;
-    size = 0;
+    data_offset = 0;
     for( mod = PEImpList; mod != NULL; mod = mod->next ) {
-        size += mod->mod->len + 1;
+        data_offset += mod->mod->len + 1;
     }
-    IData.hint_off = IData.mod_name_off + size;
-    size = IData.hint_off;
+    IData.hint_off = IData.mod_name_off + data_offset;
+    data_offset = IData.hint_off;
     for( mod = PEImpList; mod != NULL; mod = mod->next ) {
         for( imp = mod->imports; imp != NULL; imp = imp->next ) {
             if( imp->imp != NULL ) {
-                size = __ROUND_UP_SIZE_EVEN( size );
-                size += imp->imp->len + sizeof( unsigned_16 ) + sizeof( unsigned_8 );
+                data_offset = __ROUND_UP_SIZE_EVEN( data_offset );
+                data_offset += imp->imp->len + sizeof( unsigned_16 ) + sizeof( unsigned_8 );
             }
         }
     }
-    IData.total_size = size;
+    IData.total_size = data_offset;
     return( IData.total_size );
 }
 
@@ -377,22 +377,22 @@ static unsigned WriteDataPages( pe_exe_header *pehdr, pe_object *object, unsigne
 {
     group_entry     *group;
     const char      *name;
-    unsigned        linear;
+    unsigned        image_end_rva;
     seg_leader      *leader;
-    unsigned        size_v;
-    unsigned        size_ph;
-    unsigned        code_base;
-    unsigned        data_base;
+    unsigned        section_size;
+    unsigned        section_data_size;
+    unsigned        code_section_rva;
+    unsigned        data_section_rva;
     unsigned        entry_rva;
     unsigned        init_data_size;
     unsigned        code_size;
 
-    linear = 0;
+    image_end_rva = 0;
     entry_rva = 0;
     init_data_size = 0;
     code_size = 0;
-    code_base = 0xFFFFFFFFUL;
-    data_base = 0xFFFFFFFFUL;
+    code_section_rva = 0xFFFFFFFFUL;
+    data_section_rva = 0xFFFFFFFFUL;
     for( group = Groups; group != NULL; group = group->next) {
         if( group->totalsize == 0 )
             continue;   // DANGER DANGER DANGER <--!!!
@@ -406,18 +406,18 @@ static unsigned WriteDataPages( pe_exe_header *pehdr, pe_object *object, unsigne
             }
         }
         strncpy( object->name, name, PE_OBJ_NAME_LEN );
-        size_ph = CalcGroupSize( group );
+        section_data_size = CalcGroupSize( group );
         if( group == DataGroup
           && FmtData.dgroupsplitseg != NULL ) {
-            size_v = group->totalsize;
+            section_size = group->totalsize;
             if( StackSegPtr != NULL ) {
-                size_v -= StackSize;
+                section_size -= StackSize;
             }
         } else {
-            size_v = size_ph;
+            section_size = section_data_size;
         }
-        linear = __ROUND_UP_SIZE( size_v, FmtData.objalign );
-        linear += group->linear;
+        image_end_rva = __ROUND_UP_SIZE( section_size, FmtData.objalign );
+        image_end_rva += group->linear;
         if( StartInfo.addr.seg == group->addr.seg ) {
             entry_rva = group->linear + StartInfo.addr.off;
         }
@@ -425,11 +425,11 @@ static unsigned WriteDataPages( pe_exe_header *pehdr, pe_object *object, unsigne
         /*
         //  Why weren't we filling in this field? MS do!
         */
-        object->virtual_size = size_v;
+        object->virtual_size = section_size;
         if( FlatImage() ) {
-            object->physical_size = __ROUND_UP_SIZE( size_v, file_align );
+            object->physical_size = __ROUND_UP_SIZE( section_size, file_align );
         } else {
-            object->physical_size = __ROUND_UP_SIZE( size_ph, file_align );
+            object->physical_size = __ROUND_UP_SIZE( section_data_size, file_align );
         }
 
         object->flags = 0;
@@ -441,8 +441,8 @@ static unsigned WriteDataPages( pe_exe_header *pehdr, pe_object *object, unsigne
                 object->flags |= PE_OBJ_WRITABLE;
             }
             init_data_size += object->physical_size;
-            if( object->rva < data_base ) {
-                data_base = object->rva;
+            if( object->rva < data_section_rva ) {
+                data_section_rva = object->rva;
             }
         } else {
             object->flags |= PE_OBJ_CODE | PE_OBJ_EXECUTABLE;
@@ -453,37 +453,37 @@ static unsigned WriteDataPages( pe_exe_header *pehdr, pe_object *object, unsigne
                 object->flags |= PE_OBJ_NOT_PAGABLE;
             }
             code_size += object->physical_size;
-            if( object->rva < code_base ) {
-                code_base = object->rva;
+            if( object->rva < code_section_rva ) {
+                code_section_rva = object->rva;
             }
         }
         if( group->segflags & SEG_PURE ) {
             object->flags |= PE_OBJ_SHARED;
         }
-        if( size_ph != 0
+        if( section_data_size != 0
           || FlatImage() ) {
             object->physical_offset = SectionFileOffset( object->rva, file_align );
         }
-        if( size_ph != 0 ) {
+        if( section_data_size != 0 ) {
             WriteGroupLoad( group, false );
-            PadLoad( size_ph - group->size );
+            PadLoad( section_data_size - group->size );
         }
         ++object;
     }
-    if( code_base == 0xFFFFFFFFUL ) {
-        code_base = 0;
+    if( code_section_rva == 0xFFFFFFFFUL ) {
+        code_section_rva = 0;
     }
-    if( data_base == 0xFFFFFFFFUL ) {
-        data_base = 0;
+    if( data_section_rva == 0xFFFFFFFFUL ) {
+        data_section_rva = 0;
     }
-    PE( *pehdr, code_base ) = code_base;
+    PE( *pehdr, code_base ) = code_section_rva;
     PE( *pehdr, entry_rva ) = entry_rva;
     PE( *pehdr, init_data_size ) = init_data_size;
     PE( *pehdr, code_size ) = code_size;
     if( (LinkState & LS_HAVE_X64_CODE) == 0 ) {
-        PE32( *pehdr ).data_base = data_base;
+        PE32( *pehdr ).data_base = data_section_rva;
     }
-    return( linear );
+    return( image_end_rva );
 }
 
 static void WalkImportsMods( void (*action)(dll_sym_info *, offset *),
@@ -501,7 +501,7 @@ static void WalkImportsMods( void (*action)(dll_sym_info *, offset *),
     }
 }
 
-static void WriteIAT( virt_mem buf, offset linear )
+static void WriteIAT( virt_mem buf, offset section_rva )
 /*************************************************/
 {
     module_import   *mod;
@@ -511,7 +511,7 @@ static void WriteIAT( virt_mem buf, offset linear )
     offset          hint_rva ;
 
     pos = 0;
-    hint_rva = IData.hint_off + linear;
+    hint_rva = IData.hint_off + section_rva;
     for( mod = PEImpList; mod != NULL; mod = mod->next ) {
         for( imp = mod->imports; imp != NULL; imp = imp->next ) {
             if( imp->imp != NULL ) {
@@ -540,15 +540,16 @@ static void WriteImportInfo( void )
     group_entry         *group;
     module_import       *mod;
     import_name         *imp;
-    unsigned            size;
+    unsigned            iat_offset;
+    unsigned            import_name_size;
     unsigned            mod_name_rva;
-    offset              linear;
+    offset              section_rva;
 
     if( IDataGroup == NULL ) {
         return;
     }
     group = IDataGroup;
-    linear = group->linear;
+    section_rva = group->linear;
     group->size = IData.total_size;
     buf = IData.sdata->u1.vm_ptr;
     pos = 0;
@@ -556,25 +557,25 @@ static void WriteImportInfo( void )
     dir.major = 0;
     dir.minor = 0;
     /* dump the directory table */
-    size = 0;
-    mod_name_rva = IData.mod_name_off + linear;
+    iat_offset = 0;
+    mod_name_rva = IData.mod_name_off + section_rva;
     for( mod = PEImpList; mod != NULL; mod = mod->next ) {
         dir.name_rva = mod_name_rva;
-        dir.import_lookup_table_rva = IData.ilt_off + size + linear;
-        dir.import_address_table_rva = IData.iat_off + size + linear;
-        size += ( mod->num_entries + 1 ) * sizeof( pe_va );
+        dir.import_lookup_table_rva = IData.ilt_off + iat_offset + section_rva;
+        dir.import_address_table_rva = IData.iat_off + iat_offset + section_rva;
+        iat_offset += ( mod->num_entries + 1 ) * sizeof( pe_va );
         mod_name_rva += mod->mod->len + 1;
         PutInfo( buf+pos, &dir, sizeof( dir ) );
         pos += sizeof( dir );
     }
     PutInfoNulls( buf + pos, sizeof( dir ) );    /* NULL entry marks end of table */
     pos += sizeof( dir );
-    WriteIAT( buf + IData.ilt_off, linear ); // Import Lookup table
+    WriteIAT( buf + IData.ilt_off, section_rva ); // Import Lookup table
     WriteToc( buf + IData.eof_ilt_off );
     for( pos = IData.eof_ilt_off; pos < IData.iat_off; pos += sizeof( pe_va ) ) {
         XFerReloc( pos, group, PE_FIX_HIGHLOW, 0 );
     }
-    WriteIAT( buf + IData.iat_off, linear ); // Import Address table
+    WriteIAT( buf + IData.iat_off, section_rva ); // Import Address table
     pos = IData.mod_name_off;            /* write the module names */
     for( mod = PEImpList; mod != NULL; mod = mod->next ) {
         int name_size = mod->mod->len + 1;
@@ -592,9 +593,9 @@ static void WriteImportInfo( void )
                 }
                 PutInfo( buf + pos, &hint, sizeof( hint ) );
                 pos += sizeof( hint );
-                size = imp->imp->len;
-                PutInfo( buf + pos, imp->imp->name.u.ptr, size );
-                pos += size;
+                import_name_size = imp->imp->len;
+                PutInfo( buf + pos, imp->imp->name.u.ptr, import_name_size );
+                pos += import_name_size;
                 PutInfoNulls( buf + pos, 1 );
                 pos++;
                 hint++;
@@ -610,10 +611,11 @@ static int namecmp_exp( const void *pn1, const void *pn2 )
 }
 
 
-static unsigned WriteExportInfo( pe_object *object, unsigned file_align, pe_dir_entry *entry )
+static unsigned WriteExportInfo( pe_object *object, unsigned file_align, pe_dir_entry *directory_entry )
 /********************************************************************************************/
 {
-    unsigned            size;
+    unsigned            section_size;
+    unsigned            directory_size;
     pe_export_directory dir;
     const char          *name;
     size_t              namelen;
@@ -696,59 +698,61 @@ static unsigned WriteExportInfo( pe_object *object, unsigned file_align, pe_dir_
         WriteLoad( exp->name.u.ptr, strlen( exp->name.u.ptr ) + 1 );
     }
     MemFree( sort );
-    size = eat - object->rva;
-    object->physical_size = __ROUND_UP_SIZE( size, file_align );
-    entry->size = size;
-    entry->rva = object->rva;
-    return( size );
+    section_size = eat - object->rva;
+    object->physical_size = __ROUND_UP_SIZE( section_size, file_align );
+    directory_size = section_size;
+    directory_entry->size = directory_size;
+    directory_entry->rva = object->rva;
+    return( section_size );
 }
 
 typedef struct page_relocs {
-    unsigned_32     pagerva;
+    unsigned_32     page_rva;
     reloc_info      reloclist;
 } page_relocs;
 
-static unsigned_32 WriteRelocBlock( page_relocs *pages, unsigned count, unsigned_32 size )
+static unsigned_32 WriteRelocBlock( page_relocs *pages, unsigned count, unsigned_32 section_size )
 /*****************************************************************************************
  * write one base relocation block holding the relocations of all lists
  * of one page
  */
 {
-    unsigned        blocksize;
+    unsigned        block_size;
     unsigned        i;
     bool            padme;
 
-    blocksize = 0;
+    block_size = 0;
     for( i = 0; i < count; i++ ) {
-        blocksize += RelocSize( pages[i].reloclist );
+        block_size += RelocSize( pages[i].reloclist );
     }
     padme = false;
-    if( ( blocksize / sizeof( pe_reloc_item ) ) & 0x1 ) {
-        blocksize += sizeof( pe_reloc_item );
+    if( ( block_size / sizeof( pe_reloc_item ) ) & 0x1 ) {
+        block_size += sizeof( pe_reloc_item );
         padme = true;
     }
-    blocksize += 2 * sizeof( unsigned_32 );
-    WriteLoadU32( pages[0].pagerva );
-    WriteLoadU32( blocksize );
+    block_size += 2 * sizeof( unsigned_32 );
+    WriteLoadU32( pages[0].page_rva );
+    WriteLoadU32( block_size );
     for( i = 0; i < count; i++ ) {
         DumpRelocList( pages[i].reloclist );
     }
     if( padme ) {
         PadLoad( sizeof( pe_reloc_item ) );
     }
-    return( size + blocksize );
+    return( section_size + block_size );
 }
 
-static unsigned WriteFixupInfo( pe_object *object, unsigned file_align, pe_dir_entry *entry )
+static unsigned WriteFixupInfo( pe_object *object, unsigned file_align, pe_dir_entry *directory_entry )
 /********************************************************************************************
  * dump the fixup table
  */
 {
     unsigned        numpages;
-    unsigned        pagerva;
+    unsigned        page_rva;
     group_entry     *group;
     reloc_info      *reloclist_array;
-    unsigned long   size;
+    unsigned long   section_size;
+    unsigned long   directory_size;
     page_relocs     *pages;
     unsigned        count;
     unsigned        i;
@@ -757,7 +761,7 @@ static unsigned WriteFixupInfo( pe_object *object, unsigned file_align, pe_dir_e
     strncpy( object->name, ".reloc", PE_OBJ_NAME_LEN );
     object->physical_offset = SectionFileOffset( object->rva, file_align );
     object->flags = PE_OBJ_INIT_DATA | PE_OBJ_READABLE | PE_OBJ_DISCARDABLE;
-    size = 0;
+    section_size = 0;
     /*
      * Each group keeps one relocation list per image page it touches.
      * With a section alignment below the page size two groups can share
@@ -777,49 +781,50 @@ static unsigned WriteFixupInfo( pe_object *object, unsigned file_align, pe_dir_e
         for( group = Groups; group != NULL; group = group->next ) {
             reloclist_array = group->g.reloclist_array;
             if( reloclist_array != NULL ) {
-                pagerva = group->linear & ~OSF_PAGE_MASK;
+                page_rva = group->linear & ~OSF_PAGE_MASK;
                 numpages = OSF_PAGE_COUNT( ( group->linear & OSF_PAGE_MASK ) + group->size );
                 while( numpages-- > 0 ) {
                     if( RelocSize( *reloclist_array ) != 0 ) {
-                        pages[count].pagerva = pagerva;
+                        pages[count].page_rva = page_rva;
                         pages[count].reloclist = *reloclist_array;
                         count++;
                     }
                     reloclist_array++;
-                    pagerva += OSF_PAGE_SIZE;
+                    page_rva += OSF_PAGE_SIZE;
                 }
             }
         }
     }
     for( i = 0; i < count; i += j ) {
-        for( j = 1; i + j < count && pages[i + j].pagerva == pages[i].pagerva; j++ ) {
+        for( j = 1; i + j < count && pages[i + j].page_rva == pages[i].page_rva; j++ ) {
             /* same page, other group */
         }
-        size = WriteRelocBlock( pages + i, j, size );
+        section_size = WriteRelocBlock( pages + i, j, section_size );
     }
     if( pages != NULL ) {
         MemFree( pages );
     }
     PadLoad( sizeof( pe_fixup_header ) );
-    size += sizeof( pe_fixup_header );
-    object->physical_size = __ROUND_UP_SIZE( size, file_align );
-    entry->size = size - sizeof( pe_fixup_header );
-    entry->rva = object->rva;
-    return( size );
+    section_size += sizeof( pe_fixup_header );
+    object->physical_size = __ROUND_UP_SIZE( section_size, file_align );
+    directory_size = section_size - sizeof( pe_fixup_header );
+    directory_entry->size = directory_size;
+    directory_entry->rva = object->rva;
+    return( section_size );
 }
 
 static unsigned WriteDescription( pe_object *object, unsigned file_align )
 /************************************************************************/
 {
-    size_t          desc_len;
+    size_t          section_size;
 
-    desc_len = strlen( FmtData.description );
+    section_size = strlen( FmtData.description );
     strncpy( object->name, ".desc", PE_OBJ_NAME_LEN );
     object->physical_offset = SectionFileOffset( object->rva, file_align );
     object->flags = PE_OBJ_INIT_DATA | PE_OBJ_READABLE;
-    object->physical_size = __ROUND_UP_SIZE( desc_len, file_align );
-    WriteLoad( FmtData.description, desc_len );
-    return( desc_len );
+    object->physical_size = __ROUND_UP_SIZE( section_size, file_align );
+    WriteLoad( FmtData.description, section_size );
+    return( section_size );
 }
 
 bool RcPadFile( FILE *fp, size_t pad )
@@ -896,23 +901,24 @@ static unsigned WritePEResources( pe_exe_header *pehdr, pe_object *object, unsig
 }
 
 static unsigned WriteDebugTable( pe_object *object, const char *symfilename,
-                unsigned file_align, unsigned time_stamp, pe_dir_entry *entry )
+                unsigned file_align, unsigned time_stamp, pe_dir_entry *directory_entry )
 /***********************************************************************************/
 {
     debug_directory dir;
-    unsigned        size;
+    unsigned        section_size;
+    unsigned        directory_size;
 
     if( symfilename == NULL ) {
         /* two entries */
-        size = 2 * sizeof( debug_directory );
+        section_size = 2 * sizeof( debug_directory );
     } else {
         /* one entry */
-        size = sizeof( debug_directory );
+        section_size = sizeof( debug_directory );
     }
     strncpy( object->name, ".rdata", PE_OBJ_NAME_LEN );
     object->physical_offset = SectionFileOffset( object->rva, file_align );
     object->flags = PE_OBJ_INIT_DATA | PE_OBJ_READABLE;
-    object->physical_size = __ROUND_UP_SIZE( size, file_align );
+    object->physical_size = __ROUND_UP_SIZE( section_size, file_align );
 
     /* write debug dir entry for DEBUG_TYPE_MISC */
     dir.flags = 0;
@@ -941,9 +947,10 @@ static unsigned WriteDebugTable( pe_object *object, const char *symfilename,
         WriteLoad( &dir, sizeof( debug_directory ) );
     }
 
-    entry->size = size;
-    entry->rva = object->rva;
-    return( size );
+    directory_size = section_size;
+    directory_entry->size = directory_size;
+    directory_entry->rva = object->rva;
+    return( section_size );
 }
 
 static void CheckNumRelocs( void )
@@ -969,15 +976,15 @@ static void CheckNumRelocs( void )
     LinkState &= ~LS_MAKE_RELOCS;
 }
 
-static seg_leader *SetLeaderTable( const char *name, pe_dir_entry *entry )
+static seg_leader *SetLeaderTable( const char *name, pe_dir_entry *directory_entry )
 /************************************************************************/
 {
     seg_leader      *leader;
 
     leader = FindSegment( Root, name );
     if( leader != NULL ) {
-        entry->rva =  leader->group->linear + SEG_GROUP_DELTA( leader );
-        entry->size = leader->size;
+        directory_entry->rva =  leader->group->linear + SEG_GROUP_DELTA( leader );
+        directory_entry->size = leader->size;
     }
     return( leader );
 }
@@ -1146,7 +1153,8 @@ void FiniPELoadFile( void )
     pe_object       *tbl_obj;
     unsigned        head_size;
     unsigned        file_align;
-    unsigned        size;
+    unsigned        reserve_size;
+    unsigned        section_size;
     unsigned        image_size;
 
     file_align = 1UL << FmtData.u.os2fam.segment_shift;
@@ -1244,22 +1252,22 @@ void FiniPELoadFile( void )
          * set stack reserved size for executable
          * zero for DLL (StackSize is already set to zero)
          */
-        PE64( pehdr ).stack_reserve_size.u._32[0] = size = StackSize;
+        PE64( pehdr ).stack_reserve_size.u._32[0] = reserve_size = StackSize;
         PE64( pehdr ).stack_reserve_size.u._32[1] = 0;
         /*
          * set committed size for executable
          */
-        PE64( pehdr ).stack_commit_size.u._32[0] = get_stack_commit_size( size );
+        PE64( pehdr ).stack_commit_size.u._32[0] = get_stack_commit_size( reserve_size );
         PE64( pehdr ).stack_commit_size.u._32[1] = 0;
         /*
          * set initial heap reserved size, if not setup use default value
          */
-        PE64( pehdr ).heap_reserve_size.u._32[0] = size = get_heap_reserve_size();
+        PE64( pehdr ).heap_reserve_size.u._32[0] = reserve_size = get_heap_reserve_size();
         PE64( pehdr ).heap_reserve_size.u._32[1] = 0;
         /*
          * set initial heap commited size, if not setup use default value
          */
-        PE64( pehdr ).heap_commit_size.u._32[0] = get_heap_commit_size( size );
+        PE64( pehdr ).heap_commit_size.u._32[0] = get_heap_commit_size( reserve_size );
         PE64( pehdr ).heap_commit_size.u._32[1] = 0;
 
         PE64( pehdr ).num_tables = PE_TBL_NUMBER;
@@ -1277,33 +1285,33 @@ void FiniPELoadFile( void )
         tbl_obj = &objects[NumGroups];
         if( FmtData.u.os2fam.exports != NULL ) {
             tbl_obj->rva = image_size;
-            size = WriteExportInfo( tbl_obj, file_align, &PE_DIRECTORY( pehdr, PE_TBL_EXPORT ) );
-            image_size += __ROUND_UP_SIZE( size, FmtData.objalign );
+            section_size = WriteExportInfo( tbl_obj, file_align, &PE_DIRECTORY( pehdr, PE_TBL_EXPORT ) );
+            image_size += __ROUND_UP_SIZE( section_size, FmtData.objalign );
             ++tbl_obj;
         }
         if( LinkState & LS_MAKE_RELOCS ) {
             tbl_obj->rva = image_size;
-            size = WriteFixupInfo( tbl_obj, file_align, &PE_DIRECTORY( pehdr, PE_TBL_FIXUP ) );
-            image_size += __ROUND_UP_SIZE( size, FmtData.objalign );
+            section_size = WriteFixupInfo( tbl_obj, file_align, &PE_DIRECTORY( pehdr, PE_TBL_FIXUP ) );
+            image_size += __ROUND_UP_SIZE( section_size, FmtData.objalign );
             ++tbl_obj;
         }
         if( FmtData.description != NULL ) {
             tbl_obj->rva = image_size;
-            size = WriteDescription( tbl_obj, file_align );
-            image_size += __ROUND_UP_SIZE( size, FmtData.objalign );
+            section_size = WriteDescription( tbl_obj, file_align );
+            image_size += __ROUND_UP_SIZE( section_size, FmtData.objalign );
             ++tbl_obj;
         }
         if( FmtData.resource != NULL
           || FmtData.u.pe.resources != NULL ) {
             tbl_obj->rva = image_size;
-            size = WritePEResources( &pehdr, tbl_obj, file_align );
-            image_size += __ROUND_UP_SIZE( size, FmtData.objalign );
+            section_size = WritePEResources( &pehdr, tbl_obj, file_align );
+            image_size += __ROUND_UP_SIZE( section_size, FmtData.objalign );
             ++tbl_obj;
         }
         if( LinkFlags & LF_CV_DBI_FLAG ) {
             tbl_obj->rva = image_size;
-            size = WriteDebugTable( tbl_obj, SymFileName, file_align, pehdr.fheader.time_stamp, &PE_DIRECTORY( pehdr, PE_TBL_DEBUG ) );
-            image_size += __ROUND_UP_SIZE( size, FmtData.objalign );
+            section_size = WriteDebugTable( tbl_obj, SymFileName, file_align, pehdr.fheader.time_stamp, &PE_DIRECTORY( pehdr, PE_TBL_DEBUG ) );
+            image_size += __ROUND_UP_SIZE( section_size, FmtData.objalign );
             ++tbl_obj;
         }
         if( FlatImage() ) {
@@ -1433,19 +1441,19 @@ void FiniPELoadFile( void )
          * set stack reserved size for executable
          * zero for DLL (StackSize is already set to zero)
          */
-        PE32( pehdr ).stack_reserve_size = size = StackSize;
+        PE32( pehdr ).stack_reserve_size = reserve_size = StackSize;
         /*
          * set committed size for executable
          */
-        PE32( pehdr ).stack_commit_size = get_stack_commit_size( size );
+        PE32( pehdr ).stack_commit_size = get_stack_commit_size( reserve_size );
         /*
          * set initial heap reserved size, if not setup use default value
          */
-        PE32( pehdr ).heap_reserve_size = size = get_heap_reserve_size();
+        PE32( pehdr ).heap_reserve_size = reserve_size = get_heap_reserve_size();
         /*
          * set initial heap commited size, if not setup use default value
          */
-        PE32( pehdr ).heap_commit_size = get_heap_commit_size( size );
+        PE32( pehdr ).heap_commit_size = get_heap_commit_size( reserve_size );
 
         PE32( pehdr ).num_tables = PE_TBL_NUMBER;
         CurrSect = Root;
@@ -1462,33 +1470,33 @@ void FiniPELoadFile( void )
         tbl_obj = &objects[NumGroups];
         if( FmtData.u.os2fam.exports != NULL ) {
             tbl_obj->rva = image_size;
-            size = WriteExportInfo( tbl_obj, file_align, &PE_DIRECTORY( pehdr, PE_TBL_EXPORT ) );
-            image_size += __ROUND_UP_SIZE( size, FmtData.objalign );
+            section_size = WriteExportInfo( tbl_obj, file_align, &PE_DIRECTORY( pehdr, PE_TBL_EXPORT ) );
+            image_size += __ROUND_UP_SIZE( section_size, FmtData.objalign );
             ++tbl_obj;
         }
         if( LinkState & LS_MAKE_RELOCS ) {
             tbl_obj->rva = image_size;
-            size = WriteFixupInfo( tbl_obj, file_align, &PE_DIRECTORY( pehdr, PE_TBL_FIXUP ) );
-            image_size += __ROUND_UP_SIZE( size, FmtData.objalign );
+            section_size = WriteFixupInfo( tbl_obj, file_align, &PE_DIRECTORY( pehdr, PE_TBL_FIXUP ) );
+            image_size += __ROUND_UP_SIZE( section_size, FmtData.objalign );
             ++tbl_obj;
         }
         if( FmtData.description != NULL ) {
             tbl_obj->rva = image_size;
-            size = WriteDescription( tbl_obj, file_align );
-            image_size += __ROUND_UP_SIZE( size, FmtData.objalign );
+            section_size = WriteDescription( tbl_obj, file_align );
+            image_size += __ROUND_UP_SIZE( section_size, FmtData.objalign );
             ++tbl_obj;
         }
         if( FmtData.resource != NULL
           || FmtData.u.pe.resources != NULL ) {
             tbl_obj->rva = image_size;
-            size = WritePEResources( &pehdr, tbl_obj, file_align );
-            image_size += __ROUND_UP_SIZE( size, FmtData.objalign );
+            section_size = WritePEResources( &pehdr, tbl_obj, file_align );
+            image_size += __ROUND_UP_SIZE( section_size, FmtData.objalign );
             ++tbl_obj;
         }
         if( LinkFlags & LF_CV_DBI_FLAG ) {
             tbl_obj->rva = image_size;
-            size = WriteDebugTable( tbl_obj, SymFileName, file_align, pehdr.fheader.time_stamp, &PE_DIRECTORY( pehdr, PE_TBL_DEBUG ) );
-            image_size += __ROUND_UP_SIZE( size, FmtData.objalign );
+            section_size = WriteDebugTable( tbl_obj, SymFileName, file_align, pehdr.fheader.time_stamp, &PE_DIRECTORY( pehdr, PE_TBL_DEBUG ) );
+            image_size += __ROUND_UP_SIZE( section_size, FmtData.objalign );
             ++tbl_obj;
         }
         if( FlatImage() ) {
@@ -1645,7 +1653,7 @@ static void ReadExports( unsigned namestart, unsigned nameend,
     MemFree( ordbuf );
 }
 
-void ReadPEExportTable( f_handle file, pe_dir_entry *export_dir )
+void ReadPEExportTable( f_handle file, pe_dir_entry *export_directory )
 /****************************************************************
  * read a PE export table, and set ordinal values accordingly.
  */
@@ -1665,15 +1673,15 @@ void ReadPEExportTable( f_handle file, pe_dir_entry *export_dir )
     if( nameptrsize == 0 )                      /* NOTE: <-- premature return */
         return;
     nameptrs = MemAllocSafe( nameptrsize + sizeof( unsigned_32 ) );
-    QSeek( file, table.name_ptr_table_rva - export_dir->rva, fname );
+    QSeek( file, table.name_ptr_table_rva - export_directory->rva, fname );
     QRead( file, nameptrs, nameptrsize, fname );
     numentries = 1;
-    entrystart = table.ordinal_table_rva - export_dir->rva;
+    entrystart = table.ordinal_table_rva - export_directory->rva;
     curr = nameptrs;
-    *curr -= export_dir->rva;
+    *curr -= export_directory->rva;
     namestart = *curr++;
     for( nameptrsize -= sizeof( unsigned_32 ); nameptrsize > 0; nameptrsize -= sizeof( unsigned_32 ) ) {
-        *curr -= export_dir->rva;
+        *curr -= export_directory->rva;
         if( *curr - namestart > TokSize ) {
             ReadExports( namestart, *(curr - 1), entrystart, numentries, table.ordinal_base, file, fname );
             entrystart += numentries * sizeof( unsigned_16 );
@@ -1683,7 +1691,7 @@ void ReadPEExportTable( f_handle file, pe_dir_entry *export_dir )
         numentries++;
         curr++;
     }   /* NOTE! this assumes the name table is at the end */
-    ReadExports( namestart, export_dir->size + *nameptrs, entrystart, numentries, table.ordinal_base, file, fname );
+    ReadExports( namestart, export_directory->size + *nameptrs, entrystart, numentries, table.ordinal_base, file, fname );
     MemFree( nameptrs );
 }
 
