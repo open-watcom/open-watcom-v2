@@ -1167,7 +1167,6 @@ void FiniPELoadFile( void )
     unsigned        section_size;
     unsigned        image_size;
 
-    file_align = 1UL << FmtData.u.os2fam.segment_shift;
     CheckNumRelocs();
     num_objects = FindNumObjects();
     memset( &pehdr, 0, sizeof( pehdr ) ); /* zero all header fields */
@@ -1223,6 +1222,7 @@ void FiniPELoadFile( void )
             FmtData.u.os2fam.segment_shift = DEFAULT_SEG_SHIFT;
         }
 
+        file_align = 1UL << FmtData.u.os2fam.segment_shift;
         if( isFlatImage() ) {
             /*
              * the file is a copy of the RVA space, see isFlatImage()
@@ -1955,4 +1955,3 @@ void FreePELocalImports( void )
 }
 
 #endif
-
