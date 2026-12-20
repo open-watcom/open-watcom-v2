@@ -786,7 +786,7 @@ static symbol *DoSymOp( sym_flags symop, const char *symname, size_t length )
         } else {
             sym->hash = GlobalSymPtrs[hash];
             GlobalSymPtrs[hash] = sym;
-            if( FindSymTrace( symname ) ) {
+            if( FindSymTrace( sym->name.u.ptr ) ) {
                 sym->info |= SYM_TRACE;
             }
         }
