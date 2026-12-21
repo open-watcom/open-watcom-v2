@@ -796,9 +796,10 @@ static FIELDPTR NewField( FIELDPTR new_field, TYPEPTR decl )
     if( new_field->name[0] == '\0' ) {
         /*
          * allow nameless structs and unions
+         * (standard in C11, an extension before that)
          */
         if( (typ->decl_type != TYP_STRUCT && typ->decl_type != TYP_UNION)
-          || !CompFlags.extensions_enabled ) {
+          || ( !CompFlags.extensions_enabled && CompVars.cstd < STD_C11 ) ) {
             CErr1( ERR_INVALID_DECLARATOR );
         }
     }
