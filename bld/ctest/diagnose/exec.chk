@@ -331,3 +331,10 @@ source\diag0103.c(6): Error! E1163: Invalid octal constant
 source\diag0103.c(7): Error! E1163: Invalid octal constant
 source\diag0104.c(3): Error! E1208: Invalid binary constant
 source\diag0104.c(4): Error! E1208: Invalid binary constant
+source\diag0105.c(7): Error! E1209: static assertion failed: static assertion
+source\diag0105.c(10): Error! E1209: static assertion failed: inside struct
+source\diag0105.c(13): Error! E1210: no generic association matches the type of the controlling expression
+source\diag0105.c(14): Error! E1212: generic association type is compatible with a previous association
+source\diag0105.c(15): Error! E1213: more than one default generic association
+source\diag0105.c(16): Error! E1060: Invalid type
+source\diag0105.c(21): Error! E1209: static assertion failed: in function
