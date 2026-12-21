@@ -23,6 +23,11 @@ int main( void )
     if( u'a' != 'a' ) fail( __LINE__ );
     if( U'a' != 'a' ) fail( __LINE__ );
     if( U'\x1234' != 0x1234 ) fail( __LINE__ );
+    /* universal character names */
+    if( u'\u0567' != 0x0567 ) fail( __LINE__ );
+    if( U'\U0001F600' != 0x1F600 ) fail( __LINE__ );
+    if( u"\u0567"[0] != 0x0567 ) fail( __LINE__ );
+    if( U"\u0123"[0] != 0x0123 ) fail( __LINE__ );
 
     if( u8s[1] != 'y' ) fail( __LINE__ );
     if( us[1] != 'y' ) fail( __LINE__ );

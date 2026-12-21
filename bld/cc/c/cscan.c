@@ -1259,6 +1259,34 @@ int ESCChar( escinp_fn ifn, escout_fn ofn, msg_codes *perr_msg )
         if( err_msg != ERR_NONE )
             *perr_msg = err_msg;
         n = U32FetchTrunc( val64 );
+    } else if( c == 'u' || c == 'U' ) {
+        uint_32     val;
+        int         digits;
+
+        /*
+         * universal character name: \uXXXX or \UXXXXXXXX
+         */
+        digits = ( c == 'u' ) ? 4 : 8;
+        if( ofn != NULL )
+            ofn( c );
+        val = 0;
+        while( digits-- > 0 ) {
+            c = ifn();
+            if( ( CharSet[c] & ( C_HX | C_DI ) ) == 0 ) {
+                *perr_msg = ERR_INVALID_HEX_CONSTANT;
+                break;
+            }
+            if( ofn != NULL )
+                ofn( c );
+            val = ( val << 4 ) + HEXBIN( c );
+        }
+        if( digits < 0 ) {
+            /*
+             * the caller un-reads one character after an escape
+             */
+            ifn();
+        }
+        n = val;
     } else {
         if( ofn != NULL )
             ofn( c );
