@@ -218,6 +218,11 @@ _WCRTLINK extern void       srand( unsigned int __seed );
 :include _pxexit.sp
 :include extepi.sp
 
+:include extc11.sp
+_WCRTLINK extern int        at_quick_exit( void (_WCCALLBACK *__func)( void ) );
+_WCRTLINK _WCNORETURN extern void quick_exit( int __status );
+:include extepi.sp
+
 :include ext.sp
 
 _WCRTLINK extern void       break_on( void );

@@ -63,6 +63,15 @@
 
 :include ptrdifft.sp
 
+#ifndef __cplusplus
+ #if defined( __STDC_VERSION__ ) && ( __STDC_VERSION__ >= 201112L )
+  #ifndef _MAX_ALIGN_T_DEFINED
+   #define _MAX_ALIGN_T_DEFINED
+   typedef long double max_align_t;
+  #endif
+ #endif
+#endif
+
 ::
 :: Thread symbols section.
 ::
