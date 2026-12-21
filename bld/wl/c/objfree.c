@@ -107,7 +107,9 @@ static void FreeFiles( file_list *file )
     }
 }
 
+#ifdef _EXE
 static void FreeAreas( AREASECT *area );
+#endif
 
 static void FreeSections( section *sect )
 /****************************************
@@ -126,7 +128,9 @@ static void FreeSections( section *sect )
             FreeClasses( sect->classes );
         }
         DBISectCleanup( sect );
+#ifdef _EXE
         FreeAreas( sect->areas );
+#endif
         ZapHTable( sect->modFilesHashed, MemFree );
         // Free up any Order Class entries
         for( Class = sect->orderlist; Class != NULL; Class = NextClass ) {
@@ -151,6 +155,7 @@ static void FreeSections( section *sect )
     }
 }
 
+#ifdef _EXE
 static void FreeAreas( AREASECT *area )
 /*************************************/
 {
@@ -161,6 +166,7 @@ static void FreeAreas( AREASECT *area )
         FreeSections( area->sections );
     }
 }
+#endif
 
 
 void CleanLinkStruct( void )

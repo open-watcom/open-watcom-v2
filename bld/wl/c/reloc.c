@@ -54,7 +54,9 @@ unsigned        FmtRelocSize;
 reloc_info      FloatFixups;
 #endif
 
+#ifdef _EXE
 static bool     SpillAreas( AREASECT *area, bool (*rtn)( section * ) );
+#endif
 
 void ResetReloc( void )
 /*********************/
@@ -183,14 +185,9 @@ void WriteReloc( group_entry *group, offset off, void *reloc, size_t size )
         group->section->relocs++;
         return;
     }
-    if( FmtData.type & MK_NE ) {
-        StoreRelocItem( &group->g.reloclist, reloc, size );
-        group->section->relocs++;
-        return;
-    }
 #endif
-#ifdef _ELF
-    if( FmtData.type & MK_ELF ) {
+#if defined( _OS2 ) || defined( _ELF )
+    if( FmtData.type & (MK_NE | MK_ELF) ) {
         StoreRelocItem( &group->g.reloclist, reloc, size );
         group->section->relocs++;
         return;
@@ -233,37 +230,42 @@ static void FreeRelocListSect( section *sect )
     FreeRelocList( sect->reloclist );
 }
 
-bool TraverseOS2RelocList( group_entry *group, bool (*fn)(reloc_info) )
-/**********************************************************************
+bool TraverseFlatRelocList( group_entry *group, bool (*fn)(reloc_info) )
+/***********************************************************************
  * traverse all items in one of the big OS2 page relocation lists
  */
 {
-    unsigned        numpages;
+    unsigned            numpages;
+    os2_reloc_header    *pagelist_array;
 
-    numpages = OSF_PAGE_COUNT( group->totalsize );
-    if( FmtData.type & (MK_OS2_FLAT | MK_WIN_VXD) ) {
-        os2_reloc_header    *pagelist_array;
-
-        pagelist_array = group->g.pagelist_array;
-        if( pagelist_array != NULL ) {
-            while( numpages-- > 0 ) {
-                if( fn( pagelist_array->externals ) )
-                    return( true );
-                if( fn( pagelist_array->internals ) )
-                    return( true );
-                pagelist_array++;
-            }
+    pagelist_array = group->g.pagelist_array;
+    if( pagelist_array != NULL ) {
+        numpages = OSF_PAGE_COUNT( group->totalsize );
+        while( numpages-- > 0 ) {
+            if( fn( pagelist_array->externals ) )
+                return( true );
+            if( fn( pagelist_array->internals ) )
+                return( true );
+            pagelist_array++;
         }
-    } else { /* FmtData.type & MK_PE */
-        reloc_info  *reloclist_array;
+    }
+    return( false );
+}
 
-        reloclist_array = group->g.reloclist_array;
-        if( reloclist_array != NULL ) {
-            numpages = OSF_PAGE_COUNT( ( group->linear & OSF_PAGE_MASK ) + group->totalsize );
-            while( numpages-- > 0 ) {
-                if( fn( *reloclist_array++ ) ) {
-                    return( true );
-                }
+bool TraversePERelocList( group_entry *group, bool (*fn)(reloc_info) )
+/*********************************************************************
+ * traverse all items in one of the big PE page relocation lists
+ */
+{
+    unsigned        numpages;
+    reloc_info      *reloclist_array;
+
+    reloclist_array = group->g.reloclist_array;
+    if( reloclist_array != NULL ) {
+        numpages = OSF_PAGE_COUNT( ( group->linear & OSF_PAGE_MASK ) + group->totalsize );
+        while( numpages-- > 0 ) {
+            if( fn( *reloclist_array++ ) ) {
+                return( true );
             }
         }
     }
@@ -281,20 +283,23 @@ static void FreeGroupRelocs( group_entry *group )
         return;
     }
 #ifdef _OS2
-    if( FmtData.type & (MK_OS2_FLAT | MK_WIN_VXD | MK_PE) ) {
-        TraverseOS2RelocList( group, FreeRelocList );
+    if( FmtData.type & (MK_OS2_FLAT | MK_WIN_VXD) ) {
+        TraverseFlatRelocList( group, FreeRelocList );
+        if( group->g.pagelist_array != NULL ) {
+            MemFree( group->g.pagelist_array );
+        }
+        return;
+    }
+    if( FmtData.type & MK_PE ) {
+        TraversePERelocList( group, FreeRelocList );
         if( group->g.reloclist_array != NULL ) {
             MemFree( group->g.reloclist_array );
         }
         return;
     }
-    if( FmtData.type & MK_NE ) {
-        FreeRelocList( group->g.reloclist );
-        return;
-    }
 #endif
-#if defined( _ELF ) || defined( _QNX )
-    if( FmtData.type & (MK_QNX | MK_ELF) ) {
+#if defined( _OS2 ) || defined( _ELF ) || defined( _QNX )
+    if( FmtData.type & (MK_NE | MK_QNX | MK_ELF) ) {
         FreeRelocList( group->g.reloclist );
     }
 #endif
@@ -472,6 +477,7 @@ static bool SpillRelocList( reloc_info reloclist )
 }
 
 
+#ifdef _EXE
 static bool SpillSectRelocList( section *sect )
 /*********************************************/
 {
@@ -490,7 +496,9 @@ static bool SpillSections( section *sect, bool (*rtn)( section * ) )
     }
     return( false );
 }
+#endif
 
+#ifdef _EXE
 static bool SpillAreas( AREASECT *area, bool (*rtn)( section * ) )
 /****************************************************************/
 {
@@ -501,6 +509,7 @@ static bool SpillAreas( AREASECT *area, bool (*rtn)( section * ) )
     }
     return( false );
 }
+#endif
 
 bool SwapOutRelocs( void )
 /************************/
@@ -509,31 +518,50 @@ bool SwapOutRelocs( void )
 
     if( (LinkState & LS_FMT_DECIDED) == 0 )
         return( false );
-    if( FmtData.type & (MK_OS2_FLAT | MK_WIN_VXD | MK_PE) ) {
+#ifdef _OS2
+    if( FmtData.type & (MK_OS2_FLAT | MK_WIN_VXD) ) {
         for( group = Groups; group != NULL; group = group->next ) {
-            if( TraverseOS2RelocList( group, SpillRelocList ) ) {
+            if( TraverseFlatRelocList( group, SpillRelocList ) ) {
                 return( true );
             }
         }
-    } else if( FmtData.type & (MK_NE | MK_QNX) ) {
+        return( false );
+    }
+    if( FmtData.type & MK_PE ) {
+        for( group = Groups; group != NULL; group = group->next ) {
+            if( TraversePERelocList( group, SpillRelocList ) ) {
+                return( true );
+            }
+        }
+        return( false );
+    }
+#endif
+#if defined( _ELF ) || defined( _QNX ) || defined( _OS2 )
+    if( FmtData.type & (MK_NE | MK_ELF | MK_QNX) ) {
         for( group = Groups; group != NULL; group = group->next ) {
             if( SpillRelocList( group->g.reloclist ) ) {
                 return( true );
             }
         }
-#ifdef _QNX
-        if( FmtData.type & MK_QNX ) {
-            if( SpillRelocList( FloatFixups ) )
-                return( true );
-            return( SpillSectRelocList( Root ) );
-        }
-#endif
-    } else {
-        if( SpillSectRelocList( Root ) )
-            return( true );
-        if( SpillAreas( Root->areas, SpillSectRelocList ) ) {
+  #ifdef _QNX
+        if( SpillRelocList( FloatFixups ) ) {
             return( true );
         }
+        if( SpillRelocList( Root->reloclist ) ) {
+            return( true );
+        }
+  #endif
+        return( false );
     }
+#endif
+#ifdef _OS2
+    /* DOS */
+    if( SpillRelocList( Root->reloclist ) )
+        return( true );
+  #ifdef _EXE
+    if( SpillAreas( Root->areas, SpillSectRelocList ) )
+        return( true );
+  #endif
+#endif
     return( false );
 }

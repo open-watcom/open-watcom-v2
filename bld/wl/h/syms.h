@@ -232,6 +232,11 @@ typedef struct symbol {
                                     // namespace qualification
 } symbol;
 
+extern size_t           NameLen;
+extern int              (*CmpNRtn)( const char *, const char *, size_t );
+extern int              (*CmpRtn)( const char *, const char * );
+extern symbol           *LastSym;
+
 /* function prototypes */
 
 extern void             FiniSym( void );
@@ -265,8 +270,3 @@ extern symbol           *HashReplace( symbol * );
 extern void             PurgeSymbols( void );
 extern offset           SymbolAbsAddr( symbol * );
 extern struct group_entry *SymbolGroup( symbol * );
-
-extern size_t           NameLen;
-extern int              (*CmpNRtn)( const char *, const char *, size_t );
-extern int              (*CmpRtn)( const char *, const char * );
-extern symbol           *LastSym;

@@ -435,6 +435,7 @@ void WriteMapLnkMsgCallback( unsigned msgnum, const char *str, size_t len )
     WriteMapNL();
 }
 
+#ifdef _EXE
 void WriteMapOvlVectHead( vect_state *VectState )
 /***********************************************/
 {
@@ -458,7 +459,7 @@ void WriteMapOvlVectHead( vect_state *VectState )
             &addr, sym->p.seg->u.leader->class->section->ovlref, sym );
     }
 }
-
+#endif
 
 void WriteMapOvlPubHead( section *sect )
 /**************************************/

@@ -605,7 +605,7 @@ unsigned long ResNonResNameTable( bool dores )
          * this value is reserved for module name and description
          * in name tables
          */
-        WriteLoadU16( 0 );  
+        WriteLoadU16( 0 );
         size += 2;
     }
     for( exp = FmtData.u.os2fam.exports; exp != NULL; exp = exp->next ) {

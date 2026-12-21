@@ -727,7 +727,9 @@ section *NewSection( void )
     sect->next = NULL;
     sect->classes = NULL;
     sect->orderlist = NULL;
+#ifdef _EXE
     sect->areas = NULL;
+#endif
     sect->files = NULL;
     sect->modFilesHashed = CreateHTable( 256, StringiHashFunc, stricmp_wrapper, MemAllocSafe, MemFree );
     sect->mods = NULL;

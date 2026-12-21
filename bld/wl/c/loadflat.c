@@ -356,7 +356,7 @@ static unsigned WriteFixupTables( os2_flat_header *header, unsigned long loc)
     header->fixrec_off = loc + numentries * sizeof( unsigned_32 );
     size += numentries * sizeof( unsigned_32 );
     for( group = Groups; group != NULL; group = group->next ) {
-        TraverseOS2RelocList( group, DumpRelocList );
+        TraverseFlatRelocList( group, DumpRelocList );
     }
     return( size );
 }

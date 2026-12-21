@@ -59,8 +59,7 @@ static unsigned_32 WriteDOSRootRelocs( unsigned_32 mz_hdr_size )
 
     DumpRelocList( Root->reloclist );
     NullAlign( 0x10 );
-    header_size = (unsigned long)Root->relocs * sizeof( dos_addr )
-                    + mz_hdr_size;
+    header_size = (unsigned long)Root->relocs * sizeof( dos_addr ) + mz_hdr_size;
     return( __ROUND_UP_SIZE_PARA( header_size ) );
 }
 

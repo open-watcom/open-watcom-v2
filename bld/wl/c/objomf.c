@@ -566,14 +566,12 @@ static void DoLazyExtdef( bool isweak )
 {
     extnode     *ext;
     symbol      *sym;
-    unsigned    idx;
 
     while( ObjBuff < EOObjRec ) {
         ext = &EXT_NODE( GetIdx() );
         sym = ext->entry;
         ext->isweak = true;
-        idx = GetIdx();
-        ext = &EXT_NODE( idx );
+        ext = &EXT_NODE( GetIdx() );
         DefineLazyExtdef( sym, ext->entry, isweak );
     }
 }

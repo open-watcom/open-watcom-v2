@@ -127,7 +127,7 @@ typedef struct {
     reloc_item      item;
 } base_reloc;
 
-static offset           LastOptimized;  // offset last optimized.
+static offset           LastOptimized;  /* offset last optimized. */
 static fix_type         LastOptType;
 static segdata          *LastSegData;
 static offset           FixupOverflow;
@@ -260,8 +260,9 @@ static unsigned CalcSavedFixSize( fix_type fixtype )
 }
 
 static void UpdateFramePtr( frame_spec *frame )
-/*********************************************/
-/* do any necessary work to get frame pointing to the right place */
+/**********************************************
+ * do any necessary work to get frame pointing to the right place
+ */
 {
     switch( frame->type ) {
     case FIX_FRAME_GRP:
@@ -278,8 +279,9 @@ static void UpdateFramePtr( frame_spec *frame )
 }
 
 static void UpdateTargetPtr( target_spec *target )
-/************************************************/
-/* do any necessary work to get target pointing to the right place */
+/*************************************************
+ * do any necessary work to get target pointing to the right place
+ */
 {
     switch( target->type ) {
     case FIX_TARGET_GRP:
@@ -1019,7 +1021,7 @@ static offset FindRealAddr( fix_relo_data *fix )
          * put the correct value in so that internal fixups
          * don't have to be applied if everything loads in the
          * right spot.
-        */
+         */
         group = FindGroup( fix->target_addr.seg );
         if( group == NULL )                  // can happen with dbi relocs
             return( off );
@@ -1109,7 +1111,10 @@ static void PatchData( fix_relo_data *fix )
                 fix->done = true;
             }
         }
-    } else {    // its a seg reloc and maybe an offset as well.
+    } else {
+        /*
+         * its a seg reloc and maybe an offset as well.
+         */
         if( (fix->type & FIX_OFFSET_MASK) != FIX_NO_OFFSET ) {
             if( !fix->done
               && (FmtData.type & (MK_NE | MK_OS2_FLAT | MK_WIN_VXD)) )
@@ -1192,7 +1197,9 @@ static bool FarCallOpt( fix_relo_data *fix )
      * this also replaces far JMP's with (near) JMP MOV AX,AX
      */
 
-    // optimization is valid only for Intel CPU
+    /*
+     * optimization is valid only for Intel CPU
+     */
     if( LinkState & (LS_HAVE_MACHTYPE_MASK & ~LS_HAVE_X86_CODE) )
         return( false );
     if( fix->type & FIX_UNSAFE )
@@ -1303,16 +1310,19 @@ static ordinal_t ChkOS2IntEntry( group_entry *group, segdata *seg,
 {
     ordinal_t   int_ordinal = 0;    // 0 = no crazy stuff
 
-    // Fixups to an IOPL (Ring 2) code segment require special
-    // handling in LX/LE executables. However, conforming IOPL
-    // segments do not need that and references between IOPL
-    // segments don't either.
+    /*
+     * Fixups to an IOPL (Ring 2) code segment require special
+     * handling in LX/LE executables. However, conforming IOPL
+     * segments do not need that and references between IOPL
+     * segments don't either.
+     */
     if( GET_SEG_PMODE_DPL( group->segflags ) != GET_SEG_PMODE_DPL( seg->u.leader->group->segflags ) ) {
         if( GET_SEG_PMODE_DPL( group->segflags ) == 2
           && !(group->segflags & SEG_CONFORMING) ) {
-
-            // The target has to be in the entry table, otherwise we can't
-            // produce the required call gate fixup.
+            /*
+             * The target has to be in the entry table, otherwise we can't
+             * produce the required call gate fixup.
+             */
             if( (target->type & FIX_TARGET_EXT)
               && (target->u.sym->info & SYM_EXPORTED) ) {
                 symbol          *sym = target->u.sym;
@@ -1321,15 +1331,19 @@ static ordinal_t ChkOS2IntEntry( group_entry *group, segdata *seg,
                 int_ordinal = exp->ordinal;
                 DbgAssert( int_ordinal );   // Better not be zero!
             } else {
-                // TODO: This is a placeholder error message. If the target is not
-                // explicitly exported, the linker should automatically force it to
-                // be exported and then this case cannot occur.
+                /*
+                 * TODO: This is a placeholder error message. If the target is not
+                 * explicitly exported, the linker should automatically force it to
+                 * be exported and then this case cannot occur.
+                 */
                 LnkMsg( WRN+MSG_INTERNAL, "s", "IOPL entry is not exported!" );
                 LnkMsg( LOC + ERR + MSG_INVALID_FLAT_RELOC, "a", &fix->loc_addr );
             }
         } else {
-            // This might not produce functioning results but
-            // we don't flag this case.
+            /*
+             * This might not produce functioning results but
+             * we don't flag this case.
+             */
         }
     }
 
@@ -1473,7 +1487,9 @@ static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *s
                 break;
             }
         }
-        // ALWAYS set the alias flag for 16:16 pointers!
+        /*
+         * ALWAYS set the alias flag for 16:16 pointers!
+         */
         if( fixtype == OSF_SOURCE_PTR_32 )
             fixtype |= OSF_SFLAG_FIXUP_TO_ALIAS;
 
@@ -1483,8 +1499,10 @@ static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *s
         group = seg->u.leader->group;
         breloc->item.os2f.r32_soff = ( fix->loc_addr.off - group->addr.off ) & OSF_PAGE_MASK;
         if( int_ordinal ) {
-            // Fixups to an IOPL segment must be done through a call gate
-            // and not directly. There is a special fixup type just for this.
+            /*
+             * Fixups to an IOPL segment must be done through a call gate
+             * and not directly. There is a special fixup type just for this.
+             */
             flags = OSF_TARGET_INT_VIA_ENTRY;
             if( int_ordinal > 0xFF ) {
                 MPUT_16_UN( fixptr, int_ordinal );
@@ -1833,12 +1851,10 @@ static void Relocate( offset off, fix_relo_data *fix, target_spec *target )
 
     if( (LinkFlags & LF_FAR_CALLS_FLAG)
       && (LinkState & LS_HAVE_X86_CODE) ) {
-
         /*
          * it is necessary to copy also two bytes before reloc position to addbuf
          * because these two bytes can be changed during FAR CALL optimization
          */
-
         addbuf[0] = 0;
         addbuf[1] = 0;
         shift = ( off < 2 ) ? off : 2;
@@ -1933,7 +1949,7 @@ static void BuildReloc( save_fixup *save, target_spec *target, frame_spec *frame
           || FmtData.u.dos.ovl_short )
           && target->u.sym->u.d.ovlref
           && ( (target->u.sym->u.d.ovlstate & OVL_VEC_MASK) == OVL_MAKE_VECTOR ) ) {
-            // redirect target to appropriate vector entry
+            /* redirect target to appropriate vector entry */
             OvlGetVecAddr( target->u.sym->u.d.ovlref, &fix.target_addr );
         }
     }
@@ -1942,9 +1958,9 @@ static void BuildReloc( save_fixup *save, target_spec *target, frame_spec *frame
     if( FmtData.type & MK_PE ) {
         if( fix.imported ) {
             /*
-                Under PE, the imported symbol address is set to the
-                transfer code (JMP [xxxxx]) that is generated by the linker.
-            */
+             * Under PE, the imported symbol address is set to the
+             * transfer code (JMP [xxxxx]) that is generated by the linker.
+             */
             fix.target_addr = target->u.sym->addr;
             fix.imported = false;
         }

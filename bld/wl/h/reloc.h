@@ -179,7 +179,8 @@ extern void             WriteReloc( group_entry *group, offset, void *, size_t )
 extern void             WriteQNXFloatReloc( qnx_reloc_item * item );
 extern void             WriteQNXLinearReloc( group_entry *group, qnx_linear_item * );
 #endif
-extern bool             TraverseOS2RelocList( group_entry *group, bool (*fn)(reloc_info));
+extern bool             TraverseFlatRelocList( group_entry *group, bool (*fn)(reloc_info));
+extern bool             TraversePERelocList( group_entry *group, bool (*fn)(reloc_info));
 extern void             FreeRelocInfo( void );
 extern unsigned         RelocSize( reloc_info reloclist );
 extern unsigned         DumpMaxRelocList( reloc_info *reloclist_head, unsigned );

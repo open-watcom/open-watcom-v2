@@ -244,7 +244,9 @@ typedef enum {
 typedef struct file_list        FILE_LIST;
 typedef struct path_entry       PATH_ENTRY;
 typedef struct mod_entry        MOD_ENTRY;
+#ifdef _EXE
 typedef struct areasect         AREASECT;
+#endif
 typedef struct section          SECTION;
 typedef struct group_entry      GROUP_ENTRY;
 typedef struct class_entry      CLASS_ENTRY;
@@ -260,10 +262,12 @@ typedef struct infilelist       INFILELIST;
 typedef struct member_list      MEMBER_LIST;
 typedef struct segdata          SEGDATA;
 typedef struct pubdeflist       PUBDEFLIST;
+#ifdef _EXE
 typedef struct areasect {
     AREASECT    *next;
     SECTION     *sections;
 } areasect;
+#endif
 typedef struct order_class      ORDER_CLASS;
 typedef struct order_segment    ORDER_SEGMENT;
 
@@ -283,7 +287,9 @@ typedef struct section {
     ORDER_CLASS         *orderlist;     // Link to data for ordering, if used
     addr_type           sect_addr;
     overlay_ref         ovlref;
+#ifdef _EXE
     areasect            *areas;
+#endif
     SECTION             *parent;
     unsigned_32         relocs;
     unsigned_32         size;

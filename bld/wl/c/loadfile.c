@@ -406,13 +406,13 @@ static seg_leader *StackSegment( void )
     seg_leader  *seg;
 
     seg = FindStack( Root );
-    if( seg == NULL ) {
 #ifdef _EXE
+    if( seg == NULL ) {
         if( FmtData.type & MK_OVERLAYS ) {
             seg = FindStack( NonSect );
         }
-#endif
     }
+#endif
     return( seg );
 }
 
@@ -451,7 +451,12 @@ static class_entry *LocateBSSClass( void )
     class_entry *class;
     section     *sect;
 
-    sect = (Root->areas == NULL) ? Root : NonSect;
+    sect = Root;
+#ifdef _EXE
+    if( Root->areas != NULL ) {
+        sect = NonSect;
+    }
+#endif
     for( class = sect->classes; class != NULL; class = class->next ) {
         if( stricmp( class->name.u.ptr, BSSClassName ) == 0 ) {
             return( class );
