@@ -47,6 +47,7 @@
 #include "dbgdata.h"
 #include "dbgerr.h"
 #include "dbgio.h"
+#include "dbginit.h"
 #include "dui.h"
 #include "dip.h"
 #include "strutil.h"
