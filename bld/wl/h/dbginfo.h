@@ -2,6 +2,7 @@
 *
 *                            Open Watcom Project
 *
+* Copyright (c) 2026      The Open Watcom Contributors. All Rights Reserved.
 *    Portions Copyright (c) 1983-2002 Sybase, Inc. All Rights Reserved.
 *
 *  ========================================================================
@@ -33,10 +34,10 @@
 
 typedef struct {
     struct {
-        virt_mem_ptr    u;
+        virt_mem_ptr    vm;
     }               init;
     struct {
-        virt_mem_ptr    u;
+        virt_mem_ptr    vm;
     }               curr;
     virt_mem_size   size;
     virt_mem_size   start;

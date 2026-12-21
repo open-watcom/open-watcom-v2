@@ -705,7 +705,7 @@ void FindExportedSyms( void )
             sym = SymOp( ST_FIND, export->name.u.ptr, export->len );
             if( ( sym != NULL )
               && !IS_SYM_IMPORTED( sym ) ) {
-                dinfo->global.curr.u.vm_offs += sizeof( v3_gbl_info ) + strlen( sym->name.u.ptr );
+                dinfo->global.curr.vm.offs += sizeof( v3_gbl_info ) + strlen( sym->name.u.ptr );
             }
         }
     }

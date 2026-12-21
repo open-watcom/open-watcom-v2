@@ -308,7 +308,7 @@ static void GetFrameAddr( frame_spec *frame, addr_type *frame_addr,
             break;
         }
         *frame_addr = frame->u.sdata->u.leader->seg_addr;
-        frame_addr->off += frame->u.sdata->a.delta;
+        frame_addr->off += frame->u.sdata->u1.delta;
         break;
     case FIX_FRAME_GRP:
         *frame_addr = frame->u.group->addr;
@@ -336,7 +336,7 @@ static void GetTargetAddr( target_spec *target, addr_type *target_addr )
     switch( target->type ) {
     case FIX_TARGET_SEG:
         *target_addr = target->u.sdata->u.leader->seg_addr;
-        target_addr->off += target->u.sdata->a.delta;
+        target_addr->off += target->u.sdata->u1.delta;
         break;
     case FIX_TARGET_GRP:
         *target_addr = target->u.group->addr;
@@ -619,7 +619,7 @@ void StoreFixup( offset off, fix_type type, frame_spec *frame, target_spec *targ
     if( CurrRec.data != NULL ) {
         memcpy( data, CurrRec.data + off, size );
     } else {
-        ReadInfo( CurrRec.seg->u1.vm_ptr + save.u.fixup.off, data, size );
+        ReadInfo( CurrRec.seg->vm.ptr + save.u.fixup.off, data, size );
     }
     fix.type = type;
     fix.data = data;
@@ -636,7 +636,7 @@ void StoreFixup( offset off, fix_type type, frame_spec *frame, target_spec *targ
     if( CurrRec.data != NULL ) {
         memcpy( CurrRec.data + off, data, size );
     } else {
-        PutInfo( CurrRec.seg->u1.vm_ptr + save.u.fixup.off, data, size );
+        PutInfo( CurrRec.seg->vm.ptr + save.u.fixup.off, data, size );
     }
 }
 
@@ -664,14 +664,14 @@ size_t IncSaveRelocs( void *_save )
         target.u.ptr = save->u.fixup.target;
         datasize = CalcFixupSize( fixtype );
         if( fixtype & FIX_ADDEND_ZERO ) {
-            PutInfoNulls( LastSegData->u1.vm_ptr + save->u.fixup.off, datasize );
+            PutInfoNulls( LastSegData->vm.ptr + save->u.fixup.off, datasize );
         } else {
             if( FRAME_HAS_DATA( FIX_GET_FRAME( fixtype ) ) ) {
                 data = save->u.fixupf.data;
             } else {
                 data = save->u.fixup.data;
             }
-            PutInfo( LastSegData->u1.vm_ptr + save->u.fixup.off, data, datasize );
+            PutInfo( LastSegData->vm.ptr + save->u.fixup.off, data, datasize );
         }
         TraceFixup( fixtype, &target );
     }
@@ -786,7 +786,7 @@ static void MakeWindowsFloatReloc( fix_relo_data *fix )
 static offset GetSegOff( segdata *sdata )
 /***************************************/
 {
-    return( sdata->a.delta + sdata->u.leader->seg_addr.off );
+    return( sdata->u1.delta + sdata->u.leader->seg_addr.off );
 }
 
 static void CheckPartialRange( fix_relo_data *fix, offset off,
@@ -1402,12 +1402,12 @@ static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *s
             dll = target->u.sym->p.import_dll;
             if( dll->isordinal ) {
                 os2item->reloc_type = IMPORTED_ORDINAL;
-                os2item->put.ordinal.ord_num = dll->u.ordinal;
-                os2item->put.ordinal.modref_idx = dll->m.modnum->num;
+                os2item->put.ordinal.ord_num = dll->u1.ordinal;
+                os2item->put.ordinal.modref_idx = dll->u.modnum->num;
             } else {
                 os2item->reloc_type = IMPORTED_NAME;
-                os2item->put.name.impnam_off = dll->u.entry->num;
-                os2item->put.name.modref_idx = dll->m.modnum->num;
+                os2item->put.name.impnam_off = dll->u1.entry->num;
+                os2item->put.name.modref_idx = dll->u.modnum->num;
             }
         } else {
             os2item->reloc_type = INTERNAL_REFERENCE;
@@ -1432,7 +1432,7 @@ static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *s
             MPUT_16_UN( fixptr, 0xffff );          // end of chain indicator
         }
         return( true );
-    } else if( FmtData.type & (MK_OS2_FLAT | MK_WIN_VXD) )  {
+    } else if( FmtData.type & (MK_OS2_FLAT | MK_WIN_VXD) ) {
         segdata         *targseg;
         byte            flags;
         byte            fixtype;
@@ -1481,7 +1481,7 @@ static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *s
                     }
                 }
                 if( group != NULL ) {
-                    group->u.os2flags |= OS2_SEG_16_ALIAS;
+                    group->u1.os2flags |= OS2_SEG_16_ALIAS;
                     int_ordinal = ChkOS2IntEntry( group, seg, target, fix );
                 }
                 break;
@@ -1521,32 +1521,32 @@ static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *s
             } else {
                 flags = OSF_TARGET_EXT_NAME;
             }
-            if( dll->m.modnum == NULL ) {
+            if( dll->u.modnum == NULL ) {
                 MPUT_8( fixptr, 0 );
                 fixptr += 1;
-            } else if( dll->m.modnum->num > 0xFF ) {
+            } else if( dll->u.modnum->num > 0xFF ) {
                 flags |= OSF_TFLAG_OBJ_MOD_16BIT;
-                MPUT_16_UN( fixptr, dll->m.modnum->num );
+                MPUT_16_UN( fixptr, dll->u.modnum->num );
                 fixptr += 2;
             } else {
-                MPUT_8( fixptr, dll->m.modnum->num );
+                MPUT_8( fixptr, dll->u.modnum->num );
                 fixptr += 1;
             }
             if( dll->isordinal ) {
-                if( dll->u.ordinal > 0xFF ) {
-                    MPUT_16_UN( fixptr, dll->u.ordinal );
+                if( dll->u1.ordinal > 0xFF ) {
+                    MPUT_16_UN( fixptr, dll->u1.ordinal );
                     fixptr += 2;
                 } else {
                     flags |= OSF_TFLAG_ORDINAL_8BIT;
-                    MPUT_8( fixptr, dll->u.ordinal );
+                    MPUT_8( fixptr, dll->u1.ordinal );
                     fixptr += 1;
                 }
-            } else if( dll->u.entry->num > 0xFFFF ) {
+            } else if( dll->u1.entry->num > 0xFFFF ) {
                 flags |= OSF_TFLAG_OFF_32BIT;
-                MPUT_32_UN( fixptr, dll->u.entry->num );
+                MPUT_32_UN( fixptr, dll->u1.entry->num );
                 fixptr += 4;
             } else {
-                MPUT_16_UN( fixptr, dll->u.entry->num );
+                MPUT_16_UN( fixptr, dll->u1.entry->num );
                 fixptr += 2;
             }
             if( fix->additive ) {
@@ -1861,7 +1861,7 @@ static void Relocate( offset off, fix_relo_data *fix, target_spec *target )
         datasize += shift;
         fix->data += 2;
     }
-    ReadInfo( CurrRec.seg->u1.vm_ptr + off - shift, fix->data - shift, datasize );
+    ReadInfo( CurrRec.seg->vm.ptr + off - shift, fix->data - shift, datasize );
 
     if( !CheckSpecials( fix, target ) ) {
         PatchData( fix );
@@ -1870,7 +1870,7 @@ static void Relocate( offset off, fix_relo_data *fix, target_spec *target )
             FarCallOpt( fix );
         FmtReloc( fix, target );
     }
-    PutInfo( CurrRec.seg->u1.vm_ptr + off - shift, fix->data - shift, datasize );
+    PutInfo( CurrRec.seg->vm.ptr + off - shift, fix->data - shift, datasize );
 }
 
 static void BuildReloc( save_fixup *save, target_spec *target, frame_spec *frame )

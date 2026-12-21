@@ -286,7 +286,7 @@ void OvlCalc( void )
     OvlSeg->seg_addr = OvltabAddr;
     OvlSeg->size = OvltabSize;
 
-    OvlSegData->u1.vm_ptr = AllocStg( OvltabSize );
+    OvlSegData->vm.ptr = AllocStg( OvltabSize );
     OvlSegData->length = OvltabSize;
     RingAppend( &OvlSegData->u.leader->pieces, OvlSegData );
 }
@@ -501,7 +501,7 @@ section *OvlCheckOvlSection( const char *clname )
 static void PutOvlInfo( unsigned off, void *src, unsigned len )
 /*************************************************************/
 {
-    PutInfo( OvlSegData->u1.vm_ptr + off - OvlGroup->addr.off, src, len );
+    PutInfo( OvlSegData->vm.ptr + off - OvlGroup->addr.off, src, len );
 }
 
 static void ShortVectors( symbol *loadsym )

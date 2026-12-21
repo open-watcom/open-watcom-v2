@@ -69,7 +69,9 @@
 #include "newmem.h"
 #include "dosstub.h"
 #include "posixfp.h"
+#ifdef _OS2
 #include "implcoff.h"
+#endif
 
 #include "clibext.h"
 
@@ -253,7 +255,7 @@ static void GenPETransferTable( void )
     if( XFerSegData == NULL )
         return;
     group = XFerSegData->u.leader->group;
-    base = XFerSegData->u.leader->seg_addr.off + XFerSegData->a.delta;
+    base = XFerSegData->u.leader->seg_addr.off + XFerSegData->u1.delta;
     if( IDataGroup != NULL ) {
         datalen = GetTransferGlueSize();
         data = GetTransferGlueCode();
@@ -317,14 +319,14 @@ static void GenPETransferTable( void )
                 break;
             }
             off = sym->addr.off - base;
-            PutInfo( XFerSegData->u1.vm_ptr + off, data, datalen );
+            PutInfo( XFerSegData->vm.ptr + off, data, datalen );
         }
     }
     /* dump the local addresses table */
     for( loc_imp = PELocalImpList; loc_imp != NULL; loc_imp = loc_imp->next ) {
         off = loc_imp->iatsym->addr.off - base;
         addr = FindLinearAddr( &loc_imp->locsym->addr ) + FmtData.base;
-        PutInfo( XFerSegData->u1.vm_ptr + off, &addr, sizeof( addr ) );
+        PutInfo( XFerSegData->vm.ptr + off, &addr, sizeof( addr ) );
     }
     if( LinkState & LS_MAKE_RELOCS ) {
         for( loc_imp = PELocalImpList; loc_imp != NULL; loc_imp = loc_imp->next ) {
@@ -519,7 +521,7 @@ static void WriteIAT( virt_mem buf, offset section_rva )
                 iat = PE_IMPORT_BY_NAME | hint_rva;
                 hint_rva += imp->imp->len + ( sizeof( unsigned_16 ) + sizeof( unsigned_8 ) );
             } else {
-                iat = PE_IMPORT_BY_ORDINAL | imp->dll->u.ordinal;
+                iat = PE_IMPORT_BY_ORDINAL | imp->dll->u1.ordinal;
             }
             PutInfo( buf + pos, &iat, sizeof( iat ) );
             pos += sizeof( iat );
@@ -551,7 +553,7 @@ static void WriteImportInfo( void )
     group = IDataGroup;
     section_rva = group->linear;
     group->size = IData.total_size;
-    buf = IData.sdata->u1.vm_ptr;
+    buf = IData.sdata->vm.ptr;
     pos = 0;
     dir.time_stamp = 0;
     dir.major = 0;
@@ -771,7 +773,7 @@ static unsigned WriteFixupInfo( pe_object *object, unsigned file_align, pe_dir_e
      */
     numpages = 0;
     for( group = Groups; group != NULL; group = group->next ) {
-        if( group->g.reloclist_array != NULL ) {
+        if( group->u.reloclist_array != NULL ) {
             numpages += OSF_PAGE_COUNT( ( group->linear & OSF_PAGE_MASK ) + group->size );
         }
     }
@@ -780,7 +782,7 @@ static unsigned WriteFixupInfo( pe_object *object, unsigned file_align, pe_dir_e
     if( numpages > 0 ) {
         pages = MemAllocSafe( numpages * sizeof( page_relocs ) );
         for( group = Groups; group != NULL; group = group->next ) {
-            reloclist_array = group->g.reloclist_array;
+            reloclist_array = group->u.reloclist_array;
             if( reloclist_array != NULL ) {
                 page_rva = group->linear & ~OSF_PAGE_MASK;
                 numpages = OSF_PAGE_COUNT( ( group->linear & OSF_PAGE_MASK ) + group->size );
@@ -974,7 +976,7 @@ static void CheckNumRelocs( void )
     if( (LinkState & LS_MAKE_RELOCS) == 0 )
         return;
     for( group = Groups; group != NULL; group = group->next ) {
-        if( group->g.reloclist_array != NULL ) {
+        if( group->u.reloclist_array != NULL ) {
             return;
         }
     }
@@ -1031,7 +1033,7 @@ static bool SetPDataArray( void *_sdata, void *_array )
     virt_mem        data;
 
     if( !sdata->isdead ) {
-        data = sdata->u1.vm_ptr;
+        data = sdata->vm.ptr;
         for( size = sdata->length; size >= sizeof( procedure_descriptor ); size -= sizeof( procedure_descriptor ) ) {
             **array = data;
             *array += 1;
@@ -1734,7 +1736,7 @@ static void CreateIDataSection( void )
         sdata->combine = COMBINE_ADD;
         sdata->isabs = false;
         AddSegment( sdata, class );
-        sdata->u1.vm_ptr = AllocStg( sdata->length );
+        sdata->vm.ptr = AllocStg( sdata->length );
         IData.sdata = sdata;
         AddToGroup( IDataGroup, sdata->u.leader );
     }
@@ -1752,7 +1754,7 @@ static void RegisterImport( dll_sym_info *dll )
     unsigned        len;
 
     for( mod = PEImpList; mod != NULL; mod = mod->next ) {
-        if( mod->mod == dll->m.modnum ) {
+        if( mod->mod == dll->u.modnum ) {
             break;
         }
     }
@@ -1761,12 +1763,12 @@ static void RegisterImport( dll_sym_info *dll )
         mod = _PermAlloc( sizeof( module_import ) );
         mod->next = PEImpList;
         PEImpList = mod;
-        mod->mod = dll->m.modnum;
+        mod->mod = dll->u.modnum;
         mod->imports = NULL;
         mod->num_entries = 0;
     }
     if( !dll->isordinal ) {
-        os2_imp = dll->u.entry;
+        os2_imp = dll->u1.entry;
     } else {
         os2_imp = NULL;
     }
@@ -1828,7 +1830,7 @@ static void CreateTransferSegment( class_entry *class )
         sdata->combine = COMBINE_ADD;
         sdata->isabs = false;
         AddSegment( sdata, class );
-        sdata->u1.vm_ptr = AllocStg( sdata->length );
+        sdata->vm.ptr = AllocStg( sdata->length );
         XFerSegData = sdata;
     }
 }

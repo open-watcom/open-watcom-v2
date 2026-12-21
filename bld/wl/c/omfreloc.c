@@ -327,7 +327,7 @@ void DoBakPats( void )
                 bkptr->len -= 2 * sizeof( unsigned_16 );
             }
             /* Now the sdata->data pointer should be valid. */
-            vmemloc = bkptr->sdata->u1.vm_ptr + off;
+            vmemloc = bkptr->sdata->vm.ptr + off;
             switch( bkptr->loctype ) {
             case 0:
                 ReadInfo( vmemloc, &value8, sizeof( unsigned_8 ) );

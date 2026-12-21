@@ -74,7 +74,7 @@ typedef struct {
     virt_mem            linestart;
     virt_mem            offbase;
     virt_mem            numbase;
-    struct  {
+    struct {
         unsigned_32         start;
         unsigned_32         end;
     }                   range;
@@ -209,15 +209,16 @@ extern void HllP1ModuleScanned( void )
 }
 
 #if 0 // FIXME: Implement support for non-HLL linenumbers.
-static void hllAddLines( segdata * seg, void *line, unsigned size, bool is32bit )
-/******************************************************************************/
-// called during pass 1 linnum processing
+static void hllAddLines( segdata *sdata, void *line, unsigned size, bool is32bit )
+/*********************************************************************************
+ * called during pass 1 linnum processing
+ */
 {
-    seg = seg;
-    line = line;
+    (void)sdata;
+    (void)line;
     // CurrMod->u3.hll->numlines += CalcLineQty( size, is32bit );
-    size = size;
-    is32bit = is32bit;
+    (void)size;
+    (void)is32bit;
 }
 #endif // FIXME: Implement support for non-HLL linenumbers.
 
@@ -516,16 +517,16 @@ extern void HllGenLines( lineinfo *info )
 // called during pass 2 linnum processing
 {
     // FIXME: Implement support for non-HLL linenumbers.
-    segdata             *seg;
+    segdata             *sdata;
     bool                is32bit;
     unsigned            size;
 
-    seg = info->seg;
+    sdata = info->sdata;
     // lines = lines;
     size = info->size;
-    is32bit = seg->bits == BITS_32;
+    is32bit = sdata->bits == BITS_32;
     DEBUG(( DBG_HLL, "HllGenLines: info=%p seg=%p size=%d is32bit %d",
-            info, seg, size, is32bit ));
+            info, sdata, size, is32bit ));
     (void)is32bit;  // komh: make compiler happy
     (void)size;     // komh: make compiler happy
 }
@@ -547,7 +548,7 @@ static void hllAddAddrAdd( segdata *sdata, offset delta, offset size,
     if( !isnewmod )
         return;
 
-    sdata->o.mod->u3.hll->numsegs++;
+    sdata->u2.mod->u3.hll->numsegs++;
 }
 
 extern void HllAddAddrInfo( seg_leader *seg )
@@ -565,7 +566,7 @@ static void hllGenAddrInit( segdata *sdata, void *_info )
 {
     hll_seginfo *info = _info;
     info->Seg = hllGetSegment( sdata->u.leader );
-    info->offset = sdata->u.leader->seg_addr.off + sdata->a.delta;
+    info->offset = sdata->u.leader->seg_addr.off + sdata->u1.delta;
 }
 
 static void hllGenAddrAdd( segdata *sdata, offset delta, offset size,
@@ -576,9 +577,9 @@ static void hllGenAddrAdd( segdata *sdata, offset delta, offset size,
     if( !isnewmod )
         return;
     info->cbSeg = size;
-    PutInfo( sdata->o.mod->u3.hll->segloc, info, sizeof( hll_seginfo ) );
+    PutInfo( sdata->u2.mod->u3.hll->segloc, info, sizeof( hll_seginfo ) );
 
-    sdata->o.mod->u3.hll->segloc += sizeof( hll_seginfo );
+    sdata->u2.mod->u3.hll->segloc += sizeof( hll_seginfo );
     info->offset = sdata->u.leader->seg_addr.off + delta;
 }
 
@@ -617,7 +618,7 @@ extern void HllDefClass( class_entry *class, unsigned size )
 #endif
         /* add the class to the DBI groups (we'll traverse them later) */
         group = AllocGroup( AutoGrpName, &DBIGroups );
-        group->g.class = class;
+        group->u.class = class;
         group->addr.seg = 0;
 
         DEBUG(( DBG_HLL, "HllDefClass: class=%p %s group=%p flags=%h "
@@ -638,7 +639,7 @@ static void hllDefSegData( void *_sdata )
     seg_leader *leader = sdata->u.leader;
 
     DEBUG(( DBG_HLL, "hllDefSegData: iMod=%d length=%h align=2**%d isdead=%d dbgtype=%h",
-            sdata->o.mod->u3.hll->modidx, sdata->length, sdata->align, sdata->isdead, leader->dbgtype ));
+            sdata->u2.mod->u3.hll->modidx, sdata->length, sdata->align, sdata->isdead, leader->dbgtype ));
 
     if( !sdata->isdead ) {
         hll_sst sect;
@@ -657,14 +658,14 @@ static void hllDefSegData( void *_sdata )
             return;
         }
 #if defined(HLL_INC_LINE) || defined(HLL_INC_LOCAL) || defined(HLL_INC_TYPE)
-        CurrMod = sdata->o.mod;
+        CurrMod = sdata->u2.mod;
         DEBUG(( DBG_HLL, "hllDefSegData: %h: iMod=%d sect=%d length=%h align=2**%d %s",
                 SectOffsets[HLL_SECT_MISC] - HllBase, CurrMod->u3.hll->modidx, sect, sdata->length,
                 sdata->align, CurrMod->name ));
 
         hllGenSubSection( sect, sdata->length );
-        CopyInfo( SectOffsets[HLL_SECT_MISC], sdata->u1.vm_ptr, sdata->length );
-        sdata->u1.vm_ptr = SectOffsets[HLL_SECT_MISC];   // FIXME: inefficient
+        CopyInfo( SectOffsets[HLL_SECT_MISC], sdata->vm.ptr, sdata->length );
+        sdata->vm.ptr = SectOffsets[HLL_SECT_MISC];   // FIXME: inefficient
         SectOffsets[HLL_SECT_MISC] += sdata->length;
 #endif
     }
@@ -730,8 +731,8 @@ extern void HllAddrStart( void )
 
     /* Walk the debug info groups and dump the data in those segments. */
     for( group = DBIGroups; group != NULL; group = group->next ) {
-        RingLookup( group->g.class->segs, hllDefLeader, group );
-        group->g.class = NULL;
+        RingLookup( group->u.class->segs, hllDefLeader, group );
+        group->u.class = NULL;
     }
 }
 

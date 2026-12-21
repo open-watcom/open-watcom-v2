@@ -859,7 +859,7 @@ void ReportUndefined( void )
 
     for( sym = HeadSym; sym != NULL; sym = sym->next ) {
         sym->info &= ~SYM_CLEAR_ON_P2;  // reset also floatin-point patch flags
-        if( (sym->info & (SYM_DEFINED | SYM_IS_ALTDEF)) == 0 )  {
+        if( (sym->info & (SYM_DEFINED | SYM_IS_ALTDEF)) == 0 ) {
             if( LinkFlags & LF_UNDEFS_ARE_OK ) {
                 level = WRN;
             } else {
@@ -919,7 +919,7 @@ static void SetDataSymInfo( symbol *sym, symbol *old )
 /****************************************************/
 {
     sym->u.datasym = NULL;
-    sym->p.seg->u1.vm_ptr = old->p.seg->u1.vm_ptr;
+    sym->p.seg->vm.ptr = old->p.seg->vm.ptr;
     sym->info |= SYM_HAS_DATA;
     old->info &= ~SYM_HAS_DATA;
     old->u.datasym = sym;

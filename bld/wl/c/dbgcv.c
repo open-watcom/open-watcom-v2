@@ -115,7 +115,7 @@ typedef enum {
 // to collect sizes of different blocks.
 
 static struct {
-    virt_mem_ptr        u;
+    virt_mem_ptr        vm;
 } SectAddrs[NUM_CV_SECTS];
 
 // the codeview information is just one big memory block.  This is the start
@@ -149,8 +149,8 @@ void CVInitModule( mod_entry *obj )
 static void DumpInfo( sect_number sect, const void *data, size_t len )
 /********************************************************************/
 {
-    PutInfo( SectAddrs[sect].u.vm_ptr, data, len );
-    SectAddrs[sect].u.vm_ptr += len;
+    PutInfo( SectAddrs[sect].vm.ptr, data, len );
+    SectAddrs[sect].vm.ptr += len;
 }
 
 static void DumpInfoU8( sect_number sect, unsigned_8 data )
@@ -201,7 +201,7 @@ static void AddSubSection( bool ismodule )
     } else {
         sect = CVSECT_DIRECTORY;
     }
-    SectAddrs[sect].u.vm_offs += sizeof( cv_directory_entry );
+    SectAddrs[sect].vm.offs += sizeof( cv_directory_entry );
 }
 
 static void GenSubSection( sst sect, unsigned_32 size )
@@ -218,10 +218,10 @@ static void GenSubSection( sst sect, unsigned_32 size )
     }
     entry.cb = size;
     if( sect == sstModule ) {
-        entry.lfo = SectAddrs[CVSECT_MODULE].u.vm_ptr - CVBase;
+        entry.lfo = SectAddrs[CVSECT_MODULE].vm.ptr - CVBase;
         DumpInfo( CVSECT_MODDIR, &entry, sizeof( cv_directory_entry ) );
     } else {
-        entry.lfo = SectAddrs[CVSECT_MISC].u.vm_ptr - CVBase;
+        entry.lfo = SectAddrs[CVSECT_MISC].vm.ptr - CVBase;
         DumpInfo( CVSECT_DIRECTORY, &entry, sizeof( cv_directory_entry ) );
     }
 }
@@ -259,12 +259,12 @@ void CVP1ModuleFinished( mod_entry *obj )
     //  required alignment ???
     size = sizeof( cv_sst_module ) + namelen + 1 - sizeof( cv_seginfo );
     size = __ROUND_UP_SIZE_DWORD( size );
-    SectAddrs[CVSECT_MODULE].u.vm_offs += size;
+    SectAddrs[CVSECT_MODULE].vm.offs += size;
     //  required alignment ???
     AddSubSection( true );
     if( obj->u3.cv->pubsize > 0 ) {
         AddSubSection( false );
-        SectAddrs[CVSECT_MISC].u.vm_offs += sizeof( unsigned_32 );
+        SectAddrs[CVSECT_MISC].vm.offs += sizeof( unsigned_32 );
         obj->u3.cv->pubsize += sizeof( unsigned_32 );
     }
     if( obj->u3.cv->numlines > 0 ) {
@@ -273,7 +273,7 @@ void CVP1ModuleFinished( mod_entry *obj )
         temp += __ROUND_UP_SIZE_DWORD( sizeof( cheesy_file_table ) + namelen );
         temp += sizeof( cheesy_mapping_table );
         temp += __ROUND_UP_SIZE_DWORD( obj->u3.cv->numlines * ( sizeof( unsigned_32 ) + sizeof( unsigned_16 ) ) );
-        SectAddrs[CVSECT_MISC].u.vm_offs += temp;
+        SectAddrs[CVSECT_MISC].vm.offs += temp;
     }
 }
 
@@ -302,8 +302,8 @@ void CVAddModule( mod_entry *obj, section *sect )
     mod.cSeg = obj->u3.cv->numsegs;
     mod.Style = CV_DEBUG_STYLE;
     DumpInfo( CVSECT_MODULE, &mod, sizeof( cv_sst_module ) - sizeof( cv_seginfo ) );
-    obj->u3.cv->segloc = SectAddrs[CVSECT_MODULE].u.vm_ptr;
-    SectAddrs[CVSECT_MODULE].u.vm_ptr += sizeof( cv_seginfo ) * obj->u3.cv->numsegs;
+    obj->u3.cv->segloc = SectAddrs[CVSECT_MODULE].vm.ptr;
+    SectAddrs[CVSECT_MODULE].vm.ptr += sizeof( cv_seginfo ) * obj->u3.cv->numsegs;
     DumpInfoU8( CVSECT_MODULE, namelen );
     DumpInfo( CVSECT_MODULE, obj->name.u.ptr, namelen );
 }
@@ -427,7 +427,7 @@ void CVAddGlobal( symbol *sym )
         }
         size = __ROUND_UP_SIZE_DWORD( size + strlen( sym->name.u.ptr ) + 1 );
         CurrMod->u3.cv->pubsize += size;
-        SectAddrs[CVSECT_MISC].u.vm_offs += size;
+        SectAddrs[CVSECT_MISC].vm.offs += size;
     }
 }
 
@@ -492,32 +492,32 @@ void CVGenLines( lineinfo *info )
     unsigned long               cvsize;
     unsigned                    size;
     unsigned                    item_size;
-    segdata                     *seg;
+    segdata                     *sdata;
 
-    seg = info->seg;
+    sdata = info->sdata;
 
     if( (CurrMod->flags_dbi & DBI_LINE) == 0 )
         return;
-    adjust = seg->a.delta + seg->u.leader->seg_addr.off;
+    adjust = sdata->u1.delta + sdata->u.leader->seg_addr.off;
     if( LineInfo.offbase == 0 ) { // this is our first time through.
-        LineInfo.seg = GetCVSegment( seg->u.leader );
-        LineInfo.linestart = SectAddrs[CVSECT_MISC].u.vm_ptr;
+        LineInfo.seg = GetCVSegment( sdata->u.leader );
+        LineInfo.linestart = SectAddrs[CVSECT_MISC].vm.ptr;
         cvsize = sizeof( cheesy_module_header ) + sizeof( cheesy_mapping_table )
             + __ROUND_UP_SIZE_DWORD( sizeof( cheesy_file_table ) + strlen( CurrMod->name.u.ptr ) );
-        LineInfo.offbase = SectAddrs[CVSECT_MISC].u.vm_ptr + cvsize;
+        LineInfo.offbase = SectAddrs[CVSECT_MISC].vm.ptr + cvsize;
         LineInfo.numbase = LineInfo.offbase + CurrMod->u3.cv->numlines * sizeof( unsigned_32 );
         cvsize += CurrMod->u3.cv->numlines * sizeof( unsigned_32 );
         cvsize += __ROUND_UP_SIZE_DWORD( CurrMod->u3.cv->numlines * sizeof( unsigned_16 ) );
         GenSubSection( sstSrcModule, cvsize );
-        SectAddrs[CVSECT_MISC].u.vm_ptr += cvsize;
+        SectAddrs[CVSECT_MISC].vm.ptr += cvsize;
         LineInfo.range.start = adjust;
-        LineInfo.range.end = adjust + seg->length;
+        LineInfo.range.end = adjust + sdata->length;
     } else {
         if( LineInfo.range.start > adjust ) {
             LineInfo.range.start = adjust;
         }
-        if( LineInfo.range.end < adjust + seg->length ) {
-            LineInfo.range.end = adjust + seg->length;
+        if( LineInfo.range.end < adjust + sdata->length ) {
+            LineInfo.range.end = adjust + sdata->length;
         }
     }
     if( info->size & LINE_IS_32BIT ) {
@@ -564,8 +564,8 @@ static void CVAddAddrAdd( segdata *sdata, offset delta, offset size, void *cooki
     /* unused parameters */ (void)delta; (void)size; (void)cookie;
 
     if( isnewmod ) {
-        sdata->o.mod->u3.cv->numsegs++;
-        SectAddrs[CVSECT_MODULE].u.vm_offs += sizeof( cv_seginfo );
+        sdata->u2.mod->u3.cv->numsegs++;
+        SectAddrs[CVSECT_MODULE].vm.offs += sizeof( cv_seginfo );
     }
 }
 
@@ -583,7 +583,7 @@ static void CVGenAddrInit( segdata *sdata, void *_info )
     cv_seginfo *info = _info;
     info->Seg = GetCVSegment( sdata->u.leader );
     info->pad = 0;
-    info->offset = sdata->u.leader->seg_addr.off + sdata->a.delta;
+    info->offset = sdata->u.leader->seg_addr.off + sdata->u1.delta;
 }
 
 static void CVGenAddrAdd( segdata *sdata, offset delta, offset size, void *_info, bool isnewmod )
@@ -592,8 +592,8 @@ static void CVGenAddrAdd( segdata *sdata, offset delta, offset size, void *_info
     cv_seginfo *info = _info;
     if( isnewmod ) {
         info->cbSeg = size;
-        PutInfo( sdata->o.mod->u3.cv->segloc, info, sizeof( cv_seginfo ) );
-        sdata->o.mod->u3.cv->segloc += sizeof( cv_seginfo );
+        PutInfo( sdata->u2.mod->u3.cv->segloc, info, sizeof( cv_seginfo ) );
+        sdata->u2.mod->u3.cv->segloc += sizeof( cv_seginfo );
         info->offset = sdata->u.leader->seg_addr.off + delta;
     }
 }
@@ -615,9 +615,9 @@ void CVDefClass( class_entry *class, unsigned_32 size )
 
     if( class->flags & (CLASS_DWARF | CLASS_HLL_LINE) )
         return;
-    SectAddrs[CVSECT_MISC].u.vm_offs += size;
+    SectAddrs[CVSECT_MISC].vm.offs += size;
     group = AllocGroup( AutoGrpName, &DBIGroups );
-    group->g.class = class;
+    group->u.class = class;
     group->addr.seg = 0;
 }
 
@@ -637,11 +637,11 @@ static void DefLocal( void *_sdata )
         } else {
             sect = sstSymbols;
         }
-        CurrMod = sdata->o.mod;
+        CurrMod = sdata->u2.mod;
         GenSubSection( sect, sdata->length );
-        CopyInfo( SectAddrs[CVSECT_MISC].u.vm_ptr, sdata->u1.vm_ptr, sdata->length );
-        sdata->u1.vm_ptr = SectAddrs[CVSECT_MISC].u.vm_ptr;   // FIXME: inefficient
-        SectAddrs[CVSECT_MISC].u.vm_ptr += sdata->length;
+        CopyInfo( SectAddrs[CVSECT_MISC].vm.ptr, sdata->vm.ptr, sdata->length );
+        sdata->vm.ptr = SectAddrs[CVSECT_MISC].vm.ptr;   // FIXME: inefficient
+        SectAddrs[CVSECT_MISC].vm.ptr += sdata->length;
     }
 }
 
@@ -667,22 +667,22 @@ void CVAddrStart( void )
     group_entry     *group;
 
     AddSubSection( false );     // for sstSegMap
-    numentries = ( SectAddrs[CVSECT_MODDIR].u.vm_offs + SectAddrs[CVSECT_DIRECTORY].u.vm_offs ) / sizeof( cv_directory_entry );
-    SectAddrs[CVSECT_MISC].u.vm_offs += sizeof( cv_sst_seg_map ) + ( NumGroups - 1 ) * sizeof( seg_desc );
-    SectAddrs[CVSECT_MODDIR].u.vm_offs += sizeof( cv_subsection_directory );
+    numentries = ( SectAddrs[CVSECT_MODDIR].vm.offs + SectAddrs[CVSECT_DIRECTORY].vm.offs ) / sizeof( cv_directory_entry );
+    SectAddrs[CVSECT_MISC].vm.offs += sizeof( cv_sst_seg_map ) + ( NumGroups - 1 ) * sizeof( seg_desc );
+    SectAddrs[CVSECT_MODDIR].vm.offs += sizeof( cv_subsection_directory );
     CVSize = 2 * sizeof( cv_trailer );
     for( index = 0; index < NUM_CV_SECTS; index++ ) {
-        CVSize += SectAddrs[index].u.vm_offs;
+        CVSize += SectAddrs[index].vm.offs;
     }
     CVBase = DBIAlloc( CVSize );
     currpos = CVBase + sizeof( cv_trailer );
     for( index = 0; index < NUM_CV_SECTS; index++ ) {
-        size = SectAddrs[index].u.vm_offs;
-        SectAddrs[index].u.vm_ptr = currpos;
+        size = SectAddrs[index].vm.offs;
+        SectAddrs[index].vm.ptr = currpos;
         currpos += size;
     }
     memcpy( start.sig, CV4_NB05, CV_SIG_SIZE );
-    start.offset = SectAddrs[CVSECT_MODDIR].u.vm_ptr - CVBase;
+    start.offset = SectAddrs[CVSECT_MODDIR].vm.ptr - CVBase;
     PutInfo( CVBase, &start, sizeof( cv_trailer ) );
     start.offset = CVSize;
     PutInfo( CVBase + CVSize - sizeof( cv_trailer ), &start, sizeof( cv_trailer ) );
@@ -693,8 +693,8 @@ void CVAddrStart( void )
     dir.flags = 0;
     DumpInfo( CVSECT_MODDIR, &dir, sizeof( cv_subsection_directory ) );
     for( group = DBIGroups; group != NULL; group = group->next ) {
-        RingLookup( group->g.class->segs, DefLeader, group );
-        group->g.class = NULL;
+        RingLookup( group->u.class->segs, DefLeader, group );
+        group->u.class = NULL;
     }
 }
 

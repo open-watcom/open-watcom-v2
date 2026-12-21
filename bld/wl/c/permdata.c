@@ -233,9 +233,9 @@ static void WriteDLLInfo( void *_dll, void *info )
     dll_sym_info *dll = _dll;
 
     if( !CheckFree( dll->isfree, info ) ) {
-        dll->m.modname.u.ptr = dll->m.modnum->name.u.ptr;
+        dll->u.modname.u.ptr = dll->u.modnum->name.u.ptr;
         if( !dll->isordinal ) {
-            dll->u.entname.u.ptr = dll->u.entry->name.u.ptr;
+            dll->u1.entname.u.ptr = dll->u1.entry->name.u.ptr;
         }
         BufWritePermFile( info, dll, offsetof( dll_sym_info, iatsym ) );
     }
@@ -265,7 +265,7 @@ static void FixSymAddr( void *_sym )
       && sym->addr.off > 0
       && sym->p.seg != NULL ) {
         sym->addr.off -= sym->p.seg->u.leader->seg_addr.off;
-        sym->addr.off -= sym->p.seg->a.delta;
+        sym->addr.off -= sym->p.seg->u1.delta;
     }
 }
 
@@ -282,7 +282,7 @@ static void PrepModEntry( void *_mod, void *info )
     mod->u.next = CarveGetIndex( CarveModEntry, mod->u.next );
     mod->name.u.offs = GetString( info, mod->name.u.ptr );
     mod->publist = CarveGetIndex( CarveSymbol, mod->publist );
-    mod->segs = CarveGetIndex( CarveSegData, mod->segs );
+    mod->pieces = CarveGetIndex( CarveSegData, mod->pieces );
     mod->flags_mod &= ~MOD_CLEAR_ON_INC;
     if( mod->u1.source != NULL ) {
         mod->u1.fname = mod->u1.source->infile->name;
@@ -302,7 +302,7 @@ static void PrepSegData( void *_sdata, void *info )
     }
     sdata->next = CarveGetIndex( CarveSegData, sdata->next );  // not used
     sdata->next_by_mod = CarveGetIndex( CarveSegData, sdata->next_by_mod );
-    sdata->o.clname.u.ptr = sdata->u.leader->class->name.u.ptr;
+    sdata->u2.clname.u.ptr = sdata->u.leader->class->name.u.ptr;
     sdata->u.name.u.ptr = sdata->u.leader->segname.u.ptr;
     sdata->vm_data = 0;
 }
@@ -500,8 +500,8 @@ static void WriteAltData( perm_write_info *info )
         if( (sym->info & SYM_IS_ALTDEF)
           && (sym->info & SYM_HAS_DATA) ) {
             savepos = info->currpos;
-            VMemWritePermFile( info, sym->p.seg->u1.vm_ptr, sym->p.seg->length );
-            sym->p.seg->u1.vm_offs = savepos;
+            VMemWritePermFile( info, sym->p.seg->vm.ptr, sym->p.seg->length );
+            sym->p.seg->vm.offs = savepos;
         }
     }
     FlushPermBuf( info );
@@ -664,9 +664,9 @@ static void RebuildDLLInfo( void *_dll, perm_read_info *info )
     dll_sym_info *dll = _dll;
 
     BufRead( info, dll, offsetof( dll_sym_info, iatsym ) );
-    dll->m.modname.u.ptr = MapString( dll->m.modname.u.offs );
+    dll->u.modname.u.ptr = MapString( dll->u.modname.u.offs );
     if( !dll->isordinal ) {
-        dll->u.entname.u.ptr = MapString( dll->u.entname.u.offs );
+        dll->u1.entname.u.ptr = MapString( dll->u1.entname.u.offs );
     }
 }
 
@@ -697,7 +697,7 @@ static void RebuildModEntry( void *_mod, void *info )
     mod->u.next = CarveMapIndex( CarveModEntry, mod->u.next );
     mod->name.u.ptr = MapString( mod->name.u.offs );
     mod->publist = CarveMapIndex( CarveSymbol, mod->publist );
-    mod->segs = CarveMapIndex( CarveSegData, mod->segs );
+    mod->pieces = CarveMapIndex( CarveSegData, mod->pieces );
     mod->u1.fname.u.ptr = MapString( mod->u1.fname.u.offs );
 }
 
@@ -715,7 +715,7 @@ static void RebuildSegData( void *_sdata, void *info )
     sdata->next = CarveMapIndex( CarveSegData, sdata->next );  // dont use this?
     sdata->next_by_mod = CarveMapIndex( CarveSegData, sdata->next_by_mod );
     sdata->u.name.u.ptr = MapString( sdata->u.name.u.offs );
-    sdata->o.clname.u.ptr = MapString( sdata->o.clname.u.offs );
+    sdata->u2.clname.u.ptr = MapString( sdata->u2.clname.u.offs );
 }
 
 static void RebuildSymbol( void *_sym, void *info )
@@ -1011,7 +1011,7 @@ void *GetSegContents( segdata *sdata, virt_mem_size off )
 void *GetAltdefContents( segdata *sdata )
 /***********************************************/
 {
-    return( (char *)AltDefData + sdata->u1.vm_offs );
+    return( (char *)AltDefData + sdata->vm.offs );
 }
 
 void FreeSavedRelocs( void )

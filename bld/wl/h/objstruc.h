@@ -404,7 +404,7 @@ typedef struct mod_entry {
     name_strtab         name;
     unsigned_32         location;
     symbol              *publist;
-    SEGDATA             *segs;
+    SEGDATA             *pieces;
     time_t              modtime;
     size_t              relocs;
     size_t              sizerelocs;
@@ -451,12 +451,12 @@ typedef struct group_entry {
         os2_reloc_header *pagelist_array;   // OS/2 flat and Windows 3.x VxD only.
         reloc_info      reloclist;          // others
         class_entry     *class;         // debug info CV (during addr calc )
-    } g;
+    } u;
     union {
         unsigned        qnxflags;       // QNX
         unsigned        os2flags;       // OS/2
         segment         dos_segment;    // DOS/16M: DOS segment value
-    } u;
+    } u1;
     boolbit             isfree      : 1;
     boolbit             isautogrp   : 1;
     boolbit             isdup       : 1;
@@ -497,7 +497,7 @@ typedef struct segdata {
     SEGDATA             *next;
     SEGDATA             *next_by_mod;   // Ring2... next segdata in module list.
     offset              length;         // length of segment in current module.
-    virt_mem_ptr        u1;             // virtual memory pointer to data for this segment
+    virt_mem_ptr        vm;             // virtual memory pointer to data for this segment
     virt_mem            vm_data;        // virtual memory pointer to data for class copy data
     union {
         name_strtab     name;           // name of the segment
@@ -507,11 +507,11 @@ typedef struct segdata {
     union {
         void            *refs;          // P1dce: list of other seg's this references
         signed_32       delta;          // P2: for calc'ing segment & symbol addrs
-    } a;
+    } u1;
     union {
         mod_entry       *mod;           // P2CV&DW: pointer to defining module.
         name_strtab     clname;         // INC: class name for segment
-    } o;
+    } u2;
     unsigned_32         addrinfo;       // P2VIDEO: offset into addrinfo of seg.
     unsigned_16         frame;          // the frame of an absolute segment.
     unsigned            align      : 5;
@@ -550,12 +550,12 @@ typedef struct dll_sym_info {
     union {
         obj_name_list   *modnum;        /* # of DLL in imported names table */
         name_strtab     modname;
-    } m;
+    } u;
     union {
         obj_name_list   *entry;         /* # of entry in DLL */
         name_strtab     entname;
         ordinal_t       ordinal;
-    } u;
+    } u1;
     boolbit             isordinal   : 1;
     boolbit             isfree      : 1;
     symbol              *iatsym;        // NT: symbol for address in iat

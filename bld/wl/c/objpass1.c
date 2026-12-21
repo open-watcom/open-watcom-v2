@@ -87,12 +87,12 @@ static void DoSavedImport( symbol *sym )
         dll = sym->p.import_dll;
         sym->p.import_dll = NULL;
         sym->info &= ~SYM_DEFINED;
-        modname.name = dll->m.modname.u.ptr;
+        modname.name = dll->u.modname.u.ptr;
         modname.len = strlen( modname.name );
         if( dll->isordinal ) {
-            MSImportKeyword( sym, &modname, NULL, dll->u.ordinal );
+            MSImportKeyword( sym, &modname, NULL, dll->u1.ordinal );
         } else {
-            extname.name = dll->u.entname.u.ptr;
+            extname.name = dll->u1.entname.u.ptr;
             extname.len = strlen( extname.name );
             MSImportKeyword( sym, &modname, &extname, IMP_BY_NAME );
         }
@@ -143,8 +143,8 @@ void StoreInfoData( comdat_info *info )
 {
     virt_mem    temp;
 
-    info->sdata->u1.vm_ptr = AllocStg( info->sdata->length );
-    temp = info->sdata->u1.vm_ptr;
+    info->sdata->vm.ptr = AllocStg( info->sdata->length );
+    temp = info->sdata->vm.ptr;
     RingLookup( info->pieces, StoreCDatData, &temp );
 }
 
@@ -180,10 +180,10 @@ static bool CheckSameData( symbol *sym, comdat_info *info )
     comdat_piece    *piece;
 
     if( sym->mod->flags_mod & MOD_DONE_PASS_1 ) {
-        vmem = sym->p.seg->u1.vm_ptr;
+        vmem = sym->p.seg->vm.ptr;
         piece = RingLookup( info->pieces, CheckVMemPieceDiff, &vmem );
     } else {
-        data = GetSegContents( sym->p.seg, sym->p.seg->u1.vm_offs );
+        data = GetSegContents( sym->p.seg, sym->p.seg->vm.offs );
         piece = RingLookup( info->pieces, CheckMemPieceDiff, &data );
     }
     if( piece == NULL ) {       // found a match
@@ -265,11 +265,11 @@ static void DoIncSymbol( void *_sym )
             if( sym->info & SYM_HAS_DATA ) {
                 data = GetAltdefContents( sym->p.seg );
             } else {
-                data = GetSegContents( sym->p.seg, sym->p.seg->u1.vm_offs );
+                data = GetSegContents( sym->p.seg, sym->p.seg->vm.offs );
             }
             sym->p.seg->isdead = false;
             DefineComdat( sym->p.seg, mainsym, sym->addr.off, sym->info & SYM_CDAT_SEL_MASK, data );
-        } else if( (mainsym->info & SYM_DEFINED) == 0 )  {
+        } else if( (mainsym->info & SYM_DEFINED) == 0 ) {
             DoSavedImport( sym );       // FIXME can lose defs here.
         }
         CarveFree( CarveSymbol, sym );
@@ -282,7 +282,7 @@ static void DoIncSymbol( void *_sym )
         if( IS_SYM_IMPORTED( sym ) ) {
             DoSavedImport( sym );
         } else if( IS_SYM_COMDAT( sym ) ) {
-            DefineComdat( sym->p.seg, sym, sym->addr.off, sym->info & SYM_CDAT_SEL_MASK, GetSegContents(sym->p.seg, sym->p.seg->u1.vm_offs) );
+            DefineComdat( sym->p.seg, sym, sym->addr.off, sym->info & SYM_CDAT_SEL_MASK, GetSegContents(sym->p.seg, sym->p.seg->vm.offs) );
         }
         if( sym->info & SYM_EXPORTED ) {
             DoSavedExport( sym );
@@ -430,7 +430,7 @@ static void DoAllocateSegment( segdata *sdata, const char *clname )
     if( !sdata->isdead
       && !sdata->isuninit
       && !sdata->iscdat ) {
-        sdata->u1.vm_ptr = AllocStg( sdata->length );
+        sdata->vm.ptr = AllocStg( sdata->length );
     }
 }
 
@@ -446,27 +446,27 @@ void AllocateSegment( segnode *snode, const char *clname )
 unsigned long IncPass1( void )
 /****************************/
 {
-    segdata         *seglist;
-    segdata         *seg;
+    segdata         *sdata_list;
+    segdata         *sdata;
     symbol          *publist;
     virt_mem_size   dataoff;
     size_t          relocs;
 
-    seglist = CurrMod->segs;
-    CurrMod->segs = NULL;
+    sdata_list = CurrMod->pieces;
+    CurrMod->pieces = NULL;
     CurrMod->lines = NULL;
     for( ;; ) {
-        seg = Ring2Pop( &seglist );
-        if( seg == NULL )
+        sdata = Ring2Pop( &sdata_list );
+        if( sdata == NULL )
             break;
-        dataoff = seg->u1.vm_offs;
-        DoAllocateSegment( seg, seg->o.clname.u.ptr );
-        seg->o.mod = CurrMod;
-        if( !seg->isuninit
-          && !seg->isdead
-          && !seg->iscdat ) {
-            PutInfo( seg->u1.vm_ptr, GetSegContents( seg, dataoff ), seg->length );
-            seg->u.leader->info |= SEGINF_LXDATA_SEEN;
+        dataoff = sdata->vm.offs;
+        DoAllocateSegment( sdata, sdata->u2.clname.u.ptr );
+        sdata->u2.mod = CurrMod;
+        if( !sdata->isuninit
+          && !sdata->isdead
+          && !sdata->iscdat ) {
+            PutInfo( sdata->vm.ptr, GetSegContents( sdata, dataoff ), sdata->length );
+            sdata->u.leader->info |= SEGINF_LXDATA_SEEN;
         }
     }
     publist = CurrMod->publist;
@@ -588,7 +588,7 @@ static void AddToLeader( seg_leader *seg, segdata *sdata )
     } else {    // it must be COMBINE_ADD or COMBINE_STACK
         RingAppend( &seg->pieces, sdata );
     }
-    Ring2Append( &CurrMod->segs, sdata );
+    Ring2Append( &CurrMod->pieces, sdata );
 }
 
 static seg_leader *MakeNewLeader( segdata *sdata, class_entry *class, seg_info_type info )
@@ -604,7 +604,7 @@ static seg_leader *MakeNewLeader( segdata *sdata, class_entry *class, seg_info_t
     CheckForLast( leader, class );
     RingAppend( &class->segs, leader );
     RingAppend( &leader->pieces, sdata );
-    Ring2Append( &CurrMod->segs, sdata );
+    Ring2Append( &CurrMod->pieces, sdata );
     return( leader );
 }
 
@@ -1032,12 +1032,12 @@ void DefineComdat( segdata *sdata, symbol *sym, offset value,
         sym->info |= select;
         SetComdatSym( sym, sdata );
         sym->addr.off += value;
-        sdata->u1.vm_ptr = AllocStg( sdata->length );
+        sdata->vm.ptr = AllocStg( sdata->length );
 
         if( NULL == data ) {
-            PutInfoNulls( sdata->u1.vm_ptr, sdata->length );
+            PutInfoNulls( sdata->vm.ptr, sdata->length );
         } else {
-            PutInfo( sdata->u1.vm_ptr, data, sdata->length );
+            PutInfo( sdata->vm.ptr, data, sdata->length );
         }
     }
 }

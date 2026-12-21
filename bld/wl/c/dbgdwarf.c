@@ -61,7 +61,7 @@
 static class_entry  *DBIClass;       // Assume there is only one!
 
 typedef struct {
-    virt_mem_ptr    u;
+    virt_mem_ptr    vm;
     virt_mem_size   size;
 } dwarfsect;
 
@@ -294,14 +294,14 @@ void DwarfP1ModuleFinished( mod_entry *mod )
         SectionTable[SECT_DEBUG_ABBREV].size = sizeof( FlatStandardAbbrevs );
     }
     /* add length of compile unit header, abrrev code, module name, producer, stmts offset and reserve one byte for end */
-    mod->u3.d->pubsym.u.vm_offs = SectionTable[SECT_DEBUG_INFO].size;
+    mod->u3.d->pubsym.vm.offs = SectionTable[SECT_DEBUG_INFO].size;
     mod->u3.d->pubsym.size += sizeof( comp_unit_prologue ) + sizeof( unsigned_8 ) + strlen( mod->name.u.ptr ) + 1 + sizeof( WLINK_PRODUCER ) + 1;
     if( mod->u3.d->dasi.size > 0 )
         mod->u3.d->pubsym.size += sizeof( unsigned_32 ); // DW_AT_STMT_LIST
     SectionTable[SECT_DEBUG_INFO].size += mod->u3.d->pubsym.size;
     /* add length of lines info */
     if( mod->u3.d->dasi.size > 0 ) {
-        mod->u3.d->dasi.u.vm_offs = SectionTable[SECT_DEBUG_LINE].size;
+        mod->u3.d->dasi.vm.offs = SectionTable[SECT_DEBUG_LINE].size;
         mod->u3.d->dasi.size += GetStmtHeaderSize( mod );
         SectionTable[SECT_DEBUG_LINE].size += mod->u3.d->dasi.size;
     }
@@ -312,7 +312,7 @@ void DwarfStoreAddrInfo( mod_entry *mod )
 {
     if( (mod->flags_mod & MOD_DBI_SEEN) == 0 ) {
         if( mod->u3.d->arange.size > 0 ) {
-            mod->u3.d->arange.u.vm_offs = SectionTable[SECT_DEBUG_ARANGE].size;
+            mod->u3.d->arange.vm.offs = SectionTable[SECT_DEBUG_ARANGE].size;
             mod->u3.d->arange.size += sizeof( arange_prologue );
             if( FmtData.type & MK_SEGMENTED ) {
                 mod->u3.d->arange.size += sizeof( segmented_arange_tuple );
@@ -340,10 +340,10 @@ void DwarfAddModule( mod_entry *mod, section *sect )
 
     if( (mod->flags_mod & MOD_DBI_SEEN) == 0 ) {
         if( mod->u3.d->arange.size > 0 ) {
-            mod->u3.d->arange.u.vm_ptr = SectionTable[SECT_DEBUG_ARANGE].vm_ptr + mod->u3.d->arange.u.vm_offs;
+            mod->u3.d->arange.vm.ptr = SectionTable[SECT_DEBUG_ARANGE].vm_ptr + mod->u3.d->arange.vm.offs;
             arange_hdr.length = mod->u3.d->arange.size - sizeof( unsigned_32 );
             arange_hdr.version = 2;
-            arange_hdr.debug_offset = mod->u3.d->pubsym.u.vm_offs + SectionTable[SECT_DEBUG_INFO].start;
+            arange_hdr.debug_offset = mod->u3.d->pubsym.vm.offs + SectionTable[SECT_DEBUG_INFO].start;
             arange_hdr.offset_size = sizeof( offset );
             if( FmtData.type & MK_SEGMENTED ) {
                 arange_hdr.segment_size = sizeof( segment );
@@ -351,38 +351,38 @@ void DwarfAddModule( mod_entry *mod, section *sect )
                 arange_hdr.segment_size = 0;
             }
 //          memset( arange_hdr.padding, 0, sizeof( arange_hdr.padding ) );
-            PutInfo( mod->u3.d->arange.u.vm_ptr, (void *)&arange_hdr, sizeof( arange_prologue ) );
-            mod->u3.d->arange.u.vm_ptr += sizeof( arange_prologue );
+            PutInfo( mod->u3.d->arange.vm.ptr, (void *)&arange_hdr, sizeof( arange_prologue ) );
+            mod->u3.d->arange.vm.ptr += sizeof( arange_prologue );
         }
-        mod->u3.d->pubsym.u.vm_ptr = SectionTable[SECT_DEBUG_INFO].vm_ptr + mod->u3.d->pubsym.u.vm_offs;
+        mod->u3.d->pubsym.vm.ptr = SectionTable[SECT_DEBUG_INFO].vm_ptr + mod->u3.d->pubsym.vm.offs;
         compuhdr.length = mod->u3.d->pubsym.size - sizeof( unsigned_32 );
         compuhdr.version = 2;
         compuhdr.abbrev_offset = SectionTable[SECT_DEBUG_ABBREV].start;
         compuhdr.addr_size = sizeof( offset );
-        PutInfo( mod->u3.d->pubsym.u.vm_ptr, (void *)&compuhdr, sizeof( comp_unit_prologue ) );
-        mod->u3.d->pubsym.u.vm_ptr += sizeof( comp_unit_prologue );
+        PutInfo( mod->u3.d->pubsym.vm.ptr, (void *)&compuhdr, sizeof( comp_unit_prologue ) );
+        mod->u3.d->pubsym.vm.ptr += sizeof( comp_unit_prologue );
         /* output abbrev code */
         if( mod->u3.d->dasi.size > 0 ) {
             abbrev_code = COMPUNIT_ABBREV_CODE;
         } else {
             abbrev_code = CU_NOLINE_ABBREV_CODE;
         }
-        PutInfo( mod->u3.d->pubsym.u.vm_ptr, &abbrev_code, sizeof( abbrev_code ) );
-        mod->u3.d->pubsym.u.vm_ptr += sizeof( abbrev_code );
+        PutInfo( mod->u3.d->pubsym.vm.ptr, &abbrev_code, sizeof( abbrev_code ) );
+        mod->u3.d->pubsym.vm.ptr += sizeof( abbrev_code );
         /* output module name */
         namelen = strlen( mod->name.u.ptr ) + 1;
-        PutInfo( mod->u3.d->pubsym.u.vm_ptr, mod->name.u.ptr, namelen );
-        mod->u3.d->pubsym.u.vm_ptr += namelen;
+        PutInfo( mod->u3.d->pubsym.vm.ptr, mod->name.u.ptr, namelen );
+        mod->u3.d->pubsym.vm.ptr += namelen;
         /* output producer */
-        PutInfo( mod->u3.d->pubsym.u.vm_ptr, WLINK_PRODUCER, sizeof( WLINK_PRODUCER ) );
-        mod->u3.d->pubsym.u.vm_ptr += sizeof( WLINK_PRODUCER );
+        PutInfo( mod->u3.d->pubsym.vm.ptr, WLINK_PRODUCER, sizeof( WLINK_PRODUCER ) );
+        mod->u3.d->pubsym.vm.ptr += sizeof( WLINK_PRODUCER );
         if( mod->u3.d->dasi.size > 0 ) {
             /* output stmts offset */
-            stmt_list = mod->u3.d->dasi.u.vm_offs + SectionTable[SECT_DEBUG_LINE].start;
-            PutInfo( mod->u3.d->pubsym.u.vm_ptr, &stmt_list, sizeof( unsigned_32 ) );
-            mod->u3.d->pubsym.u.vm_ptr += sizeof( unsigned_32 );
+            stmt_list = mod->u3.d->dasi.vm.offs + SectionTable[SECT_DEBUG_LINE].start;
+            PutInfo( mod->u3.d->pubsym.vm.ptr, &stmt_list, sizeof( unsigned_32 ) );
+            mod->u3.d->pubsym.vm.ptr += sizeof( unsigned_32 );
             /* output stmts header */
-            mod->u3.d->dasi.u.vm_ptr = SectionTable[SECT_DEBUG_LINE].vm_ptr + mod->u3.d->dasi.u.vm_offs;
+            mod->u3.d->dasi.vm.ptr = SectionTable[SECT_DEBUG_LINE].vm_ptr + mod->u3.d->dasi.vm.offs;
             stmt_hdr.total_length = mod->u3.d->dasi.size - sizeof( unsigned_32 );
             stmt_hdr.version = 2;
             stmt_hdr.prologue_length = GetStmtHeaderSize( mod ) - offsetof( stmt_prologue, minimum_instruction_length );
@@ -400,19 +400,19 @@ void DwarfAddModule( mod_entry *mod, section *sect )
             stmt_hdr.standard_opcode_lengths[6] = 0;
             stmt_hdr.standard_opcode_lengths[7] = 0;
             stmt_hdr.standard_opcode_lengths[8] = 0;
-            PutInfo( mod->u3.d->dasi.u.vm_ptr, (void *)&stmt_hdr, sizeof( stmt_prologue ) );
-            mod->u3.d->dasi.u.vm_ptr += sizeof( stmt_prologue );
-            PutInfoNulls( mod->u3.d->dasi.u.vm_ptr, 1 );  // no include directories;
-            mod->u3.d->dasi.u.vm_ptr += 1;
+            PutInfo( mod->u3.d->dasi.vm.ptr, (void *)&stmt_hdr, sizeof( stmt_prologue ) );
+            mod->u3.d->dasi.vm.ptr += sizeof( stmt_prologue );
+            PutInfoNulls( mod->u3.d->dasi.vm.ptr, 1 );  // no include directories;
+            mod->u3.d->dasi.vm.ptr += 1;
             buff = alloca( namelen + 3 );
             memcpy( &buff[0], mod->name.u.ptr, namelen );
             buff[namelen + 0] = 0;          // no directory index
             buff[namelen + 1] = 0;          // no time
             buff[namelen + 2] = 0;          // no length
-            PutInfo( mod->u3.d->dasi.u.vm_ptr, buff, namelen + 3 );
-            mod->u3.d->dasi.u.vm_ptr += namelen + 3;
-            PutInfoNulls( mod->u3.d->dasi.u.vm_ptr, 1 );  // no more file names
-            mod->u3.d->dasi.u.vm_ptr += 1;
+            PutInfo( mod->u3.d->dasi.vm.ptr, buff, namelen + 3 );
+            mod->u3.d->dasi.vm.ptr += namelen + 3;
+            PutInfoNulls( mod->u3.d->dasi.vm.ptr, 1 );  // no more file names
+            mod->u3.d->dasi.vm.ptr += 1;
         }
     }
 }
@@ -432,10 +432,10 @@ void DwarfGenModule( void )
         } else {
             size = sizeof( flat_arange_tuple );
         }
-        PutInfoNulls( CurrMod->u3.d->arange.u.vm_ptr, size );
+        PutInfoNulls( CurrMod->u3.d->arange.vm.ptr, size );
     }
     // write out terminator pubsym
-    PutInfoNulls( CurrMod->u3.d->pubsym.u.vm_ptr, 1 );
+    PutInfoNulls( CurrMod->u3.d->pubsym.vm.ptr, 1 );
 }
 
 static void DefAClass( void *_seg )
@@ -517,7 +517,7 @@ void DwarfGenGlobal( symbol *sym, section *sect )
         } else {
             die.abbrev_code = VARIABLE_ABBREV_CODE;
         }
-        vmem_addr = CurrMod->u3.d->pubsym.u.vm_ptr;
+        vmem_addr = CurrMod->u3.d->pubsym.vm.ptr;
         die.off = sym->addr.off;
         if( FmtData.type & (MK_PE | MK_QNX_FLAT | MK_ELF) ) {
             die.off += GetLinearGroupOffset( sym->p.seg->u.leader->group );
@@ -534,7 +534,7 @@ void DwarfGenGlobal( symbol *sym, section *sect )
         }
         len = strlen( sym->name.u.ptr ) + 1;
         PutInfo( vmem_addr, sym->name.u.ptr, len );
-        CurrMod->u3.d->pubsym.u.vm_ptr = vmem_addr + len;
+        CurrMod->u3.d->pubsym.vm.ptr = vmem_addr + len;
     }
 }
 
@@ -550,16 +550,16 @@ void DwarfGenLines( lineinfo *info )
     offset              off;
     unsigned_8          buff[3 + 2 * MAX_LEB128];
     unsigned            size;
-    segdata             *seg;
+    segdata             *sdata;
     unsigned            item_size;
 
     if( CurrMod->flags_mod & MOD_DBI_SEEN )
         return;
 
-    seg = info->seg;
+    sdata = info->sdata;
     prevline.off = 0;
     prevline.linnum = 1;
-    vmem_addr = CurrMod->u3.d->dasi.u.vm_ptr;
+    vmem_addr = CurrMod->u3.d->dasi.vm.ptr;
     if( FmtData.type & MK_16BIT ) {
         dwsize = 3;
     } else {
@@ -569,11 +569,11 @@ void DwarfGenLines( lineinfo *info )
     buff[1] = dwsize;
     buff[2] = DW_LNE_set_address;
     if( FmtData.type & MK_16BIT ) {
-        MPUT_16_UN( buff + 3, seg->a.delta + seg->u.leader->seg_addr.off );
+        MPUT_16_UN( buff + 3, sdata->u1.delta + sdata->u.leader->seg_addr.off );
     } else {
-        off = seg->a.delta + seg->u.leader->seg_addr.off;
+        off = sdata->u1.delta + sdata->u.leader->seg_addr.off;
         if( FmtData.type & (MK_PE | MK_QNX_FLAT | MK_ELF) ) {
-            off += GetLinearGroupOffset( seg->u.leader->group );
+            off += GetLinearGroupOffset( sdata->u.leader->group );
         }
         MPUT_32_UN( buff + 3, off );
     }
@@ -584,7 +584,7 @@ void DwarfGenLines( lineinfo *info )
         buff[1] = 3;
         buff[2] = DW_LNE_WATCOM_set_segment_OLD;
 //        buff[2] = DW_LNE_WATCOM_set_segment;
-        MPUT_16_UN( buff + 3, seg->u.leader->seg_addr.seg );
+        MPUT_16_UN( buff + 3, sdata->u.leader->seg_addr.seg );
         PutInfo( vmem_addr, buff, 5 );
         vmem_addr += 5;
     }
@@ -613,7 +613,7 @@ void DwarfGenLines( lineinfo *info )
     buff[1] = 1;        // size 1
     buff[2] = DW_LNE_end_sequence;
     PutInfo( vmem_addr, buff, 3 );
-    CurrMod->u3.d->dasi.u.vm_ptr = vmem_addr + 3;
+    CurrMod->u3.d->dasi.vm.ptr = vmem_addr + 3;
 }
 
 static void DwarfAddAddrInit( segdata *sdata, void *cookie )
@@ -629,11 +629,11 @@ static void DwarfAddAddrAdd( segdata *sdata, offset delta, offset size,
     /* unused parameters */ (void)delta; (void)size; (void)cookie;
 
     if( isnewmod
-      && (sdata->o.mod->flags_mod & MOD_DBI_SEEN) == 0 ) {
+      && (sdata->u2.mod->flags_mod & MOD_DBI_SEEN) == 0 ) {
         if( FmtData.type & MK_SEGMENTED ) {
-            sdata->o.mod->u3.d->arange.size += sizeof( segmented_arange_tuple );
+            sdata->u2.mod->u3.d->arange.size += sizeof( segmented_arange_tuple );
         } else {
-            sdata->o.mod->u3.d->arange.size += sizeof( flat_arange_tuple );
+            sdata->u2.mod->u3.d->arange.size += sizeof( flat_arange_tuple );
         }
     }
 }
@@ -663,9 +663,9 @@ static void DwarfGenAddrInit( segdata *sdata, void *_tuple )
 
     if( FmtData.type & MK_SEGMENTED ) {
         tuple->s.v2.segment = sdata->u.leader->seg_addr.seg;
-        tuple->s.v2.offset = sdata->u.leader->seg_addr.off + sdata->a.delta;
+        tuple->s.v2.offset = sdata->u.leader->seg_addr.off + sdata->u1.delta;
     } else {
-        tuple->f.offset = GetNewAddrOffset( sdata, sdata->a.delta );
+        tuple->f.offset = GetNewAddrOffset( sdata, sdata->u1.delta );
     }
 }
 
@@ -679,7 +679,7 @@ static void DwarfGenAddrAdd( segdata *sdata, offset delta, offset size,
 
     if( !isnewmod )
         return;
-    mod = sdata->o.mod;
+    mod = sdata->u2.mod;
     if( (mod->flags_mod & MOD_DBI_SEEN) == 0 ) {
         if( FmtData.type & MK_SEGMENTED ) {
             tuple->s.v2.length = size;
@@ -702,8 +702,8 @@ static void DwarfGenAddrAdd( segdata *sdata, offset delta, offset size,
                 }
             }
         }
-        PutInfo( mod->u3.d->arange.u.vm_ptr, tuple, tup_size );
-        mod->u3.d->arange.u.vm_ptr += tup_size;
+        PutInfo( mod->u3.d->arange.vm.ptr, tuple, tup_size );
+        mod->u3.d->arange.vm.ptr += tup_size;
     }
     if( FmtData.type & MK_SEGMENTED ) {
         tuple->s.v2.offset = sdata->u.leader->seg_addr.off + delta;

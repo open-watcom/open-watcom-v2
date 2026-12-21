@@ -138,7 +138,7 @@ static unsigned WriteObjectTables( os2_flat_header *header, unsigned long loc )
         leader = Ring2First( group->leaders );
         if( leader->info & SEGINF_USE_32 ) {
             objrec.flags |= OSF_OBJ_BIG;
-        } else { //if( group->u.os2flags & OS2_SEG_16_ALIAS ) {
+        } else { //if( group->u1.os2flags & OS2_SEG_16_ALIAS ) {
             objrec.flags |= OSF_OBJ_ALIAS_REQUIRED;
         }
         if( GET_SEG_PMODE_DPL( group->segflags ) != 3 ) {
@@ -292,12 +292,12 @@ static unsigned long WriteFlatEntryTable( void )
 
                     dll = start->sym->p.import_dll;
                     bundle_fwd.e32_flags = 0;
-                    bundle_fwd.modord    = dll->m.modnum->num;
+                    bundle_fwd.modord    = dll->u.modnum->num;
                     if( dll->isordinal ) {
                         bundle_fwd.e32_flags |= 1;
-                        bundle_fwd.value = dll->u.ordinal;
+                        bundle_fwd.value = dll->u1.ordinal;
                     } else {
-                        bundle_fwd.value = dll->u.entry->num;
+                        bundle_fwd.value = dll->u1.entry->num;
                     }
                     WriteLoad( &bundle_fwd, sizeof( flat_bundle_entryfwd ) );
                 } else if( start->isiopl ) {
@@ -338,7 +338,7 @@ static unsigned WriteFixupTables( os2_flat_header *header, unsigned long loc)
     numentries = 0;
     size = 0;
     for( group = Groups; group != NULL; group = group->next ) {
-        pagelist_array = group->g.pagelist_array;
+        pagelist_array = group->u.pagelist_array;
         numpages = PAGE_COUNT( group->size );
         numentries += numpages;
         while( numpages-- > 0 ) {
@@ -409,9 +409,9 @@ static void SetHeaderVxDInfo( os2_flat_header *exe_head )
 
     exp = FmtData.u.os2fam.exports;
     if( ( exp != NULL ) && ( exp->sym != NULL ) ) {
-        adjust = exp->sym->p.seg->u.leader->seg_addr.off + exp->sym->p.seg->a.delta;
+        adjust = exp->sym->p.seg->u.leader->seg_addr.off + exp->sym->p.seg->u1.delta;
         vm_off = exp->sym->addr.off - adjust;
-        ReadInfo( (exp->sym->p.seg)->u1.vm_ptr + vm_off, &ddb, sizeof( ddb ) );
+        ReadInfo( (exp->sym->p.seg)->vm.ptr + vm_off, &ddb, sizeof( ddb ) );
         exe_head->r.vxd.device_ID = ddb.req_device_number;
         exe_head->r.vxd.DDK_version = ddb.SDK_version;
     }
@@ -583,8 +583,8 @@ bool FindOS2ExportSym( symbol *sym, dll_sym_info **pdll )
     if( sym->info & SYM_EXPORTED ) {
         dll = AllocDLLInfo();
         dll->isordinal = true;
-        dll->m.modnum = NULL;
-        dll->u.ordinal = ((entry_export *)sym->e.export)->ordinal;
+        dll->u.modnum = NULL;
+        dll->u1.ordinal = ((entry_export *)sym->e.export)->ordinal;
         *pdll = dll;
         return( true );
     }

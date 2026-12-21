@@ -173,19 +173,19 @@ static unsigned_32 GetLeaf( void )
 static byte COMDEF_bits( void )
 /*****************************/
 {
-    SEGDATA *segs = CurrMod->segs;
-    SEGDATA *seg = NULL;
+    SEGDATA *pieces = CurrMod->pieces;
+    SEGDATA *sdata = NULL;
 
     for( ;; ) {
-        seg = Ring2Step( segs, seg );
-        if( seg == NULL )
+        sdata = Ring2Step( pieces, sdata );
+        if( sdata == NULL )
             break;
         // none of these are generated for Dwarf debug info so
         // we should not get confused when we are 16-bit
-        if( seg->isuninit
-          || seg->iscdat
-          || seg->iscode ) {
-            return( seg->bits );
+        if( sdata->isuninit
+          || sdata->iscdat
+          || sdata->iscode ) {
+            return( sdata->bits );
         }
     }
     return( (ObjFormat & OBJFMT_32BIT_REC) ? BITS_32 : BITS_16 );
@@ -261,7 +261,7 @@ static void DoAltDef( comdat_info *info )
     if( (LinkFlags & LF_INC_LINK_FLAG) == 0 ) {
         FreeSegData( info->sdata );
     } else {
-        Ring2Append( &CurrMod->segs, info->sdata );
+        Ring2Append( &CurrMod->pieces, info->sdata );
         info->sdata->isdead = true;
         InfoCDatAltDef( info );
     }
@@ -338,7 +338,7 @@ static void AddToLinkerComdat( symbol *sym )
         }
     }
     AddSegment( sdata, class );
-    sdata->u1.vm_ptr = AllocStg( sdata->length );
+    sdata->vm.ptr = AllocStg( sdata->length );
     CDatSegments[alloc] = sdata->u.leader;
     sym->p.seg = sdata;
 }
@@ -521,7 +521,7 @@ void ProcComdat( void )
             if( alloc == 0 ) {  /* explicit */
                 snode->entry->u.leader->info |= SEGINF_LXDATA_SEEN;
                 RingAppend( &sdata->u.leader->pieces, sdata );
-                Ring2Append( &CurrMod->segs, sdata );
+                Ring2Append( &CurrMod->pieces, sdata );
 #if 0
             } else {    /* add it to a linker defined segment */
                 sdata->iscode = ( (alloc & 1) != 0 );

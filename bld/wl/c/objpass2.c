@@ -130,6 +130,6 @@ bool LoadObj( segdata *seg )
         CurrRec.addr = leader->group->addr;
         CurrRec.addr.off += SEG_GROUP_DELTA( leader );
     }
-    CurrRec.addr.off += seg->a.delta;
+    CurrRec.addr.off += seg->u1.delta;
     return( true );
 }

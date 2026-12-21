@@ -116,9 +116,9 @@ static void CheckUninit( void *_seg, void *cookie )
 
     if( (snode->info & SEGINF_LXDATA_SEEN) == 0 ) {
         snode->entry->isuninit = true;
-        if( snode->entry->u1.vm_ptr ) {
-            ReleaseInfo( snode->entry->u1.vm_ptr );
-            snode->entry->u1.vm_ptr = 0;
+        if( snode->entry->vm.ptr ) {
+            ReleaseInfo( snode->entry->vm.ptr );
+            snode->entry->vm.ptr = 0;
         }
     }
 }
@@ -845,7 +845,7 @@ static void GetObject( segdata *snode, unsigned obj_offset, bool lidata )
     }
     if( ObjBuff != EOObjRec ) {
         size = EOObjRec - ObjBuff;
-        start = snode->u1.vm_ptr + obj_offset;
+        start = snode->vm.ptr + obj_offset;
         if( lidata ) {
             DoLIData( start, ObjBuff, size );
         } else {

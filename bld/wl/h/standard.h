@@ -88,8 +88,8 @@ typedef char            *virt_mem;
 typedef unsigned_32     virt_mem_size;
 
 typedef union {
-    virt_mem        vm_ptr;
-    virt_mem_size   vm_offs;
+    virt_mem        ptr;
+    virt_mem_size   offs;
 } virt_mem_ptr;
 
 #endif

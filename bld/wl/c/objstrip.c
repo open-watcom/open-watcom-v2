@@ -131,13 +131,13 @@ void RefSeg( segdata * seg )
 //        return;
     seg->isrefd = true;
     seg->visited = true;
-    for( edge = seg->a.refs; edge != NULL; edge = next ) {
+    for( edge = seg->u1.refs; edge != NULL; edge = next ) {
         DbgAssert( !edge->issym );
         next = edge->next;
         RefSeg( edge->u.seg );
         FreeEdge( edge );
     }
-    seg->a.refs = NULL;
+    seg->u1.refs = NULL;
     seg->visited = false;
 }
 
@@ -178,8 +178,8 @@ void AddEdge( segdata * seg, symbol * sym )
                 edge = AllocEdge();
                 edge->u.seg = sym->p.seg;
                 edge->issym = false;
-                edge->next = seg->a.refs;
-                seg->a.refs = edge;
+                edge->next = seg->u1.refs;
+                seg->u1.refs = edge;
             }
         }
     } else {    /* symbol is undefined */
@@ -229,8 +229,8 @@ void AddSymSegEdge( symbol *srcsym, segdata *targsdata )
     edge->u.seg = targsdata;
     edge->issym = false;
     if( srcsym->info & SYM_DEFINED ) {
-        edge->next = targsdata->a.refs;
-        targsdata->a.refs = edge;
+        edge->next = targsdata->u1.refs;
+        targsdata->u1.refs = edge;
     } else {
         edge->next = srcsym->p.edges;
         srcsym->p.edges = edge;
@@ -275,8 +275,8 @@ void DefStripSym( symbol * sym, segdata * seg )
                 } else {
                     list->reverse_dir = false;
                     list->u.seg = trg;  // make it point to this target.
-                    list->next = src->a.refs;   // & add it to the ref list
-                    src->a.refs = list;
+                    list->next = src->u1.refs;   // & add it to the ref list
+                    src->u1.refs = list;
                 }
             }
         }

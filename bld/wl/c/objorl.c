@@ -426,7 +426,7 @@ static void AllocSeg( void *_snode, void *cookie )
             ORLSecGetContents( snode->handle, &snode->contents );
             if( !sdata->iscdat
               && ( snode->contents != NULL ) ) {
-                PutInfo( sdata->u1.vm_ptr, snode->contents, sdata->length );
+                PutInfo( sdata->vm.ptr, snode->contents, sdata->length );
             }
         }
     }
@@ -447,8 +447,8 @@ static void DefNosymComdats( void *_snode, void *cookie )
     if( sdata->iscdat
       && !sdata->hascdatsym
       && ( snode->contents != NULL )) {
-        sdata->u1.vm_ptr = AllocStg( sdata->length );
-        PutInfo( sdata->u1.vm_ptr, snode->contents, sdata->length );
+        sdata->vm.ptr = AllocStg( sdata->length );
+        PutInfo( sdata->vm.ptr, snode->contents, sdata->length );
     }
 }
 

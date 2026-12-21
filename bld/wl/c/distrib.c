@@ -204,7 +204,7 @@ static void DefineOvlSegments( mod_entry *mod )
  * figure out which of the segments are live
  */
 {
-    Ring2Walk( mod->segs, MarkDead );
+    Ring2Walk( mod->pieces, MarkDead );
     Ring2Walk( mod->publist, KillUnrefedSyms );
 }
 

@@ -95,7 +95,7 @@ static void WriteRDOSCode( void )
 {
     group_entry         *group;
     struct seg_leader   *leader;
-    SEGDATA             *piece;
+    SEGDATA             *sdata;
     bool                iscode;
 
     DEBUG(( DBG_BASE, "Writing code" ));
@@ -113,9 +113,9 @@ static void WriteRDOSCode( void )
             leader = group->leaders;
             if( leader != NULL
               && leader->size ) {
-                piece = leader->pieces;
-                if( piece != NULL ) {
-                    if( piece->iscode
+                sdata = leader->pieces;
+                if( sdata != NULL ) {
+                    if( sdata->iscode
                       && ( leader->seg_addr.seg == FmtData.u.rdos.code_seg ) ) {
                         iscode = true;
                     }
@@ -142,7 +142,7 @@ static void WriteRDOSData( void )
 {
     group_entry         *group;
     struct seg_leader   *leader;
-    SEGDATA             *piece;
+    SEGDATA             *sdata;
     bool                isdata;
 
     DEBUG(( DBG_BASE, "Writing data" ));
@@ -156,10 +156,10 @@ static void WriteRDOSData( void )
             leader = group->leaders;
             if( leader != NULL
               && leader->size ) {
-                piece = leader->pieces;
-                if( piece != NULL ) {
-                    if( ( piece->isidata
-                      || piece->isuninit )
+                sdata = leader->pieces;
+                if( sdata != NULL ) {
+                    if( ( sdata->isidata
+                      || sdata->isuninit )
                       && ( leader->seg_addr.seg == FmtData.u.rdos.data_seg ) ) {
                         isdata = true;
                     }
@@ -193,7 +193,7 @@ void GetRdosSegs( void )
 {
     group_entry         *group;
     struct seg_leader   *leader;
-    SEGDATA             *piece;
+    SEGDATA             *sdata;
 
     leader = NULL;
     for( group = Groups; group != NULL; group = group->next ) {
@@ -201,12 +201,12 @@ void GetRdosSegs( void )
             leader = group->leaders;
             if( leader != NULL
               && leader->size ) {
-                piece = leader->pieces;
-                if( piece != NULL ) {
-                    if( piece->iscode )
+                sdata = leader->pieces;
+                if( sdata != NULL ) {
+                    if( sdata->iscode )
                         FmtData.u.rdos.code_seg = leader->seg_addr.seg;
-                    if( piece->isidata
-                      || piece->isuninit ) {
+                    if( sdata->isidata
+                      || sdata->isuninit ) {
                         FmtData.u.rdos.data_seg = leader->seg_addr.seg;
                     }
                 }

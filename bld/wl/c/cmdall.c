@@ -838,6 +838,7 @@ static bool ProcStart( void )
     return( true );
 }
 
+#if defined( _OS2 ) || defined( _EXE ) || defined( _DOS16M ) || defined( _QNX )
 static bool GetPackValue( unsigned_32 *value, const char *message )
 /*****************************************************************/
 {
@@ -880,6 +881,7 @@ static bool ProcPackdata( void )
     }
     return( false );
 }
+#endif
 
 #if defined( _OS2 ) || defined( _EXE ) || defined ( _QNX )
 static bool ProcNewSegment( void )
@@ -998,6 +1000,7 @@ static bool ProcEndLink( void )
     return( true );
 }
 
+#if defined( _OS2 ) || defined( _PHARLAP ) || defined( _DOS16M )
 static char **getStubNamePtr( void )
 /**********************************/
 {
@@ -1043,7 +1046,9 @@ static bool ProcStub( void )
     }
     return( true );
 }
+#endif
 
+#if defined( _OS2 ) || defined( _NOVELL )
 static bool ProcVersion( void )
 /*****************************/
 {
@@ -1089,6 +1094,7 @@ static bool ProcImpFile( void )
     }
     return( true );
 }
+#endif
 
 static bool AddSymTrace( void )
 /*****************************/
@@ -1387,6 +1393,7 @@ static bool ProcObjAlign( void )
     return( true );
 }
 
+#if defined( _OS2 ) || defined( _NOVELL )
 static bool ProcDescription( void )
 /*********************************/
 {
@@ -1399,6 +1406,7 @@ static bool ProcDescription( void )
     FmtData.description = getstring();
     return( true );
 }
+#endif
 
 void ChkBase( offset align )
 /***************************
@@ -1547,7 +1555,7 @@ static bool ProcHeapSize( void )
 }
 #endif
 
-#if defined( _PHARLAP ) || defined( _QNX ) || defined( _OS2 ) || defined( _ELF ) || defined( _RAW )
+#if defined( _PHARLAP ) || defined( _QNX ) || defined( _OS2 ) || defined( _RAW )
 static bool ProcOffset( void )
 /****************************/
 {

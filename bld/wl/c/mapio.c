@@ -510,7 +510,7 @@ static void WriteMapImports( void )
                     WriteMapColPrintf( 0, "%s", sym->name );
 #ifdef _OS2
                     if( FmtData.type & (MK_NE | MK_OS2_FLAT | MK_PE | MK_WIN_VXD) ) {
-                        WriteMapColPrintf( 36, "%s", sym->p.import_dll->m.modnum->name.u.ptr );
+                        WriteMapColPrintf( 36, "%s", sym->p.import_dll->u.modnum->name.u.ptr );
                     }
 #endif
                     WriteMapNL();
@@ -557,7 +557,7 @@ static void WriteMapSegment( void *_seg )
     bang = ( seg->bits == BITS_32 ) ? '!' : ' ';
     see = ( seg->iscdat ) ? 'c' : ' ';
     addr = leader->seg_addr;
-    addr.off += seg->a.delta;
+    addr.off += seg->u1.delta;
     if( (FmtData.type & MK_16BIT) && ( seg->bits == BITS_32 ) ) {
         WriteMapColPrintf( 53, "%A%c%c%c", &addr, star, see, bang );
     } else {
@@ -570,11 +570,11 @@ static void WriteMapSegment( void *_seg )
 static void WriteMapModuleSegments( mod_entry *mod )
 /**************************************************/
 {
-    if( (mod->flags_mod & MOD_NEED_PASS_2) && mod->segs != NULL ) {
+    if( (mod->flags_mod & MOD_NEED_PASS_2) && mod->pieces != NULL ) {
         WriteMapColPrintf( 0, "%s", mod->name.u.ptr );
         if( strlen( mod->name.u.ptr ) > 15 )
             WriteMapNL();
-        Ring2Walk( mod->segs, WriteMapSegment );
+        Ring2Walk( mod->pieces, WriteMapSegment );
     }
 }
 

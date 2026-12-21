@@ -194,7 +194,7 @@ static void DoAddLocal( dbi_section *dbi, offset length )
 {
     if( ( dbi->size == 0 )
       || ( dbi->size + length > DEMAND_INFO_SPLIT ) ) {
-        dbi->curr.u.vm_offs += sizeof( unsigned_32 );
+        dbi->curr.vm.offs += sizeof( unsigned_32 );
         dbi->size = 0;
     }
     dbi->size += length;
@@ -239,17 +239,17 @@ static void DoGenLocal( dbi_section *dsect, dbi_section *dlink, demanddata *dmod
 
     if( ( dmod->size == 0 )
       || ( dmod->size + length > DEMAND_INFO_SPLIT ) ) {
-        spot = dsect->start + ( dsect->curr.u.vm_offs - dsect->init.u.vm_offs );
-        PutInfo( dlink->curr.u.vm_ptr, &spot, sizeof( unsigned_32 ) );
+        spot = dsect->start + ( dsect->curr.vm.offs - dsect->init.vm.offs );
+        PutInfo( dlink->curr.vm.ptr, &spot, sizeof( unsigned_32 ) );
         dmod->num++;
         if( dmod->size == 0 ) {
-            dmod->offset = dlink->start + ( dlink->curr.u.vm_ptr - dlink->init.u.vm_ptr );
+            dmod->offset = dlink->start + ( dlink->curr.vm.ptr - dlink->init.vm.ptr );
         } else {
             dmod->size = 0;
         }
-        dlink->curr.u.vm_ptr += sizeof( unsigned_32 );
+        dlink->curr.vm.ptr += sizeof( unsigned_32 );
     }
-    dsect->curr.u.vm_ptr += length;
+    dsect->curr.vm.ptr += length;
     dmod->size += length;
 #ifdef DEVBUILD
     TraceInfo.sizegenned += length;
@@ -287,7 +287,7 @@ static void ODBIAddLines( lineinfo *info )
     dinfo = CurrSect->dbg_info;
     lineqty = DBICalcLineQty( info );
     linesize = lineqty * sizeof( ln_off_386 ) + sizeof( lineseg );
-    dinfo->line.curr.u.vm_offs += linesize;
+    dinfo->line.curr.vm.offs += linesize;
     DoAddLocal( &dinfo->linelinks, linesize );
 }
 
@@ -307,7 +307,7 @@ void ODBIP1ModuleFinished( mod_entry *obj )
         DBILineWalk( obj->lines, ODBIAddLines );
     }
     Ring2Walk( obj->publist, DBIModGlobal );
-    dinfo->mod.curr.u.vm_offs += strlen( obj->name.u.ptr ) + sizeof( mod_dbg_info );
+    dinfo->mod.curr.vm.offs += strlen( obj->name.u.ptr ) + sizeof( mod_dbg_info );
     dinfo->linelinks.size = 0;
 }
 
@@ -322,10 +322,10 @@ void ODBIDefClass( class_entry *class, unsigned_32 size )
     if( dinfo == NULL )
         return;
     if( class->flags & CLASS_MS_TYPE ) {
-        dinfo->type.curr.u.vm_offs += size;
+        dinfo->type.curr.vm.offs += size;
         dinfo->TypeClass = class;
     } else if( class->flags & CLASS_MS_LOCAL ) {
-        dinfo->local.curr.u.vm_offs += size;
+        dinfo->local.curr.vm.offs += size;
         dinfo->LocalClass = class;
     }
 }
@@ -351,7 +351,7 @@ void ODBIAddGlobal( symbol *sym )
             LnkMsg( WRN+MSG_SYMBOL_NAME_TOO_LONG, "s", sym->name.u.ptr );
             len = 255;
         }
-        dinfo->global.curr.u.vm_offs += sizeof( v3_gbl_info ) + len;
+        dinfo->global.curr.vm.offs += sizeof( v3_gbl_info ) + len;
     }
 }
 
@@ -385,54 +385,54 @@ void ODBIAddrSectStart( section *sect )
     dptr = sect->dbg_info;
     if( dptr == NULL )
         return;
-    if( ( dptr->local.curr.u.vm_offs > 0 )
-      || ( dptr->type.curr.u.vm_offs > 0 )
-      || ( dptr->line.curr.u.vm_offs > 0 ) ) {
-        dptr->linelinks.curr.u.vm_offs += sizeof( unsigned_32 );
+    if( ( dptr->local.curr.vm.offs > 0 )
+      || ( dptr->type.curr.vm.offs > 0 )
+      || ( dptr->line.curr.vm.offs > 0 ) ) {
+        dptr->linelinks.curr.vm.offs += sizeof( unsigned_32 );
     }
     dptr->locallinks.start = sizeof( section_dbg_header );
-    dptr->locallinks.size = dptr->locallinks.curr.u.vm_offs;
-    dptr->locallinks.curr.u.vm_ptr = DBIAlloc( dptr->locallinks.curr.u.vm_offs );
-    dptr->locallinks.init.u.vm_ptr = dptr->locallinks.curr.u.vm_ptr;
+    dptr->locallinks.size = dptr->locallinks.curr.vm.offs;
+    dptr->locallinks.curr.vm.ptr = DBIAlloc( dptr->locallinks.curr.vm.offs );
+    dptr->locallinks.init.vm.ptr = dptr->locallinks.curr.vm.ptr;
 
     dptr->typelinks.start = dptr->locallinks.start + dptr->locallinks.size;
-    dptr->typelinks.size = dptr->typelinks.curr.u.vm_offs;
-    dptr->typelinks.curr.u.vm_ptr = DBIAlloc( dptr->typelinks.curr.u.vm_offs );
-    dptr->typelinks.init.u.vm_ptr = dptr->typelinks.curr.u.vm_ptr;
+    dptr->typelinks.size = dptr->typelinks.curr.vm.offs;
+    dptr->typelinks.curr.vm.ptr = DBIAlloc( dptr->typelinks.curr.vm.offs );
+    dptr->typelinks.init.vm.ptr = dptr->typelinks.curr.vm.ptr;
 
     dptr->linelinks.start = dptr->typelinks.start + dptr->typelinks.size;
-    dptr->linelinks.size = dptr->linelinks.curr.u.vm_offs;
-    dptr->linelinks.curr.u.vm_ptr = DBIAlloc( dptr->linelinks.curr.u.vm_offs );
-    dptr->linelinks.init.u.vm_ptr = dptr->linelinks.curr.u.vm_ptr;
+    dptr->linelinks.size = dptr->linelinks.curr.vm.offs;
+    dptr->linelinks.curr.vm.ptr = DBIAlloc( dptr->linelinks.curr.vm.offs );
+    dptr->linelinks.init.vm.ptr = dptr->linelinks.curr.vm.ptr;
 
     dptr->local.start = dptr->linelinks.start + dptr->linelinks.size;
-    dptr->local.size = dptr->local.curr.u.vm_offs;
-    dptr->local.init.u.vm_offs = dptr->local.curr.u.vm_offs;
+    dptr->local.size = dptr->local.curr.vm.offs;
+    dptr->local.init.vm.offs = dptr->local.curr.vm.offs;
 
     dptr->type.start = dptr->local.start + dptr->local.size;
-    dptr->type.size = dptr->type.curr.u.vm_offs;
-    dptr->type.init.u.vm_offs = dptr->type.curr.u.vm_offs;
+    dptr->type.size = dptr->type.curr.vm.offs;
+    dptr->type.init.vm.offs = dptr->type.curr.vm.offs;
 
     dptr->line.start = dptr->type.start + dptr->type.size;
-    dptr->line.size = dptr->line.curr.u.vm_offs;
-    dptr->line.curr.u.vm_ptr = DBIAlloc( dptr->line.curr.u.vm_offs );
-    dptr->line.init.u.vm_ptr = dptr->line.curr.u.vm_ptr;
+    dptr->line.size = dptr->line.curr.vm.offs;
+    dptr->line.curr.vm.ptr = DBIAlloc( dptr->line.curr.vm.offs );
+    dptr->line.init.vm.ptr = dptr->line.curr.vm.ptr;
 
     dptr->mod.start = dptr->line.start + dptr->line.size;
-    dptr->mod.size = dptr->mod.curr.u.vm_offs;
-    dptr->mod.curr.u.vm_ptr = DBIAlloc( dptr->mod.curr.u.vm_offs );
-    dptr->mod.init.u.vm_ptr = dptr->mod.curr.u.vm_ptr;
+    dptr->mod.size = dptr->mod.curr.vm.offs;
+    dptr->mod.curr.vm.ptr = DBIAlloc( dptr->mod.curr.vm.offs );
+    dptr->mod.init.vm.ptr = dptr->mod.curr.vm.ptr;
 
     dptr->global.start = dptr->mod.start + dptr->mod.size;
-    dptr->addr.start = dptr->global.start + dptr->global.curr.u.vm_offs;
+    dptr->addr.start = dptr->global.start + dptr->global.curr.vm.offs;
     dptr->global.size = 0;
-    dptr->global.curr.u.vm_ptr = DBIAlloc( dptr->global.curr.u.vm_offs );
-    dptr->global.init.u.vm_ptr = dptr->global.curr.u.vm_ptr;
+    dptr->global.curr.vm.ptr = DBIAlloc( dptr->global.curr.vm.offs );
+    dptr->global.init.vm.ptr = dptr->global.curr.vm.ptr;
 
-    dptr->addr.curr.u.vm_ptr = DBIAlloc( dptr->addr.size );
-    dptr->addr.init.u.vm_ptr = dptr->addr.curr.u.vm_ptr;
+    dptr->addr.curr.vm.ptr = DBIAlloc( dptr->addr.size );
+    dptr->addr.init.vm.ptr = dptr->addr.curr.vm.ptr;
 
-    dptr->dump_addr = dptr->global.curr.u.vm_ptr;
+    dptr->dump_addr = dptr->global.curr.vm.ptr;
     dptr->modnum = -1;
 
     AllocDBIClasses( sect->classes );
@@ -514,7 +514,7 @@ static void ODBIGenAddrInit( segdata *sdata, void *_dinfo )
     if( CurrSect == NonSect )
         seghdr.count |= NON_SECT_INFO;
     DumpInfo( dptr, &seghdr, sizeof( seg_dbg_info ) - sizeof( addr_dbg_info ) );
-    dptr->addr.curr.u.vm_ptr += sizeof( seg_dbg_info ) - sizeof( addr_dbg_info );
+    dptr->addr.curr.vm.ptr += sizeof( seg_dbg_info ) - sizeof( addr_dbg_info );
 }
 
 static void ODBIGenAddrAdd( segdata *sdata, offset delta, offset size, void *_dinfo, bool isnewmod )
@@ -527,12 +527,12 @@ static void ODBIGenAddrAdd( segdata *sdata, offset delta, offset size, void *_di
 
     if( isnewmod ) {
         addr.size = size;
-        addr.mod = sdata->o.mod->u3.o->modnum;
+        addr.mod = sdata->u2.mod->u3.o->modnum;
         DumpInfo( dptr, &addr, sizeof( addr_dbg_info ) );
-        sdata->addrinfo = dptr->addr.curr.u.vm_ptr - dptr->addr.init.u.vm_ptr;
-        dptr->addr.curr.u.vm_ptr += sizeof( addr_dbg_info );
+        sdata->addrinfo = dptr->addr.curr.vm.ptr - dptr->addr.init.vm.ptr;
+        dptr->addr.curr.vm.ptr += sizeof( addr_dbg_info );
     } else {
-        sdata->addrinfo = dptr->addr.curr.u.vm_ptr - dptr->addr.init.u.vm_ptr;
+        sdata->addrinfo = dptr->addr.curr.vm.ptr - dptr->addr.init.vm.ptr;
     }
 }
 
@@ -558,16 +558,16 @@ static void WriteBogusAddrInfo( debug_info *dptr )
     seg_dbg_info    header;
 
     dptr->addr.size = sizeof( seg_dbg_info );
-    dptr->addr.curr.u.vm_ptr = DBIAlloc( dptr->addr.size );
-    dptr->addr.init.u.vm_ptr = dptr->addr.curr.u.vm_ptr;
-    dptr->dump_addr = dptr->addr.curr.u.vm_ptr;
+    dptr->addr.curr.vm.ptr = DBIAlloc( dptr->addr.size );
+    dptr->addr.init.vm.ptr = dptr->addr.curr.vm.ptr;
+    dptr->dump_addr = dptr->addr.curr.vm.ptr;
     header.base.offset = 0;
     header.base.segment = 0;
     header.count = 1;
     header.addr[0].size = 0;
     header.addr[0].mod = 0;
     DumpInfo( dptr, &header, sizeof( seg_dbg_info ) );
-    dptr->addr.curr.u.vm_ptr += sizeof( seg_dbg_info );
+    dptr->addr.curr.vm.ptr += sizeof( seg_dbg_info );
 }
 
 void ODBIP2Start( section *sect )
@@ -584,13 +584,13 @@ void ODBIP2Start( section *sect )
     }
     if( dptr != NULL ) {
         // if section has no info then write bogus address info
-        if( dptr->addr.curr.u.vm_ptr == 0 ) {
+        if( dptr->addr.curr.vm.ptr == 0 ) {
             WriteBogusAddrInfo( dptr );
         } else {
-            dptr->dump_addr = dptr->addr.curr.u.vm_ptr;
+            dptr->dump_addr = dptr->addr.curr.vm.ptr;
             SectWalkClass( sect, ODBIGenAddrInfo );
         }
-        dptr->dump_addr = dptr->line.curr.u.vm_ptr;
+        dptr->dump_addr = dptr->line.curr.vm.ptr;
         dptr->modnum = 0;
     }
 }
@@ -613,7 +613,7 @@ static bool CheckFirst( void *_seg, void *_firstseg )
     segdata *seg = _seg;
     segdata **firstseg = _firstseg;
 
-    if( ( seg->a.delta < (*firstseg)->a.delta )
+    if( ( seg->u1.delta < (*firstseg)->u1.delta )
             && ( seg->addrinfo == (*firstseg)->addrinfo ) ) {
         *firstseg = seg;
     }
@@ -636,10 +636,10 @@ void ODBIGenLines( lineinfo *info )
     bool                needsort;
     size_t              size;
     size_t              item_size;
-    segdata             *seg;
+    segdata             *sdata;
     int                 (*CmpLn)( const void *a, const void *b );
 
-    seg = info->seg;
+    sdata = info->sdata;
 
     dinfo = CurrSect->dbg_info;
     if( ( dinfo == NULL )
@@ -647,7 +647,7 @@ void ODBIGenLines( lineinfo *info )
         return;
     lineqty = DBICalcLineQty( info );
     DoGenLocal( &dinfo->line, &dinfo->linelinks, &CurrMod->u3.o->lines, lineqty * sizeof( ln_off_386 ) + sizeof( lineseg ) );
-    lseg.segment = seg->addrinfo;
+    lseg.segment = sdata->addrinfo;
     lseg.num = lineqty;
     DumpInfo( dinfo, &lseg, sizeof( lineseg ) );
 /*
@@ -656,9 +656,9 @@ void ODBIGenLines( lineinfo *info )
     also when we have multiple segdefs for the same segment, we collapse the
     addr infos, so we have to adjust the line # offset to account for this.
 */
-    firstseg = Ring2Step( CurrMod->segs, NULL );
-    Ring2Lookup( CurrMod->segs, CheckFirst, &firstseg );
-    adjust = seg->a.delta - firstseg->a.delta;
+    firstseg = Ring2Step( CurrMod->pieces, NULL );
+    Ring2Lookup( CurrMod->pieces, CheckFirst, &firstseg );
+    adjust = sdata->u1.delta - firstseg->u1.delta;
     pair = (ln_off_pair *)info->data;
     prevoff = 0;
     needsort = false;
@@ -758,8 +758,8 @@ void ODBIFini( section *sect )
         if( ( dptr->local.size > 0 )
           || ( dptr->type.size > 0 )
           || ( dptr->line.size > 0 ) ) {
-            spot = dptr->line.start + ( dptr->line.curr.u.vm_ptr - dptr->line.init.u.vm_ptr );
-            PutInfo( dptr->linelinks.curr.u.vm_ptr, &spot, sizeof( unsigned_32 ) );
+            spot = dptr->line.start + ( dptr->line.curr.vm.ptr - dptr->line.init.vm.ptr );
+            PutInfo( dptr->linelinks.curr.vm.ptr, &spot, sizeof( unsigned_32 ) );
         }
     }
 }
@@ -790,8 +790,8 @@ void ODBIGenModule( void )
     DoName( CurrMod->name.u.ptr, info->name, len );
     info->language = rec->dbisourceoffset;
     len += sizeof( mod_dbg_info );
-    PutInfo( dptr->mod.curr.u.vm_ptr, (char *)info, len );
-    dptr->mod.curr.u.vm_ptr += len;
+    PutInfo( dptr->mod.curr.vm.ptr, (char *)info, len );
+    dptr->mod.curr.vm.ptr += len;
     dptr->modnum++;
 }
 
@@ -866,9 +866,9 @@ static void WriteDBISecs( section *sect )
         header.addr_offset = dptr->addr.start;
         header.section_id = sect->ovlref;
         DBIWriteLocal( &header, sizeof( section_dbg_header ) );
-        DBIWriteInfo( dptr->locallinks.init.u.vm_ptr, dptr->locallinks.size );
-        DBIWriteInfo( dptr->typelinks.init.u.vm_ptr, dptr->typelinks.size );
-        DBIWriteInfo( dptr->linelinks.init.u.vm_ptr, dptr->linelinks.size );
+        DBIWriteInfo( dptr->locallinks.init.vm.ptr, dptr->locallinks.size );
+        DBIWriteInfo( dptr->typelinks.init.vm.ptr, dptr->typelinks.size );
+        DBIWriteInfo( dptr->linelinks.init.vm.ptr, dptr->linelinks.size );
         pos = PosLoad();
         if( dptr->LocalClass != NULL ) {
             RingWalk( dptr->LocalClass->segs, WriteLeaderLoad );
@@ -877,10 +877,10 @@ static void WriteDBISecs( section *sect )
             RingWalk( dptr->TypeClass->segs, WriteLeaderLoad );
         }
         DBISize += PosLoad() - pos;
-        DBIWriteInfo( dptr->line.init.u.vm_ptr, dptr->line.size );
-        DBIWriteInfo( dptr->mod.init.u.vm_ptr, dptr->mod.size );
-        DBIWriteInfo( dptr->global.init.u.vm_ptr, dptr->global.size );
-        DBIWriteInfo( dptr->addr.init.u.vm_ptr, dptr->addr.size );
+        DBIWriteInfo( dptr->line.init.vm.ptr, dptr->line.size );
+        DBIWriteInfo( dptr->mod.init.vm.ptr, dptr->mod.size );
+        DBIWriteInfo( dptr->global.init.vm.ptr, dptr->global.size );
+        DBIWriteInfo( dptr->addr.init.vm.ptr, dptr->addr.size );
     }
 }
 

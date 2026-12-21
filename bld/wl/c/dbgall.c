@@ -306,9 +306,9 @@ void DBIAddrInfoScan( seg_leader *seg,
     size = 0;
     for( curr = prev; (curr = RingStep( seg->pieces, curr )) != NULL; ) {
         if( !curr->isdead ) {
-            size += curr->a.delta - prev->a.delta;
-            isnewmod = ( ( curr->o.mod != prev->o.mod ) && ( size != 0 ) );
-            addfn( prev, curr->a.delta, size, cookie, isnewmod );
+            size += curr->u1.delta - prev->u1.delta;
+            isnewmod = ( ( curr->u2.mod != prev->u2.mod ) && ( size != 0 ) );
+            addfn( prev, curr->u1.delta, size, cookie, isnewmod );
             if( isnewmod ) {
                 size = 0;
             }
@@ -370,7 +370,7 @@ void DBIGenModule( void )
     if( MOD_NOT_DEBUGGABLE( CurrMod ) )
         return;
     if( LinkFlags & LF_ANY_DBI_FLAG ) {
-        Ring2Walk( CurrMod->segs, DBIGenLocal );
+        Ring2Walk( CurrMod->pieces, DBIGenLocal );
         DBIGenLines( CurrMod );
         if( LinkFlags & LF_OLD_DBI_FLAG ) {
             ODBIGenModule();
@@ -465,14 +465,15 @@ void DBIGenGlobal( symbol *sym, section *sect )
 #endif
 }
 
-void DBIAddLines( segdata *seg, const void *line, size_t size, bool is32bit )
-/***************************************************************************/
-// called during pass 1 linnum processing
+void DBIAddLines( segdata *sdata, const void *line, size_t size, bool is32bit )
+/******************************************************************************
+ * called during pass 1 linnum processing
+ */
 {
     lineinfo        *info;
 
     info = _PermAlloc( sizeof( lineinfo ) + size - 1 );
-    info->seg = seg;
+    info->sdata = sdata;
     info->size = size;
     if( is32bit )
         info->size |= LINE_IS_32BIT;
@@ -497,7 +498,7 @@ unsigned DBICalcLineQty( lineinfo *info )
 static bool DoLineWalk( void *info, void *line_walk_cb )
 /******************************************************/
 {
-    if( !((lineinfo *)info)->seg->isdead ) {
+    if( !((lineinfo *)info)->sdata->isdead ) {
         ((line_walk_data *)line_walk_cb)->cbfn( (lineinfo *)info );
     }
     return( false );

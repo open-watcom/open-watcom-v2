@@ -110,7 +110,7 @@ static void InitSections( ElfHdr *hdr )
     num += hdr->i.grpnum;
     hdr->i.relbase = num;
     for( group = Groups; group != NULL; group = group->next ) {
-        if( group->g.reloclist != NULL ) {
+        if( group->u.reloclist != NULL ) {
             hdr->i.relnum++;
         }
     }
@@ -346,7 +346,7 @@ static void WriteRelocsSections( ElfHdr *hdr )
     currgrp = hdr->i.grpbase;
     sh = hdr->sh + hdr->i.relbase;
     for( group = Groups; group != NULL; group = group->next ) {
-        reloclist = group->g.reloclist;
+        reloclist = group->u.reloclist;
         if( reloclist != NULL ) {
             sh->sh_offset = hdr->curr_off;
             sh->sh_entsize = sizeof( elf_reloc_item );

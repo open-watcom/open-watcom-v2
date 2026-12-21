@@ -82,7 +82,7 @@ typedef struct {
     boolbit     didone  : 1;
 } implibinfo;
 
-typedef struct  {
+typedef struct {
     unsigned_32 grp_start;
     unsigned_32 seg_start;
     group_entry *last_group;       // used only for copy classes
@@ -684,7 +684,7 @@ void GetStartAddr( void )
         break;
     case START_IS_SDATA:
         StartInfo.addr = StartInfo.targ.sdata->u.leader->seg_addr;
-        StartInfo.addr.off += StartInfo.targ.sdata->a.delta;
+        StartInfo.addr.off += StartInfo.targ.sdata->u1.delta;
         /* if startaddr is not in first segment and segment is part of */
         /* a group, adjust seg + off relative to start of group        */
         /* instead of start of seg. This allows far call optimization to work*/
@@ -1148,7 +1148,7 @@ static bool WriteSegData( void *_sdata, void *_info )
     if( !sdata->isuninit
       && !sdata->isdead
       && ( sdata->length > 0 ) ) {
-        newpos = info->seg_start + sdata->a.delta;
+        newpos = info->seg_start + sdata->u1.delta;
         if( info->repos ) {
             SeekLoad( newpos );
         } else {
@@ -1157,10 +1157,10 @@ static bool WriteSegData( void *_sdata, void *_info )
             PadLoad( newpos - oldpos );
         }
         if( sdata->vm_data == 0 ) {
-            sdata->vm_data = sdata->u1.vm_ptr;
+            sdata->vm_data = sdata->vm.ptr;
         }
         if( !info->copy ) {
-            sdata->u1.vm_offs = newpos;   // for incremental linking
+            sdata->vm.offs = newpos;   // for incremental linking
         }
         WriteInfoLoad( sdata->vm_data, sdata->length );
     }

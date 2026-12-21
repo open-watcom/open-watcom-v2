@@ -225,7 +225,7 @@ static bool WriteHexData( void *_sdata, void *_offs )
 /***************************************************/
 {
     segdata          *sdata = _sdata;
-    hex_offset       offs = *(hex_offset *)_offs + sdata->a.delta;
+    hex_offset       offs = *(hex_offset *)_offs + sdata->u1.delta;
     offset           len = sdata->length;
     offset           src_offs;
     offset           piece;
@@ -252,7 +252,7 @@ static bool WriteHexData( void *_sdata, void *_offs )
             if( piece > len ) {             // Handle not enough to fill buffer
                 piece = len;
             }
-            ReadInfo( sdata->u1.vm_ptr + src_offs, lineBuf + buf_offset, piece );
+            ReadInfo( sdata->vm.ptr + src_offs, lineBuf + buf_offset, piece );
             buf_offset += piece;
             if( buf_offset == HEXLEN ) {
                 WriteHexLine();             // Only write full buffers

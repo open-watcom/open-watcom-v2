@@ -74,7 +74,7 @@ typedef enum {
 #define ORD_LAST        ORD_STACK
 
 
-typedef struct  {
+typedef struct {
     offset      start_offs;
     offset      end_offs;
     group_entry *group;
@@ -166,14 +166,14 @@ static void AddUpSegData( void *_sdata )
         return;
     leader = sdata->u.leader;
     if( leader->info & SEGINF_ABSOLUTE ) {
-        leader->vsize = sdata->a.delta = 0;
+        leader->vsize = sdata->u1.delta = 0;
         if( leader->size < sdata->length ) {
             leader->vsize = leader->size = sdata->length;
         }
     } else {
-        leader->vsize = sdata->a.delta = CAlign( leader->vsize, sdata->align );
+        leader->vsize = sdata->u1.delta = CAlign( leader->vsize, sdata->align );
         if( sdata->length > 0 ) {
-            leader->vsize = leader->size = sdata->a.delta + sdata->length;
+            leader->vsize = leader->size = sdata->u1.delta + sdata->length;
         }
     }
     if( leader->align < sdata->align ) {
@@ -202,7 +202,7 @@ static bool SetGroupInitSize( void *_sdata, void *_delta )
     if( !sdata->isuninit
       && ( sdata->length > 0 )
       && !sdata->isdead ) {
-        sdata->u.leader->group->size = *delta + sdata->a.delta + sdata->length;
+        sdata->u.leader->group->size = *delta + sdata->u1.delta + sdata->length;
     }
     return( false );
 }
@@ -647,10 +647,10 @@ static bool DefPubSym( void *_pub, void *_info )
         /* address in symbol table is actually signed_32 offset
            from segdata zero */
         if( seg->isabs || IS_DBG_INFO( leader ) ) {
-            SET_SYM_ADDR( sym, sym->addr.off + seg->a.delta + leader->seg_addr.off, leader->seg_addr.seg );
+            SET_SYM_ADDR( sym, sym->addr.off + seg->u1.delta + leader->seg_addr.off, leader->seg_addr.seg );
         } else {
             temp = sym->addr.off;
-            temp += seg->a.delta;
+            temp += seg->u1.delta;
             temp += SEG_GROUP_DELTA( leader );
             SET_SYM_ADDR( sym, temp + leader->group->addr.off, leader->group->addr.seg );
             DBIGenGlobal( sym, info->sect );

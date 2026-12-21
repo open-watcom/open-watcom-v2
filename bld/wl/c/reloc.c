@@ -84,6 +84,7 @@ static reloc_info AllocRelocInfo( void )
     return( reloclist );
 }
 
+#ifdef _OS2
 static void *PagedRelocInit( offset size, unsigned unitsize )
 /************************************************************
  * allocate simple array for all pages
@@ -97,6 +98,7 @@ static void *PagedRelocInit( offset size, unsigned unitsize )
     memset( mem, 0, allocsize );
     return( mem );
 }
+#endif
 
 static void StoreRelocItem( reloc_info *reloclist_head, const void *reloc, size_t size )
 /**************************************************************************************/
@@ -124,71 +126,92 @@ static void StoreRelocItem( reloc_info *reloclist_head, const void *reloc, size_
     reloclist->sizeleft -= size;
 }
 
+#ifdef _OS2
+static void StoreFlatReloc( group_entry *group, offset off, void *reloc, size_t size )
+/*************************************************************************************
+ * write the given relocation to virtual memory
+ */
+{
+    unsigned            page_index;
+    os2_reloc_header    *pagelist_array;
+    reloc_info          *reloclist_head;
+
+    pagelist_array = group->u.pagelist_array;
+    if( pagelist_array == NULL ) {
+        pagelist_array = PagedRelocInit( group->totalsize, sizeof( os2_reloc_header ) );
+        group->u.pagelist_array = pagelist_array;
+    }
+    page_index = ( off - group->addr.off ) >> OSF_PAGE_SHIFT;
+    reloclist_head = &pagelist_array[page_index].externals;
+    switch( ((os2_flat_reloc_item *)reloc)->nr_flags & OSF_TARGET_MASK ) {
+    case OSF_TARGET_INTERNAL:
+        switch( ((os2_flat_reloc_item *)reloc)->nr_stype ) {
+        case OSF_SOURCE_OFF_16:
+        case OSF_SOURCE_OFF_32:
+        case OSF_SOURCE_OFF_32_REL:
+            //NYI: don't have to write this out if we can figure out
+            // how to tell the loader that we're doing it.
+            reloclist_head = &pagelist_array[page_index].internals;
+            break;
+        }
+        break;
+    }
+    StoreRelocItem( reloclist_head, reloc, size );
+    group->section->relocs++;
+}
+
+static void StorePEReloc( group_entry *group, offset off, void *reloc, size_t size )
+/***********************************************************************************
+ * write the given relocation to virtual memory
+ */
+{
+    unsigned        page_index;
+    reloc_info      *reloclist_array;
+    reloc_info      *reloclist_head;
+
+    reloclist_array = group->u.reloclist_array;
+    if( reloclist_array == NULL ) {
+        /*
+         * with an object alignment below 4K the group need not start
+         * on a page boundary, so count the pages from the one it
+         * starts in
+         */
+        reloclist_array = PagedRelocInit( ( group->linear & OSF_PAGE_MASK ) + group->totalsize, sizeof( reloc_info ) );
+        group->u.reloclist_array = reloclist_array;
+    }
+    /*
+     * one list per 4K page of the image, because a PE base
+     * relocation block describes exactly one such page
+     */
+    page_index = ( ( group->linear & OSF_PAGE_MASK ) + off - group->addr.off ) >> OSF_PAGE_SHIFT;
+    reloclist_head = &reloclist_array[page_index];
+    StoreRelocItem( reloclist_head, reloc, size );
+    group->section->relocs++;
+}
+#endif
+
 void WriteReloc( group_entry *group, offset off, void *reloc, size_t size )
 /**************************************************************************
  * write the given relocation to virtual memory
  */
 {
+#ifndef _OS2
+    (void)off;
+#endif
+
 #ifdef _OS2
-    unsigned        idx;
-
     if( FmtData.type & MK_PE ) {
-        reloc_info  *reloclist_array;
-        unsigned    page_index;
-        reloc_info  *reloclist_head;
-
-        reloclist_array = group->g.reloclist_array;
-        if( reloclist_array == NULL ) {
-           /*
-            * with an object alignment below 4K the group need not start
-            * on a page boundary, so count the pages from the one it
-            * starts in
-            */
-           reloclist_array = PagedRelocInit( ( group->linear & OSF_PAGE_MASK ) + group->totalsize, sizeof( reloc_info ) );
-           group->g.reloclist_array = reloclist_array;
-        }
-        /*
-         * one list per 4K page of the image, because a PE base
-         * relocation block describes exactly one such page
-         */
-        page_index = ( ( group->linear & OSF_PAGE_MASK ) + off - group->addr.off ) >> OSF_PAGE_SHIFT;
-        reloclist_head = &reloclist_array[page_index];
-        StoreRelocItem( reloclist_head, reloc, size );
-        group->section->relocs++;
+        StorePEReloc( group, off, reloc, size );
         return;
     }
     if( FmtData.type & (MK_OS2_FLAT | MK_WIN_VXD) ) {
-        os2_reloc_header    *pagelist_array;
-        reloc_info          *reloclist_head;
-
-        pagelist_array = group->g.pagelist_array;
-        if( pagelist_array == NULL ) {
-            pagelist_array = PagedRelocInit( group->totalsize, sizeof( os2_reloc_header ) );
-            group->g.pagelist_array = pagelist_array;
-        }
-        idx = ( off - group->addr.off ) >> OSF_PAGE_SHIFT;
-        reloclist_head = &pagelist_array[idx].externals;
-        switch( ((os2_flat_reloc_item *)reloc)->nr_flags & OSF_TARGET_MASK )  {
-        case OSF_TARGET_INTERNAL:
-            switch( ((os2_flat_reloc_item *)reloc)->nr_stype ) {
-            case OSF_SOURCE_OFF_16:
-            case OSF_SOURCE_OFF_32:
-            case OSF_SOURCE_OFF_32_REL:
-                //NYI: don't have to write this out if we can figure out
-                // how to tell the loader that we're doing it.
-                reloclist_head = &pagelist_array[idx].internals;
-                break;
-            }
-            break;
-        }
-        StoreRelocItem( reloclist_head, reloc, size );
-        group->section->relocs++;
+        StoreFlatReloc( group, off, reloc, size );
         return;
     }
 #endif
 #if defined( _OS2 ) || defined( _ELF )
     if( FmtData.type & (MK_NE | MK_ELF) ) {
-        StoreRelocItem( &group->g.reloclist, reloc, size );
+        StoreRelocItem( &group->u.reloclist, reloc, size );
         group->section->relocs++;
         return;
     }
@@ -207,7 +230,7 @@ void WriteQNXFloatReloc( qnx_reloc_item *item )
 void WriteQNXLinearReloc( group_entry *group, qnx_linear_item *item )
 /*******************************************************************/
 {
-    StoreRelocItem( &group->g.reloclist, item, sizeof( *item ) );
+    StoreRelocItem( &group->u.reloclist, item, sizeof( *item ) );
 }
 #endif
 
@@ -238,7 +261,7 @@ bool TraverseFlatRelocList( group_entry *group, bool (*fn)(reloc_info) )
     unsigned            numpages;
     os2_reloc_header    *pagelist_array;
 
-    pagelist_array = group->g.pagelist_array;
+    pagelist_array = group->u.pagelist_array;
     if( pagelist_array != NULL ) {
         numpages = OSF_PAGE_COUNT( group->totalsize );
         while( numpages-- > 0 ) {
@@ -260,7 +283,7 @@ bool TraversePERelocList( group_entry *group, bool (*fn)(reloc_info) )
     unsigned        numpages;
     reloc_info      *reloclist_array;
 
-    reloclist_array = group->g.reloclist_array;
+    reloclist_array = group->u.reloclist_array;
     if( reloclist_array != NULL ) {
         numpages = OSF_PAGE_COUNT( ( group->linear & OSF_PAGE_MASK ) + group->totalsize );
         while( numpages-- > 0 ) {
@@ -285,22 +308,22 @@ static void FreeGroupRelocs( group_entry *group )
 #ifdef _OS2
     if( FmtData.type & (MK_OS2_FLAT | MK_WIN_VXD) ) {
         TraverseFlatRelocList( group, FreeRelocList );
-        if( group->g.pagelist_array != NULL ) {
-            MemFree( group->g.pagelist_array );
+        if( group->u.pagelist_array != NULL ) {
+            MemFree( group->u.pagelist_array );
         }
         return;
     }
     if( FmtData.type & MK_PE ) {
         TraversePERelocList( group, FreeRelocList );
-        if( group->g.reloclist_array != NULL ) {
-            MemFree( group->g.reloclist_array );
+        if( group->u.reloclist_array != NULL ) {
+            MemFree( group->u.reloclist_array );
         }
         return;
     }
 #endif
 #if defined( _OS2 ) || defined( _ELF ) || defined( _QNX )
     if( FmtData.type & (MK_NE | MK_QNX | MK_ELF) ) {
-        FreeRelocList( group->g.reloclist );
+        FreeRelocList( group->u.reloclist );
     }
 #endif
 }
@@ -456,6 +479,7 @@ void SetRelocSize( void )
     FmtRelocSize = sizeof( dos_addr );
 }
 
+#if defined( _EXE ) || defined( _OS2 ) || defined( _ELF ) || defined( _QNX )
 static bool SpillRelocList( reloc_info reloclist )
 /*************************************************
  * spill any reloc blocks pointed to by reloclist
@@ -475,9 +499,9 @@ static bool SpillRelocList( reloc_info reloclist )
     }
     return( false );
 }
+#endif
 
-
-#ifdef _EXE
+#if defined( _EXE )
 static bool SpillSectRelocList( section *sect )
 /*********************************************/
 {
@@ -514,12 +538,12 @@ static bool SpillAreas( AREASECT *area, bool (*rtn)( section * ) )
 bool SwapOutRelocs( void )
 /************************/
 {
-    group_entry     *group;
-
     if( (LinkState & LS_FMT_DECIDED) == 0 )
         return( false );
 #ifdef _OS2
     if( FmtData.type & (MK_OS2_FLAT | MK_WIN_VXD) ) {
+        group_entry *group;
+
         for( group = Groups; group != NULL; group = group->next ) {
             if( TraverseFlatRelocList( group, SpillRelocList ) ) {
                 return( true );
@@ -528,6 +552,8 @@ bool SwapOutRelocs( void )
         return( false );
     }
     if( FmtData.type & MK_PE ) {
+        group_entry *group;
+
         for( group = Groups; group != NULL; group = group->next ) {
             if( TraversePERelocList( group, SpillRelocList ) ) {
                 return( true );
@@ -538,23 +564,27 @@ bool SwapOutRelocs( void )
 #endif
 #if defined( _ELF ) || defined( _QNX ) || defined( _OS2 )
     if( FmtData.type & (MK_NE | MK_ELF | MK_QNX) ) {
+        group_entry *group;
+
         for( group = Groups; group != NULL; group = group->next ) {
-            if( SpillRelocList( group->g.reloclist ) ) {
+            if( SpillRelocList( group->u.reloclist ) ) {
                 return( true );
             }
         }
   #ifdef _QNX
-        if( SpillRelocList( FloatFixups ) ) {
-            return( true );
-        }
-        if( SpillRelocList( Root->reloclist ) ) {
-            return( true );
+        if( FmtData.type & MK_QNX ) {
+            if( SpillRelocList( FloatFixups ) ) {
+                return( true );
+            }
+            if( SpillRelocList( Root->reloclist ) ) {
+                return( true );
+            }
         }
   #endif
         return( false );
     }
 #endif
-#ifdef _OS2
+#if defined( _OS2 ) || defined( _EXE )
     /* DOS */
     if( SpillRelocList( Root->reloclist ) )
         return( true );

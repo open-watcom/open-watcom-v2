@@ -55,8 +55,8 @@ typedef union {
 #define LINE_IS_32BIT   1       // since lines always even, can use bottom bit
 
 typedef struct lineinfo {
-    struct lineinfo *   next;
-    segdata *           seg;
+    struct lineinfo     *next;
+    segdata             *sdata;
     size_t              size;
     char                data[1];
 } lineinfo;

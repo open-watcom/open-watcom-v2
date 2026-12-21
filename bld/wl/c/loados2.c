@@ -232,12 +232,12 @@ static unsigned long WriteOS2Relocs( group_entry *group )
     unsigned long relocsize;
     unsigned long relocnum;
 
-    relocsize = RelocSize( group->g.reloclist );
+    relocsize = RelocSize( group->u.reloclist );
     relocnum = relocsize / sizeof( os2_reloc_item );
     if( relocnum == 0 )
         return( 0 );
     WriteLoadU16( relocnum );
-    DumpRelocList( group->g.reloclist );
+    DumpRelocList( group->u.reloclist );
     return( relocsize );
 }
 

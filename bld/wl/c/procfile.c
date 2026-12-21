@@ -298,7 +298,7 @@ static void SetAltDefData( void *_sym )
     if( (sym->info & SYM_IS_ALTDEF)
       && IS_SYM_COMDAT( sym )
       && (sym->info & SYM_HAS_DATA) == 0 ) {
-        sym->p.seg->u1.vm_ptr = sym->e.mainsym->p.seg->u1.vm_ptr;
+        sym->p.seg->vm.ptr = sym->e.mainsym->p.seg->vm.ptr;
     }
 }
 
@@ -346,7 +346,7 @@ static void FreeModSegments( mod_entry *mod )
 /*******************************************/
 {
     mod->publist = NULL;
-    Ring2CarveFree( CarveSegData, &mod->segs );
+    Ring2CarveFree( CarveSegData, &mod->pieces );
 }
 
 static member_list *FindMember( file_list *file, char *name )
