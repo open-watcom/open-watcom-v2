@@ -182,6 +182,7 @@ global int          TagCount;           /* total # of tag entries */
 global int          FieldCount;         /* total # of struct field names */
 global int          EnumCount;          /* total # of enumerated symbols */
 global int          SizeOfCount;        /* # of nested sizeof() expressions  */
+global int          LitCharSize;        /* size of character in string/char literal */
 global int          NestLevel;          /* pre-processing level of #if */
 global int          SkipLevel;          /* pre-processing level of #if to skip to */
 global id_level_stype SymLevel;         /* current lex level (# of nested {) */

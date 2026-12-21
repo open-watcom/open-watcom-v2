@@ -32,6 +32,8 @@
 
 pick( SCAN_NAME,       ScanName           )  // identifier
 pick( SCAN_WIDE,       ScanWide           )  // L"abc" or L'a' or Lname
+pick( SCAN_U,          ScanU              )  // u"abc", u'a', u8"abc" or uname
+pick( SCAN_BIG_U,      ScanBigU           )  // U"abc", U'a' or Uname
 pick( SCAN_NUM,        ScanNum            )  // number that starts with a digit
 pick( SCAN_SLASH,      ScanSlash          )  // '/'
 pick( SCAN_DELIM1,     ScanDelim1         )  // single character delimiter only

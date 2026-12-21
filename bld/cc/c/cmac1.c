@@ -400,9 +400,11 @@ TOKEN GetMacroToken( void )
         case T_LSTRING:
             token = T_STRING;
             CompFlags.wide_char_string = true;
+            LitCharSize = 2;
             break;
         case T_STRING:
             CompFlags.wide_char_string = false;
+            LitCharSize = 1;
             break;
         }
         if( !keep_token ) {

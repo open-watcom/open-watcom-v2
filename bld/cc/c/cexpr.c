@@ -259,6 +259,9 @@ static TREEPTR ConstLeaf( void )
     case TYP_INT:
         leaf->op.u2.long_value = I32FetchTrunc( Constant64 );
         break;
+    case TYP_USHORT:
+        leaf->op.u2.ulong_value = U32FetchTrunc( Constant64 );
+        break;
     case TYP_UINT:
         leaf->op.u2.ulong_value = U32FetchTrunc( Constant64 );
         break;
@@ -559,7 +562,8 @@ static TREEPTR TakeRValue( TREEPTR tree, int void_ok )
         }
     } else if( typ->decl_type == TYP_ARRAY ) {
         if( tree->op.opr == OPR_PUSHSTRING ) {
-            if( typ->object->decl_type == TYP_USHORT ) {
+            if( typ->object->decl_type == TYP_USHORT
+              || typ->object->decl_type == TYP_UINT ) {
                 typ = PtrNode( typ->object, FLAG_NONE, SEG_DATA );
             } else {
                 StringArrayType = typ;
@@ -678,10 +682,18 @@ static TREEPTR TakeRValue( TREEPTR tree, int void_ok )
             STR_HANDLE  string;
 
             string = tree->left->op.u2.string_handle;
-            value = string->literal[0];
             typ = tree->left->u.expr_type;
-            if( typ->object->decl_type == TYP_USHORT ) {
-                value = (string->literal[1] << 8) | value;
+            if( typ->object->decl_type == TYP_USHORT
+              || typ->object->decl_type == TYP_UINT ) {
+                int n;
+
+                value = 0;
+                n = ( typ->object->decl_type == TYP_UINT ) ? 4 : 2;
+                while( n-- > 0 ) {
+                    value = ( value << 8 ) | (unsigned char)string->literal[n];
+                }
+            } else {
+                value = string->literal[0];
             }
             FreeExprTree( tree );
             tree = IntLeaf( value );

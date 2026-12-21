@@ -25,6 +25,7 @@ opt_bool02 = -za99
 opt_c1101 = -zastd=c11
 opt_c1102 = -zastd=c11
 opt_c1103 = -zastd=c11 -za
+opt_c1104 = -zastd=c11
 opt_cmdln01 = /d+XXX=0+1
 opt_cmdln02 = /d+ /dXXX=0+1
 opt_cmdln03 = /dX /DXX /uXX /DXXX /uXXX /UXXX /dXXX /DXXXX /uXXXX /DXXXX /uXXXX
@@ -110,6 +111,7 @@ positive_tests = &
     c1101.$(exe) &
     c1102.$(exe) &
     c1103.$(exe) &
+    c1104.$(exe) &
     callc01.$(exe) &
     cmp01.$(exe) &
     cmp02.$(exe) &

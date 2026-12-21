@@ -90,6 +90,7 @@ void InitGlobalVars( void )
     LclSymCount             = 0;        /* total # of local and temporary symbols */
     FuncCount               = 0;        /* total # of functions defined in module */
     SizeOfCount             = 0;        /* # of nested sizeof() expressions  */
+    LitCharSize             = 1;        /* size of character in string/char literal */
     SymLevel                = 0;        /* current lex level (# of nested {) */
     SavedId                 = NULL;     /* saved id when doing look ahead */
     SavedTokenLoc.line      = 0;        /* value of TokenLine when id saved */
