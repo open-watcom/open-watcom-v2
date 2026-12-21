@@ -2600,6 +2600,13 @@ Two associations in a .kw _Generic selection specify compatible types.
 :MSGJTXT. more than one default generic association
 .np
 A .kw _Generic selection may have at most one .kw default association.
+:MSGSYM. ERR_THREAD_LOCAL_NOT_ALLOWED
+:ERROR. 1
+:MSGTXT. invalid use of _Thread_local in this declaration
+:MSGJTXT. invalid use of _Thread_local in this declaration
+.np
+The .kw _Thread_local storage class specifier can only be used on objects.
+It cannot be used for functions, parameters, typedefs or structure members.
 :eMSGGRP. Errs
 :cmt -------------------------------------------------------------------
 :MSGGRP. Info

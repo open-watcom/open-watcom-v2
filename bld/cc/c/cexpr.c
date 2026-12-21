@@ -2857,6 +2857,7 @@ static TREEPTR AlignofOp( void )
 typedef struct generic_seen_type {
     struct generic_seen_type   *next;
     TYPEPTR                     typ;
+    type_modifiers              mod;
 } GENERIC_SEEN_TYPE;
 
 static void DiscardCallNodes( call_list **mark )
@@ -2906,8 +2907,9 @@ static TREEPTR GenericOp( void )
     TREEPTR             default_expr;
     TYPEPTR             ctrl_type;
     TYPEPTR             assoc_type;
-    TYPEPTR             base_type;
+    TYPEPTR             assoc_base;
     TYPEPTR             saved_string_type;
+    type_modifiers      assoc_mod;
     GENERIC_SEEN_TYPE   *seen_list;
     GENERIC_SEEN_TYPE   *seen;
     GENERIC_SEEN_TYPE   *new_seen;
@@ -2957,7 +2959,7 @@ static TREEPTR GenericOp( void )
             seen_default = true;
             NextToken();
         } else {
-            assoc_type = TypeName();
+            assoc_type = TypeNameMod( &assoc_mod );
             if( assoc_type == NULL ) {
                 CErr1( ERR_INV_TYPE );
                 while( CurToken != T_COLON && CurToken != T_COMMA
@@ -2965,14 +2967,15 @@ static TREEPTR GenericOp( void )
                     NextToken();
                 }
             } else {
-                base_type = SkipTypeFluff( assoc_type );
-                if( base_type->decl_type == TYP_VOID
-                  || base_type->decl_type == TYP_FUNCTION
+                assoc_base = SkipTypeFluff( assoc_type );
+                if( assoc_base->decl_type == TYP_VOID
+                  || assoc_base->decl_type == TYP_FUNCTION
                   || TypeSize( assoc_type ) == 0 ) {
                     CErr1( ERR_INV_TYPE );
                 }
                 for( seen = seen_list; seen != NULL; seen = seen->next ) {
-                    if( CheckIdenticalType( seen->typ, assoc_type ) ) {
+                    if( seen->mod == assoc_mod
+                      && CheckIdenticalType( seen->typ, assoc_type ) ) {
                         CErr1( ERR_GENERIC_DUPLICATE );
                         duplicate_reported = true;
                         break;
@@ -2980,6 +2983,7 @@ static TREEPTR GenericOp( void )
                 }
                 new_seen = CMemAlloc( sizeof( GENERIC_SEEN_TYPE ) );
                 new_seen->typ = assoc_type;
+                new_seen->mod = assoc_mod;
                 new_seen->next = seen_list;
                 seen_list = new_seen;
             }
@@ -3002,6 +3006,8 @@ static TREEPTR GenericOp( void )
                 CompFlags.useful_side_effect = saved_useful;
             }
         } else if( ctrl_type != NULL
+          && ( assoc_base->decl_type == TYP_POINTER
+          || ( assoc_mod & MASK_QUALIFIERS ) == 0 )
           && CheckIdenticalType( ctrl_type, assoc_type ) ) {
             ++match_count;
             if( match_expr == NULL ) {

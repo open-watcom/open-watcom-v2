@@ -19,6 +19,8 @@ struct S {
     /* _Static_assert inside a struct declaration list */
     _Static_assert( sizeof( int ) >= 2, "int is at least two bytes" );
     char    c;
+    /* _Static_assert as the last member */
+    _Static_assert( sizeof( int ) >= 2, "last member" );
 };
 
 #define TYPE_NAME( x ) _Generic( (x), \
@@ -102,6 +104,10 @@ int main( void )
     if( _Alignof( int ) != sizeof( int ) ) fail( __LINE__ );
     if( _Alignof( struct S ) != _Alignof( int ) ) fail( __LINE__ );
     if( _Alignof( int[3] ) != _Alignof( int ) ) fail( __LINE__ );
+
+    /* _Static_assert in the init clause of a for statement */
+    for( _Static_assert( 1, "for init" ); x < 3; ++x )
+        ;
 
     /* _Generic can be used in a constant expression */
     switch( three() ) {

@@ -1064,6 +1064,8 @@ static target_size GetFields( TYPEPTR decl )
     for(;;) {
         if( CurToken == T__STATIC_ASSERT ) {
             StaticAssertDecl();
+            if( CurToken == T_RIGHT_BRACE )
+                break;
             continue;
         }
         if( CurToken == T_SEMI_COLON && CompFlags.extensions_enabled ) {
@@ -1073,6 +1075,10 @@ static target_size GetFields( TYPEPTR decl )
             continue;
         }
         GetFieldTypeSpecifier( &plain_int, &info );
+        if( info.decl == DECLSPEC_THREAD ) {
+            CErr1( ERR_THREAD_LOCAL_NOT_ALLOWED );
+            info.decl = DECLSPEC_NONE;
+        }
         typ = info.typ;
         state = DECL_STATE_NONE;
         if( typ == NULL ) {

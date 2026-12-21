@@ -453,6 +453,7 @@ extern bool         DeclList( SYM_HANDLE * );
 extern void         StaticAssertDecl( void );
 extern FIELDPTR     FieldDecl( TYPEPTR typ, type_modifiers mod, decl_state state );
 extern TYPEPTR      TypeName( void );
+extern TYPEPTR      TypeNameMod( type_modifiers * );
 
 /* cdecl2.c */
 extern void         InvDecl( void );
