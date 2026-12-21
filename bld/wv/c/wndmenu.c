@@ -353,8 +353,8 @@ static void FreeLabels( gui_menu_items *menus )
         FreeLabels( &menus->menu[i].child );
         if( menus->menu[i].style & WND_MENU_ALLOCATED ) {
             menus->menu[i].style &= ~WND_MENU_ALLOCATED;
-//            MemFree( (void *)menus->menu[i].label );
-//            MemFree( (void *)menus->menu[i].hinttext );
+            MemFree( (void *)menus->menu[i].label );
+            MemFree( (void *)menus->menu[i].hinttext );
         }
     }
 }
@@ -367,10 +367,11 @@ static void LoadLabels( gui_menu_items *menus )
     for( i = 0; i < menus->num_items; i++ ) {
         LoadLabels( &menus->menu[i].child );
         if( (menus->menu[i].style & (GUI_STYLE_MENU_SEPARATOR | WND_MENU_ALLOCATED)) == 0 ) {
-//            menus->menu[i].label = WndLoadString( (gui_res_id)(pointer_uint)menus->menu[i].label );
-//            menus->menu[i].hinttext = WndLoadString( (gui_res_id)(pointer_uint)menus->menu[i].hinttext );
-            menus->menu[i].label = *(char **)menus->menu[i].label;
-            menus->menu[i].hinttext = *(char **)menus->menu[i].hinttext;
+            /*
+             * WND_MENU_ALLOCATED: the menu owns copies of both strings
+             */
+            menus->menu[i].label = MemStrdupSafe( *(char **)menus->menu[i].label );
+            menus->menu[i].hinttext = MemStrdupSafe( *(char **)menus->menu[i].hinttext );
             menus->menu[i].style |= WND_MENU_ALLOCATED;
         }
     }
