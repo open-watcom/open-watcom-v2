@@ -1144,7 +1144,8 @@ static bool IsDeclarator( TOKEN token )
     if( TokenClass[token] == TC_STG_CLASS
       || TokenClass[token] == TC_TYPE_QUALIFIER
       || TokenClass[token] == TC_TYPE_SPECIFIER
-      || TokenClass[token] == TC_DECLSPEC ) {
+      || TokenClass[token] == TC_DECLSPEC
+      || token == T__STATIC_ASSERT ) {
         return( true );
     }
 

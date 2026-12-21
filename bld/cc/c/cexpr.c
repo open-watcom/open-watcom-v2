@@ -64,6 +64,8 @@ static TREEPTR      GetExpr(void);
 static TREEPTR      ExprId(void);
 static TREEPTR      ExprOpnd(void);
 static TREEPTR      SizeofOp(TYPEPTR);
+static TREEPTR      GenericOp(void);
+static TREEPTR      AlignofOp(void);
 static TREEPTR      ScalarExpr(TREEPTR);
 static TREEPTR      UnaryPlus(TREEPTR);
 static TREEPTR      TernOp(TREEPTR,TREEPTR,TREEPTR);
@@ -1615,6 +1617,12 @@ static TREEPTR ExprOpnd( void )
             }
             ++SizeOfCount;
             continue;
+        case T__GENERIC:
+            tree = GenericOp();
+            break;
+        case T__ALIGNOF:
+            tree = AlignofOp();
+            break;
         case T___BUILTIN_ISFLOAT:
             NextToken();
             if( CurToken == T_LEFT_PAREN ) {
@@ -2816,4 +2824,229 @@ static TREEPTR SegOp( TREEPTR seg, TREEPTR offset )
     tree = ExprNode( RValue(seg), OPR_FARPTR, RValue(offset) );
     tree->u.expr_type = PtrNode( typ, FLAG_FAR, SEG_NULL );
     return( tree );
+}
+
+static TREEPTR AlignofOp( void )
+/******************************************
+ * C11 _Alignof( type-name )
+ */
+{
+    TREEPTR     tree;
+    TYPEPTR     typ;
+
+    NextToken();
+    MustRecog( T_LEFT_PAREN );
+    typ = TypeName();
+    if( typ == NULL ) {
+        CErr1( ERR_INV_TYPE );
+        tree = UIntLeaf( 1 );
+    } else if( SizeOfArg( typ ) == 0 ) {
+        if( SkipTypeFluff( typ )->decl_type == TYP_VOID ) {
+            CErr1( ERR_EXPR_HAS_VOID_TYPE );
+        } else {
+            CErr1( ERR_INV_TYPE );
+        }
+        tree = UIntLeaf( 1 );
+    } else {
+        tree = UIntLeaf( GetTypeAlignment( typ ) );
+    }
+    MustRecog( T_RIGHT_PAREN );
+    return( tree );
+}
+
+typedef struct generic_seen_type {
+    struct generic_seen_type   *next;
+    TYPEPTR                     typ;
+} GENERIC_SEEN_TYPE;
+
+static void DiscardCallNodes( call_list **mark )
+/******************************************************
+ * throw away call nodes made by a nested expression
+ * that is not part of the final expression tree
+ */
+{
+    call_list   *call;
+    call_list   *next;
+
+    call = *mark;
+    while( call != NULL ) {
+        next = call->next;
+        CMemFree( call );
+        call = next;
+    }
+    *mark = NULL;
+    LastCallLnk = mark;
+}
+
+static TREEPTR GenericNestedExpr( void )
+/***************************************
+ * parse an assignment-expression inside _Generic
+ */
+{
+    TREEPTR     tree;
+
+    ++ExprLevel;
+    tree = SingleExpr();
+    --ExprLevel;
+    return( tree );
+}
+
+static TREEPTR GenericOp( void )
+/*********************************************
+ * C11 generic selection (6.5.1.1)
+ *
+ * The controlling expression is parsed but not evaluated.
+ * Every association is parsed, but only the selected one
+ * is kept in the expression tree.
+ */
+{
+    TREEPTR             ctrl;
+    TREEPTR             expr;
+    TREEPTR             match_expr;
+    TREEPTR             default_expr;
+    TYPEPTR             ctrl_type;
+    TYPEPTR             assoc_type;
+    TYPEPTR             base_type;
+    TYPEPTR             saved_string_type;
+    GENERIC_SEEN_TYPE   *seen_list;
+    GENERIC_SEEN_TYPE   *seen;
+    GENERIC_SEEN_TYPE   *new_seen;
+    call_list           **mark;
+    bool                saved_meaningless;
+    bool                saved_useful;
+    bool                match_meaningless;
+    bool                match_useful;
+    bool                default_meaningless;
+    bool                default_useful;
+    int                 match_count;
+    bool                seen_default;
+    bool                duplicate_reported;
+
+    NextToken();
+    MustRecog( T_LEFT_PAREN );
+    /*
+     * controlling expression - parsed, but not evaluated
+     */
+    mark = LastCallLnk;
+    saved_string_type = StringArrayType;
+    ++SizeOfCount;
+    ctrl = GenericNestedExpr();
+    ctrl = RValue( ctrl );
+    --SizeOfCount;
+    StringArrayType = saved_string_type;
+    ctrl_type = ctrl->u.expr_type;
+    FreeExprTree( ctrl );
+    DiscardCallNodes( mark );
+    MustRecog( T_COMMA );
+    match_expr = NULL;
+    default_expr = NULL;
+    match_meaningless = false;
+    match_useful = false;
+    default_meaningless = false;
+    default_useful = false;
+    match_count = 0;
+    seen_default = false;
+    duplicate_reported = false;
+    seen_list = NULL;
+    for( ;; ) {
+        assoc_type = NULL;
+        if( CurToken == T_DEFAULT ) {
+            if( seen_default ) {
+                CErr1( ERR_GENERIC_DEFAULT_DUPLICATE );
+            }
+            seen_default = true;
+            NextToken();
+        } else {
+            assoc_type = TypeName();
+            if( assoc_type == NULL ) {
+                CErr1( ERR_INV_TYPE );
+                while( CurToken != T_COLON && CurToken != T_COMMA
+                  && CurToken != T_RIGHT_PAREN && CurToken != T_EOF ) {
+                    NextToken();
+                }
+            } else {
+                base_type = SkipTypeFluff( assoc_type );
+                if( base_type->decl_type == TYP_VOID
+                  || base_type->decl_type == TYP_FUNCTION
+                  || TypeSize( assoc_type ) == 0 ) {
+                    CErr1( ERR_INV_TYPE );
+                }
+                for( seen = seen_list; seen != NULL; seen = seen->next ) {
+                    if( CheckIdenticalType( seen->typ, assoc_type ) ) {
+                        CErr1( ERR_GENERIC_DUPLICATE );
+                        duplicate_reported = true;
+                        break;
+                    }
+                }
+                new_seen = CMemAlloc( sizeof( GENERIC_SEEN_TYPE ) );
+                new_seen->typ = assoc_type;
+                new_seen->next = seen_list;
+                seen_list = new_seen;
+            }
+        }
+        MustRecog( T_COLON );
+        saved_meaningless = CompFlags.meaningless_stmt;
+        saved_useful = CompFlags.useful_side_effect;
+        mark = LastCallLnk;
+        expr = GenericNestedExpr();
+        if( assoc_type == NULL ) {
+            /* default association */
+            if( default_expr == NULL ) {
+                default_expr = expr;
+                default_meaningless = CompFlags.meaningless_stmt;
+                default_useful = CompFlags.useful_side_effect;
+            } else {
+                DiscardCallNodes( mark );
+                FreeExprTree( expr );
+                CompFlags.meaningless_stmt = saved_meaningless;
+                CompFlags.useful_side_effect = saved_useful;
+            }
+        } else if( ctrl_type != NULL
+          && CheckIdenticalType( ctrl_type, assoc_type ) ) {
+            ++match_count;
+            if( match_expr == NULL ) {
+                match_expr = expr;
+                match_meaningless = CompFlags.meaningless_stmt;
+                match_useful = CompFlags.useful_side_effect;
+            } else {
+                DiscardCallNodes( mark );
+                FreeExprTree( expr );
+                CompFlags.meaningless_stmt = saved_meaningless;
+                CompFlags.useful_side_effect = saved_useful;
+            }
+        } else {
+            DiscardCallNodes( mark );
+            FreeExprTree( expr );
+            CompFlags.meaningless_stmt = saved_meaningless;
+            CompFlags.useful_side_effect = saved_useful;
+        }
+        if( CurToken != T_COMMA )
+            break;
+        NextToken();
+    }
+    MustRecog( T_RIGHT_PAREN );
+    while( seen_list != NULL ) {
+        seen = seen_list->next;
+        CMemFree( seen_list );
+        seen_list = seen;
+    }
+    if( match_count > 1 && !duplicate_reported ) {
+        CErr1( ERR_GENERIC_MULTIPLE_MATCH );
+    }
+    if( match_expr != NULL ) {
+        if( default_expr != NULL ) {
+            FreeExprTree( default_expr );
+        }
+        expr = match_expr;
+        CompFlags.meaningless_stmt = match_meaningless;
+        CompFlags.useful_side_effect = match_useful;
+    } else if( default_expr != NULL ) {
+        expr = default_expr;
+        CompFlags.meaningless_stmt = default_meaningless;
+        CompFlags.useful_side_effect = default_useful;
+    } else {
+        CErr1( ERR_GENERIC_NO_MATCH );
+        expr = ErrorNode( NULL );
+    }
+    return( expr );
 }

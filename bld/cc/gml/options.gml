@@ -1179,6 +1179,27 @@
 :usage. use ISO/ANSI C99 standard
 :jusage. use ISO/ANSI C99 standard
 
+:option. z\a11 z\A11
+:target. any
+:enumerate. cstd
+:internal.
+:usage. use ISO/ANSI C11 standard
+:jusage. use ISO/ANSI C11 standard
+
+:option. z\a17 z\A17
+:target. any
+:enumerate. cstd
+:internal.
+:usage. use ISO/ANSI C17 standard
+:jusage. use ISO/ANSI C17 standard
+
+:option. z\a23 z\A23
+:target. any
+:enumerate. cstd
+:internal.
+:usage. use ISO/ANSI C23 standard
+:jusage. use ISO/ANSI C23 standard
+
 :option. z\am z\Am
 :target. any
 :usage. disable old non-ISO compliant names (macros, symbols)
@@ -1189,8 +1210,8 @@
 :special. checkSTD =<std>
 :number. . 0
 :enumerate. cstd
-:usage. use specified ISO/ANSI C language standard (c89,c99)
-:jusage. use specified ISO/ANSI C language standard (c89,c99)
+:usage. use specified ISO/ANSI C language standard (c89,c99,c11,c17,c23)
+:jusage. use specified ISO/ANSI C language standard (c89,c99,c11,c17,c23)
 
 :option. zc
 :target. i86 386

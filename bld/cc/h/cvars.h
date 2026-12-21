@@ -450,6 +450,7 @@ extern void         AdjParmType( SYMPTR sym );
 extern void         Check_Struct_Union_Enum( TYPEPTR );
 extern void         Declarator( SYMPTR sym, type_modifiers mod, TYPEPTR typ, decl_state state );
 extern bool         DeclList( SYM_HANDLE * );
+extern void         StaticAssertDecl( void );
 extern FIELDPTR     FieldDecl( TYPEPTR typ, type_modifiers mod, decl_state state );
 extern TYPEPTR      TypeName( void );
 

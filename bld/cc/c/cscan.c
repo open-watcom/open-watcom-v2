@@ -240,6 +240,14 @@ TOKEN KwLookup( const char *buf, size_t len )
           && !CompFlags.extensions_enabled )
             return( T_ID );
         break;
+    case T__STATIC_ASSERT:
+    case T__THREAD_LOCAL:
+    case T__ALIGNOF:
+    case T__GENERIC:
+        if( CompVars.cstd < STD_C11
+          && !CompFlags.extensions_enabled )
+            return( T_ID );
+        break;
     }
     keyword = TokenString[token];
     if( *keyword == buf[0] ) {

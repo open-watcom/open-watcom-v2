@@ -658,6 +658,41 @@ static SYM_HANDLE InitDeclarator( SYMPTR sym, decl_info const * const info, decl
     return( sym_handle );
 }
 
+void StaticAssertDecl( void )
+/*****************************
+ * C11 _Static_assert( constant-expression, string-literal ) ;
+ * The string literal is optional in C23.
+ */
+{
+    const_val   cval;
+    char        *msg;
+    STR_HANDLE  str_lit;
+    bool        ok;
+
+    NextToken();
+    MustRecog( T_LEFT_PAREN );
+    ok = ConstExprAndType( &cval );
+    msg = NULL;
+    if( CurToken == T_COMMA ) {
+        NextToken();
+        if( CurToken == T_STRING ) {
+            str_lit = GetLiteral();
+            msg = CMemStrdup( str_lit->literal );
+            FreeLiteral( str_lit );
+        } else {
+            CErr3p( ERR_EXPECTING_BUT_FOUND, "string literal", TokenString[CurToken] );
+        }
+    } else if( CompVars.cstd < STD_C23 ) {
+        CErr3p( ERR_EXPECTING_BUT_FOUND, ",", TokenString[CurToken] );
+    }
+    MustRecog( T_RIGHT_PAREN );
+    MustRecog( T_SEMI_COLON );
+    if( ok && U64isZero( cval.value ) ) {
+        CErr2p( ERR_STATIC_ASSERT_FAILED, msg != NULL ? msg : "" );
+    }
+    CMemFree( msg );
+}
+
 bool DeclList( SYM_HANDLE *sym_head )
 {
     decl_state          state;
@@ -671,6 +706,10 @@ bool DeclList( SYM_HANDLE *sym_head )
     prevsym_handle = SYM_NULL;
     *sym_head = SYM_NULL;
     for( ;; ) {
+        if( CurToken == T__STATIC_ASSERT ) {
+            StaticAssertDecl();
+            continue;
+        }
         for( ;; ) {
             for( ;; ) {
                 while( CurToken == T_SEMI_COLON ) {

@@ -190,6 +190,14 @@ void MacroAddComp( void )
     for( i = MACRO_COMP_FIRST; i <= MACRO_COMP_LAST; i++ ) {
         SpecialMacroAdd( &SpcMacros[i] );
     }
+    /*
+     * C11 feature test macros are only defined for C11 and later
+     */
+    if( CompVars.cstd >= STD_C11 ) {
+        for( i = MACRO_C11_FIRST; i <= MACRO_C11_LAST; i++ ) {
+            SpecialMacroAdd( &SpcMacros[i] );
+        }
+    }
 }
 
 void MacroFini( void )
@@ -475,20 +483,32 @@ TOKEN SpecialMacro( MEPTR mentry )
         ConstType = TYP_INT;
         return( T_CONSTANT );
     case MACRO_STDC_VERSION:
-        if( CompVars.cstd < STD_C99 ) {
-            WriteBufferString( "199409L" );
-            Set64ValU32( Constant64, 199409 );
-        } else {
-            WriteBufferString( "199901L" ); /* C99 */
-//            WriteBufferString( "201112L" ); /* C11 */
-//            WriteBufferString( "201710L" ); /* C17 */
-//            WriteBufferString( "202311L" ); /* C23 */
-            Set64ValU32( Constant64, 199901 );  /* C99 */
-//            Set64ValU32( Constant64, 201112 );  /* C11 */
-//            Set64ValU32( Constant64, 201710 );  /* C17 */
-//            Set64ValU32( Constant64, 202311 );  /* C23 */
+        {
+            unsigned long   version;
+            char            buf[16];
+
+            if( CompVars.cstd < STD_C99 ) {
+                version = 199409;       /* C89 + Amendment 1 */
+            } else if( CompVars.cstd < STD_C11 ) {
+                version = 199901;       /* C99 */
+            } else if( CompVars.cstd < STD_C17 ) {
+                version = 201112;       /* C11 */
+            } else if( CompVars.cstd < STD_C23 ) {
+                version = 201710;       /* C17 */
+            } else {
+                version = 202311;       /* C23 */
+            }
+            sprintf( buf, "%luL", version );
+            WriteBufferString( buf );
+            Set64ValU32( Constant64, version );
+            ConstType = TYP_LONG;
+            return( T_CONSTANT );
         }
-        ConstType = TYP_LONG;
+    case MACRO_STDC_NO_ATOMICS:
+    case MACRO_STDC_NO_THREADS:
+        WriteBufferString( "1" );
+        Set64Val1p( Constant64 );
+        ConstType = TYP_INT;
         return( T_CONSTANT );
     case MACRO_FUNCTION:
     case MACRO_FUNC:
