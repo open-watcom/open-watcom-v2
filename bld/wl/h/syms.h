@@ -72,7 +72,7 @@ typedef enum {
 // Here is all other values except the first four bits of the info field.
 
     SYM_DEAD            = 0x00000010U,   // symbol has been eliminated.
-    SYM_OLDHAT          = 0x00000020U,   // symbol referenced in a previous obj
+    SYM_OLDHAT          = 0x00000020U,   // symbol entry created in one of previous object
     SYM_REFERENCED      = 0x00000040U,   // used to mark unref'd symbols in map
     SYM_CHECKED         = 0x00000080U,   // symbol has been checked by FindUndefined
     SYM_MAP_GLOBAL      = 0x00000080U,   // put sym in global map symbol list
