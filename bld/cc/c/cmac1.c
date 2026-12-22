@@ -485,27 +485,21 @@ TOKEN SpecialMacro( MEPTR mentry )
         ConstType = TYP_INT;
         return( T_CONSTANT );
     case MACRO_STDC_VERSION:
-        {
-            unsigned long   version;
-            char            buf[16];
-
-            if( CompVars.cstd < STD_C99 ) {
-                version = 199409;       /* C89 + Amendment 1 */
-            } else if( CompVars.cstd < STD_C11 ) {
-                version = 199901;       /* C99 */
-            } else if( CompVars.cstd < STD_C17 ) {
-                version = 201112;       /* C11 */
-            } else if( CompVars.cstd < STD_C23 ) {
-                version = 201710;       /* C17 */
-            } else {
-                version = 202311;       /* C23 */
-            }
-            sprintf( buf, "%luL", version );
-            WriteBufferString( buf );
-            Set64ValU32( Constant64, version );
-            ConstType = TYP_LONG;
-            return( T_CONSTANT );
+        /*
+         * The compiler is not yet a complete C11 implementation
+         * (_Alignas, _Atomic, VLAs, ... are missing), so it reports
+         * C99 for C11 and later modes. The -zastd= option only
+         * enables the C11 language features which are implemented.
+         */
+        if( CompVars.cstd < STD_C99 ) {
+            WriteBufferString( "199409L" );
+            Set64ValU32( Constant64, 199409 );
+        } else {
+            WriteBufferString( "199901L" );
+            Set64ValU32( Constant64, 199901 );
         }
+        ConstType = TYP_LONG;
+        return( T_CONSTANT );
     case MACRO_STDC_NO_ATOMICS:
     case MACRO_STDC_NO_THREADS:
         WriteBufferString( "1" );
