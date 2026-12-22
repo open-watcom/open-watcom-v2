@@ -55,7 +55,7 @@ static int three( void )
     return( 3 );
 }
 
-#if defined( __NT__ )
+#if defined( __NT__ ) || defined( _WIN32 )
 /* thread-local data needs runtime support from the C library */
 _Thread_local int tls_counter = 5;
 static _Thread_local int tls_static;
@@ -118,7 +118,7 @@ int main( void )
         break;
     }
 
-#if defined( __NT__ )
+#if defined( __NT__ ) || defined( _WIN32 )
     if( bump_tls() != 6 ) fail( __LINE__ );
     if( bump_tls() != 7 ) fail( __LINE__ );
     if( tls_counter != 7 ) fail( __LINE__ );
