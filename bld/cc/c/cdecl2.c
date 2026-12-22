@@ -174,10 +174,6 @@ static void CmpFuncDecls( SYMPTR new_sym, SYMPTR old_sym )
 static SYM_HANDLE FuncDecl( SYMPTR sym, stg_classes stg_class, decl_state *state )
 {
     SYM_HANDLE          sym_handle;
-    if( sym->attribs.declspec == DECLSPEC_THREAD ) {
-        CErr1( ERR_THREAD_LOCAL_NOT_ALLOWED );
-        sym->attribs.declspec = DECLSPEC_NONE;
-    }
     SYM_HANDLE          old_sym_handle;
     SYM_ENTRY           old_sym;
     SYM_ENTRY           sym_typedef;
@@ -186,6 +182,10 @@ static SYM_HANDLE FuncDecl( SYMPTR sym, stg_classes stg_class, decl_state *state
     char                *name;
     ENUMPTR             ep;
 
+    if( sym->attribs.declspec == DECLSPEC_THREAD ) {
+        CErr1( ERR_THREAD_LOCAL_NOT_ALLOWED );
+        sym->attribs.declspec = DECLSPEC_NONE;
+    }
     PrevProtoType = NULL;
     /*
      * Warn if assuming 'int' return type - should be an error in strict C99 mode
