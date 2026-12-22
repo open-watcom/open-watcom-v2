@@ -738,7 +738,7 @@ static void RebuildSymbol( void *_sym, void *info )
     sym->mod = CarveMapIndex( CarveModEntry, sym->mod );
     if( IS_SYM_ALIAS( sym ) ) {
         alias = MapString( sym->p.alias.u.offs );
-        sym->p.alias.u.ptr = (alias != NULL) ? MemToStringSafe( alias, sym->u.aliaslen ) : NULL;
+        sym->p.alias.u.ptr = (alias != NULL) ? MemToStringSafe( alias, sym->p.alias.len ) : NULL;
     } else if( IS_SYM_IMPORTED( sym ) ) {
         if( FmtData.type & (MK_NE | MK_OS2_FLAT | MK_PE) ) {
             sym->p.import_dll = CarveMapIndex( CarveDLLInfo, sym->p.import_dll );

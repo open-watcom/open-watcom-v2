@@ -190,6 +190,7 @@ typedef struct {
         char        *ptr;
         size_t      offs;
     } u;
+    size_t          len;
 } alias_strtab;
 
 typedef struct {
@@ -218,7 +219,6 @@ typedef struct symbol {
         dos_sym_data    d;
         struct symbol   *altdefs;   // for keeping track of comdat & comdef defs
         struct symbol   *datasym;   // altdef comdats: sym which has data def
-        size_t          aliaslen;   // for aliases - length of name.
     } u;
     union {
         struct symbol   *mainsym;   // altdefs: main symbol definition
