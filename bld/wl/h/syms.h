@@ -137,18 +137,18 @@ typedef enum {
 
 #define SYM_TYPE_MASK       0xF
 
-#define IS_SYM_COMMUNAL(sym)    (((sym)->info & SYM_TYPE_MASK) <= SYM_COMDAT)
-#define IS_SYM_NICOMDEF(sym)    (((sym)->info & SYM_TYPE_MASK) <= SYM_COMMUNAL_32)
+#define IS_SYM_COMMUNAL(sym)    (IS_SYM_NICOMDEF( sym ) || IS_SYM_COMDAT( sym ))
+#define IS_SYM_NICOMDEF(sym)    ((((sym)->info & SYM_TYPE_MASK) == SYM_COMMUNAL_16) || (((sym)->info & SYM_TYPE_MASK) == SYM_COMMUNAL_32))
 #define IS_SYM_COMDAT(sym)      (((sym)->info & SYM_TYPE_MASK) == SYM_COMDAT)
 #define IS_SYM_ALIAS(sym)       (((sym)->info & SYM_TYPE_MASK) == SYM_ALIAS)
 #define IS_SYM_IMPORTED(sym)    (((sym)->info & SYM_TYPE_MASK) == SYM_IMPORTED)
 #define IS_SYM_GROUP(sym)       (((sym)->info & SYM_TYPE_MASK) == SYM_GROUP)
 #define IS_SYM_REGULAR(sym)     (((sym)->info & SYM_TYPE_MASK) == SYM_REGULAR)
-#define IS_SYM_VF_REF(sym)      (((sym)->info & SYM_TYPE_MASK) >= SYM_VF_REF)
+#define IS_SYM_VF_REF(sym)      ((((sym)->info & SYM_TYPE_MASK) == SYM_VF_REF) || IS_SYM_PURE_REF( sym ))
 #define IS_SYM_PURE_REF(sym)    (((sym)->info & SYM_TYPE_MASK) == SYM_PURE_REF)
 #define IS_SYM_LAZY_REF(sym)    (((sym)->info & SYM_TYPE_MASK) == SYM_LAZY_REF)
-#define IS_SYM_A_REF(sym)       (((sym)->info & SYM_TYPE_MASK) >= SYM_LAZY_REF)
-#define IS_SYM_WEAK_REF(sym)    (((sym)->info & SYM_TYPE_MASK) >= SYM_WEAK_REF)
+#define IS_SYM_A_REF(sym)       (IS_SYM_LAZY_REF( sym ) || IS_SYM_WEAK_REF( sym ))
+#define IS_SYM_WEAK_REF(sym)    ((((sym)->info & SYM_TYPE_MASK) == SYM_WEAK_REF) || IS_SYM_LINK_WEAK( sym ) || IS_SYM_VF_REF( sym ))
 #define IS_SYM_LINK_WEAK(sym)   (((sym)->info & SYM_TYPE_MASK) == SYM_LINK_WEAK_REF)
 #define IS_SYM_COMM32(sym)      (((sym)->info & SYM_TYPE_MASK) == SYM_COMMUNAL_32)
 
