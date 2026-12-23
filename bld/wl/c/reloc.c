@@ -589,8 +589,9 @@ bool SwapOutRelocs( void )
     if( SpillRelocList( Root->reloclist ) )
         return( true );
   #ifdef _EXE
-    if( SpillAreas( Root->areas, SpillSectRelocList ) )
+    if( SpillAreas( Root->areas, SpillSectRelocList ) ) {
         return( true );
+    }
   #endif
 #endif
     return( false );
