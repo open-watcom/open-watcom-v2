@@ -39,53 +39,53 @@
 
 
 #define CARVE_ALIGN     sizeof( void * )
-#define CARVE_SIZE(s)   (__ROUND_UP_SIZE( sizeof( blk_t ), CARVE_ALIGN ) + (s))
-#define CARVE_DATA(c,d) ((char *)(c) + __ROUND_UP_SIZE( sizeof( blk_t ), CARVE_ALIGN ) + (d))
+#define CARVE_SIZE(s)   (__ROUND_UP_SIZE( sizeof( blk_type ), CARVE_ALIGN ) + (s))
+#define CARVE_DATA(c,d) ((char *)(c) + __ROUND_UP_SIZE( sizeof( blk_type ), CARVE_ALIGN ) + (d))
 
 // assumes '->free_list' is non-NULL
 #define _REMOVE_FROM_FREE( pcv, p ) \
     { \
-        free_t *head = pcv->free_list; \
+        free_type *head = pcv->free_list; \
         pcv->free_list = head->next; \
         p = head; \
     }
 
 #define _ADD_TO_FREE( fl, p ) \
     { \
-        free_t *node = (free_t *) (p); \
+        free_type *node = (free_type *)(p); \
         node->next = (fl); \
         (fl) = node; \
     }
 
-typedef struct blk_t {
-    struct blk_t    *next;
+typedef struct blk_type {
+    struct blk_type *next;
     boolbit         modified    : 1;
     unsigned        index;
-} blk_t;
+} blk_type;
 
-typedef struct free_t {
-    struct free_t   *next;
-} free_t;
+typedef struct free_type {
+    struct free_type   *next;
+} free_type;
 
-typedef struct cv_t {
-    free_t          *free_list;
-    free_t          *insert;
-    blk_t           *blk_list;
-    blk_t           **blk_map;
+typedef struct cv_type {
+    free_type       *free_list;
+    free_type       *insert;
+    blk_type        *blk_list;
+    blk_type        **blk_map;
     unsigned        elm_size;
     unsigned        elm_count;
     unsigned        blk_top;
     unsigned        blk_count;
     unsigned        blk_size;
     boolbit         size_chg : 1;
-} cv_t;
+} cv_type;
 
 
-static blk_t *newBlk( carve_t carver )
-/************************************/
+static blk_type *newBlk( carve_type carver )
+/******************************************/
 {
-    blk_t           *newblk;
-    blk_t           **blklist;
+    blk_type        *newblk;
+    blk_type        **blklist;
 
     newblk = MemAllocSafe( CARVE_SIZE( carver->blk_size ) );
     /*
@@ -99,14 +99,14 @@ static blk_t *newBlk( carve_t carver )
     return( newblk );
 }
 
-static void MakeFreeList( carve_t carver, blk_t *newblk, unsigned offset )
-/************************************************************************/
+static void MakeFreeList( carve_type carver, blk_type *newblk, unsigned offset )
+/******************************************************************************/
 {
     unsigned        elm_size;
     char            *top_elm;
     char            *bottom_elm;
     char            *free_elm;
-    free_t          *free_list;
+    free_type       *free_list;
 
     elm_size = carver->elm_size;
     bottom_elm = CARVE_DATA( newblk, offset );
@@ -121,14 +121,14 @@ static void MakeFreeList( carve_t carver, blk_t *newblk, unsigned offset )
     carver->free_list = free_list;
 }
 
-carve_t CarveCreate( unsigned elm_size, unsigned blk_size )
-/*********************************************************/
+carve_type CarveCreate( unsigned elm_size, unsigned blk_size )
+/************************************************************/
 {
-    carve_t         carver;
+    carve_type      carver;
     unsigned        elm_count;
 
-    if( elm_size < sizeof( free_t ) ) {
-        elm_size = sizeof( free_t );
+    if( elm_size < sizeof( free_type ) ) {
+        elm_size = sizeof( free_type );
     }
     elm_size = __ROUND_UP_SIZE( elm_size, CARVE_ALIGN );
     elm_count = blk_size / elm_size;
@@ -149,11 +149,11 @@ carve_t CarveCreate( unsigned elm_size, unsigned blk_size )
 }
 
 #ifdef DEVBUILD
-void CarveVerifyAllGone( carve_t carver, const char *node_name )
-/**************************************************************/
+void CarveVerifyAllGone( carve_type carver, const char *node_name )
+/*****************************************************************/
 {
-    free_t          *check;
-    blk_t           *block;
+    free_type       *check;
+    blk_type        *block;
     char            *compare;
     char            buff[80];
     bool            some_unfreed;
@@ -186,11 +186,11 @@ void CarveVerifyAllGone( carve_t carver, const char *node_name )
 }
 #endif
 
-void CarveDestroy( carve_t carver )
-/*********************************/
+void CarveDestroy( carve_type carver )
+/************************************/
 {
-    blk_t           *cur;
-    blk_t           *next;
+    blk_type        *cur;
+    blk_type        *next;
 
     if( carver != NULL ) {
         if( carver->blk_map != NULL ) {
@@ -204,8 +204,8 @@ void CarveDestroy( carve_t carver )
     }
 }
 
-void *CarveAlloc( carve_t carver )
-/********************************/
+void *CarveAlloc( carve_type carver )
+/***********************************/
 {
     void            *p;
 
@@ -217,8 +217,8 @@ void *CarveAlloc( carve_t carver )
     return( p );
 }
 
-void *CarveZeroAlloc( carve_t carver )
-/************************************/
+void *CarveZeroAlloc( carve_type carver )
+/***************************************/
 {
     void            *v;
     void            **p;
@@ -268,10 +268,10 @@ void *CarveZeroAlloc( carve_t carver )
 
 
 #ifdef DEVBUILD
-static void CarveDebugFree( carve_t carver, void *elm )
+static void CarveDebugFree( carve_type carver, void *elm )
 {
-    free_t          *check;
-    blk_t           *block;
+    free_type       *check;
+    blk_type        *block;
     char            *compare;
     char            *start;
     unsigned        esize;
@@ -315,8 +315,8 @@ static void CarveDebugFree( carve_t carver, void *elm )
 #define CarveDebugFree( carver, elm )
 #endif
 
-void CarveFree( carve_t carver, void *elm )
-/*****************************************/
+void CarveFree( carve_type carver, void *elm )
+/********************************************/
 {
     if( elm == NULL ) {
         return;
@@ -325,12 +325,12 @@ void CarveFree( carve_t carver, void *elm )
     _ADD_TO_FREE( carver->free_list, elm );
 }
 
-void *CarveGetIndex( carve_t carver, void *elm )
-/***********************************************
+void *CarveGetIndex( carve_type carver, void *elm )
+/**************************************************
  * note this assumes carve block list sorted by size, biggest first
  */
 {
-    blk_t           *block;
+    blk_type        *block;
     unsigned        block_index;
 
     if( elm == NULL ) {
@@ -344,10 +344,10 @@ void *CarveGetIndex( carve_t carver, void *elm )
     return( (void *)MK_INDEX( block_index, (char *)elm - CARVE_DATA( block, 0 ) ) );
 }
 
-void CarveWalkBlocks( carve_t carver, void (*cbfn)(carve_t, void *, void *), void *cookie )
-/*****************************************************************************************/
+void CarveWalkBlocks( carve_type carver, void (*cbfn)(carve_type, void *, void *), void *cookie )
+/***********************************************************************************************/
 {
-    blk_t           *block;
+    blk_type        *block;
 
     for( block = carver->blk_list; block != NULL; block = block->next ) {
         cbfn( carver, block, cookie );
@@ -357,11 +357,11 @@ void CarveWalkBlocks( carve_t carver, void (*cbfn)(carve_t, void *, void *), voi
 bool CarveBlockModified( void *blk )
 /**********************************/
 {
-    return( ((blk_t *)blk)->modified != 0 );
+    return( ((blk_type *)blk)->modified != 0 );
 }
 
-void CarveBlockScan( carve_t carver, void *blk, void (*rtn)(void *, void *), void *data )
-/***************************************************************************************/
+void CarveBlockScan( carve_type carver, void *blk, void (*rtn)(void *, void *), void *data )
+/******************************************************************************************/
 {
     char            *compare;
     char            *end;
@@ -376,8 +376,8 @@ void CarveBlockScan( carve_t carver, void *blk, void (*rtn)(void *, void *), voi
     } while( compare != end );
 }
 
-unsigned CarveBlockSize( carve_t carver )
-/***************************************/
+unsigned CarveBlockSize( carve_type carver )
+/******************************************/
 {
     return( carver->blk_size );
 }
@@ -388,26 +388,26 @@ void *CarveBlockData( void *block )
     return( CARVE_DATA( block, 0 ) );
 }
 
-bool CarveSizeChanged( carve_t carver )
-/*************************************/
+bool CarveSizeChanged( carve_type carver )
+/****************************************/
 {
     return( carver->size_chg != 0 );
 }
 
-unsigned CarveNumElements( carve_t carver )
-/*****************************************/
+unsigned CarveNumElements( carve_type carver )
+/********************************************/
 {
     return( carver->blk_count * carver->elm_count );
 }
 
-void CarveWalkAllFree( carve_t carver, void (*rtn)( void * ) )
-/************************************************************/
+void CarveWalkAllFree( carve_type carver, void (*rtn)( void * ) )
+/***************************************************************/
 {
-    free_t          *check;
+    free_type       *check;
 
     for( check = carver->free_list; check != NULL; check = check->next ) {
 #ifdef DEVBUILD
-        free_t *check_next = check->next;
+        free_type *check_next = check->next;
         (*rtn)( check );
         if( check->next != check_next ) {
             LnkFatal( "carve walk free routine destroyed links" );
@@ -418,23 +418,23 @@ void CarveWalkAllFree( carve_t carver, void (*rtn)( void * ) )
     }
 }
 
-void CarveWalkAll( carve_t carver, void (*rtn)( void *, void * ), void *data )
-/****************************************************************************/
+void CarveWalkAll( carve_type carver, void (*rtn)( void *, void * ), void *data )
+/*******************************************************************************/
 {
-    blk_t           *block;
+    blk_type        *block;
 
     for( block = carver->blk_list; block != NULL; block = block->next ) {
         CarveBlockScan( carver, block, rtn, data );
     }
 }
 
-void CarveRestart( carve_t carver, unsigned num )
-/***********************************************/
+void CarveRestart( carve_type carver, unsigned num )
+/**************************************************/
 {
     unsigned        numblks;
     unsigned        remainder;
     unsigned        index;
-    blk_t           *block;
+    blk_type        *block;
 
     if( num == 0 )
         return;
@@ -455,16 +455,16 @@ void CarveRestart( carve_t carver, unsigned num )
     carver->insert = NULL;
 }
 
-static void CarveZapBlock( carve_t carver, void *blk, void *dummy )
-/*****************************************************************/
+static void CarveZapBlock( carve_type carver, void *blk, void *dummy )
+/********************************************************************/
 {
     /* unused parameters */ (void)dummy;
 
     MakeFreeList( carver, blk, 0 );
 }
 
-void CarvePurge( carve_t carver )
-/********************************
+void CarvePurge( carve_type carver )
+/***********************************
  * clean out a carve block that had been prepared for incremental linking
  */
 {
@@ -472,10 +472,10 @@ void CarvePurge( carve_t carver )
     CarveWalkBlocks( carver, CarveZapBlock, NULL );
 }
 
-void CarveInsertFree( carve_t carver, void *data )
-/************************************************/
+void CarveInsertFree( carve_type carver, void *data )
+/***************************************************/
 {
-    free_t          *freeblk;
+    free_type       *freeblk;
 
     freeblk = data;
     if( carver->insert == NULL ) {
@@ -488,12 +488,12 @@ void CarveInsertFree( carve_t carver, void *data )
     carver->insert = freeblk;
 }
 
-void *CarveMapIndex( carve_t carver, void *_index )
-/*************************************************/
+void *CarveMapIndex( carve_type carver, void *_index )
+/****************************************************/
 {
     unsigned        index = (unsigned)(pointer_uint)_index;
-    blk_t           *block;
-    blk_t           **block_map;
+    blk_type        *block;
+    blk_type        **block_map;
     unsigned        block_index;
     unsigned        block_offset;
 

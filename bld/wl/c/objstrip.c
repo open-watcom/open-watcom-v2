@@ -198,17 +198,18 @@ void AddEdge( segdata *sdata, symbol * sym )
     }
 }
 
-void AddSymEdge( symbol * srcsym, symbol * targsym )
-/*********************************************************/
-/* make a reference from one symbol to another */
+void AddSymEdge( symbol * srcsym, symbol *targ_sym )
+/***************************************************
+ * make a reference from one symbol to another
+ */
 {
     edgelist *  edge;
 
     if( srcsym->info & SYM_DEFINED ) {
-        AddEdge( srcsym->p.sdata, targsym );
+        AddEdge( srcsym->p.sdata, targ_sym );
     } else {
         edge = AllocEdge();
-        edge->u.sym = targsym;
+        edge->u.sym = targ_sym;
         edge->issym = true;
         edge->next = srcsym->p.edges;
         srcsym->p.edges = edge;

@@ -413,7 +413,7 @@ void RINGNAME(Free) (           // FREE ALL ELEMENTS IN A RING
 
 
 void* RINGNAME(CarveAlloc) (    // CARVER ALLOC AND APPEND AN ENTRY
-    carve_t carver,             // - carving control
+    carve_type carver,          // - carving control
     void *hdr )                 // - addr( ring header )
 {
     void *elt;
@@ -425,7 +425,7 @@ void* RINGNAME(CarveAlloc) (    // CARVER ALLOC AND APPEND AN ENTRY
 
 
 void RINGNAME(CarveFree) (      // CARVER FREE ALL ELEMENTS IN A RING
-    carve_t carver,             // - carving control
+    carve_type carver,          // - carving control
     void *hdr )                 // - addr( ring header )
 {
     void *elt;

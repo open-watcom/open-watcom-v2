@@ -1294,9 +1294,10 @@ bool SeenDLLRecord( void )
 }
 
 void HandleImport( const length_name *intname, const length_name *modname,
-                            const length_name *extname, ordinal_t ordinal )
-/*************************************************************************/
-// handle the import coment record
+                        const length_name *extname, ordinal_type ordinal )
+/*************************************************************************
+ * handle the import coment record
+ */
 {
     symbol      *sym;
 
@@ -1353,8 +1354,8 @@ static void ExportSymbol( const length_name *expname )
 }
 
 void HandleExport( const length_name *expname, const length_name *intname,
-                                        unsigned flags, ordinal_t ordinal )
-/*************************************************************************/
+                                    unsigned flags, ordinal_type ordinal )
+/************************************************************************/
 {
 #ifndef _OS2
     /* unused parameters */ (void)intname; (void)flags; (void)ordinal;

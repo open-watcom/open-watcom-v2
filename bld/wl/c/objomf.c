@@ -183,10 +183,10 @@ static void ProcTHEADR( void )
 static void ProcExportKeyword( void )
 /***********************************/
 {
-    unsigned_8  flags;
-    length_name intname;
-    length_name expname;
-    ordinal_t   ordinal;
+    unsigned_8      flags;
+    length_name     intname;
+    length_name     expname;
+    ordinal_type    ordinal;
 
     flags = *ObjBuff++;
     expname.len = *ObjBuff++;

@@ -1036,8 +1036,8 @@ static void BufImpWrite( const char *buffer, size_t len )
     }
 }
 
-void AddImpLibEntry( const char *intname, const char *extname, ordinal_t ordinal, bool by_name )
-/**********************************************************************************************/
+void AddImpLibEntry( const char *intname, const char *extname, ordinal_type ordinal, bool by_name )
+/*************************************************************************************************/
 {
     size_t      intlen;
     size_t      otherlen;

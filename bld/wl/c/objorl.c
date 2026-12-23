@@ -77,7 +77,7 @@ static char                     *ImpExternalName;
 static char                     *ImpModName;
 static const char               *FirstCodeSymName;
 static const char               *FirstDataSymName;
-static ordinal_t                ImpOrdinal;
+static ordinal_type             ImpOrdinal;
 
 static readcache                *ReadCacheList;
 
@@ -502,12 +502,12 @@ static orl_return DeclareSegment( orl_sec_handle sec )
                 uint_64 val;
 
                 memcpy( &val, contents, sizeof( val ) );
-                ImpOrdinal = (ordinal_t)val;
+                ImpOrdinal = (ordinal_type)val;
             } else {
                 uint_32 val;
 
                 memcpy( &val, contents, sizeof( val ) );
-                ImpOrdinal = (ordinal_t)val;
+                ImpOrdinal = (ordinal_type)val;
             }
         }
         sdata->isdead = true;
@@ -719,7 +719,7 @@ static orl_return DoReloc( orl_reloc reloc )
     target_spec target;
     offset      addend;
     segnode     *snode;
-    segnode     *sym_snode;
+    segnode     *targ_snode;
     node_index  extidx;
     bool        istoc;
 
@@ -819,18 +819,18 @@ static orl_return DoReloc( orl_reloc reloc )
         frame.type = FIX_FRAME_TARG;
         extidx = FindExtHandle( reloc->symbol );
         if( extidx == INVALID_NODE_INDEX ) {
-            sym_snode = FindSegNode( ORLSymbolGetSecHandle( reloc->symbol ) );
-            if( sym_snode == NULL ) {
+            targ_snode = FindSegNode( ORLSymbolGetSecHandle( reloc->symbol ) );
+            if( targ_snode == NULL ) {
                 return( ORL_OKAY );
             } else {
                 unsigned_64 val64;
 
                 ORLSymbolGetValue( reloc->symbol, &val64 );
                 addend = U64Low( val64 );
-                target.u.sdata = sym_snode->sdata;
+                target.u.sdata = targ_snode->sdata;
                 target.type = FIX_TARGET_SEG;
                 if( istoc ) {
-                    AddSdataOffToToc( sym_snode->sdata, addend );
+                    AddSdataOffToToc( targ_snode->sdata, addend );
                 }
             }
         } else {

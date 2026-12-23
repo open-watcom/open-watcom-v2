@@ -2,7 +2,7 @@
 *
 *                            Open Watcom Project
 *
-* Copyright (c) 2002-2023 The Open Watcom Contributors. All Rights Reserved.
+* Copyright (c) 2002-2026 The Open Watcom Contributors. All Rights Reserved.
 *    Portions Copyright (c) 1983-2002 Sybase, Inc. All Rights Reserved.
 *
 *  ========================================================================
@@ -82,8 +82,8 @@ extern void             DefineComdat( segdata *, symbol *, offset, sym_info, uns
 extern group_entry      *GetGroup( const char * );
 extern group_entry      *SearchGroups( const char * );
 extern bool             SeenDLLRecord( void );
-extern void             HandleImport( const length_name *, const length_name *, const length_name *, ordinal_t );
-extern void             HandleExport( const length_name *, const length_name *, unsigned, ordinal_t );
+extern void             HandleImport( const length_name *, const length_name *, const length_name *, ordinal_type );
+extern void             HandleExport( const length_name *, const length_name *, unsigned, ordinal_type );
 extern bool             CheckVFList( symbol * );
 extern void             SetCurrSeg( segdata *, offset, unsigned_8 * );
 extern void             ResetObjPass1( void );

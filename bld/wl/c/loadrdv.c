@@ -95,7 +95,7 @@ static void WriteRDOSCode( void )
 {
     group_entry         *group;
     struct seg_leader   *leader;
-    SEGDATA             *sdata;
+    segdata             *sdata;
     bool                iscode;
 
     DEBUG(( DBG_BASE, "Writing code" ));
@@ -142,7 +142,7 @@ static void WriteRDOSData( void )
 {
     group_entry         *group;
     struct seg_leader   *leader;
-    SEGDATA             *sdata;
+    segdata             *sdata;
     bool                isdata;
 
     DEBUG(( DBG_BASE, "Writing data" ));
@@ -193,7 +193,7 @@ void GetRdosSegs( void )
 {
     group_entry         *group;
     struct seg_leader   *leader;
-    SEGDATA             *sdata;
+    segdata             *sdata;
 
     leader = NULL;
     for( group = Groups; group != NULL; group = group->next ) {

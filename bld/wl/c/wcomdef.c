@@ -173,8 +173,8 @@ static unsigned_32 GetLeaf( void )
 static byte COMDEF_bits( void )
 /*****************************/
 {
-    SEGDATA *pieces = CurrMod->pieces;
-    SEGDATA *sdata = NULL;
+    segdata *pieces = CurrMod->pieces;
+    segdata *sdata = NULL;
 
     for( ;; ) {
         sdata = Ring2Step( pieces, sdata );

@@ -542,9 +542,9 @@ typedef struct {
     void                *entry;
 } node;
 
-#define IMP_BY_NAME     ((ordinal_t)-1)
+#define IMP_BY_NAME     ((ordinal_type)-1)
 
-typedef signed_32       ordinal_t;
+typedef signed_32       ordinal_type;
 
 typedef struct dll_sym_info {
     union {
@@ -554,7 +554,7 @@ typedef struct dll_sym_info {
     union {
         obj_name_list   *entry;         /* # of entry in DLL */
         name_strtab     entname;
-        ordinal_t       ordinal;
+        ordinal_type    ordinal;
     } u1;
     boolbit             isordinal   : 1;
     boolbit             isfree      : 1;

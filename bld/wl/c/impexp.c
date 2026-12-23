@@ -222,8 +222,8 @@ entry_export *AllocExport( const char *name, size_t len )
 #define EXPDEF_RESIDENT 0x40
 #define EXPDEF_IOPLMASK 0x1F
 
-void MSExportKeyword( const length_name *expname, const length_name *intname, unsigned flags, ordinal_t ordinal )
-/***************************************************************************************************************/
+void MSExportKeyword( const length_name *expname, const length_name *intname, unsigned flags, ordinal_type ordinal )
+/******************************************************************************************************************/
 // Process the Microsoft Export keyword.
 {
     entry_export    *exp;
@@ -287,8 +287,8 @@ static symbol *GetIATSym( symbol *sym )
     return( SymOp( ST_CREATE, iatname, prefixlen ) );
 }
 
-void MSImportKeyword( symbol *sym, const length_name *modname, const length_name *extname, ordinal_t ordinal )
-/************************************************************************************************************/
+void MSImportKeyword( symbol *sym, const length_name *modname, const length_name *extname, ordinal_type ordinal )
+/***************************************************************************************************************/
 /* process the MS import keyword definition */
 {
     dll_sym_info    *dll;
@@ -327,10 +327,11 @@ void KillDependantSyms( symbol *sym )
     }
 }
 
-void CheckExport( const char *name, ordinal_t ordinal, bool cmpcase )
-/*******************************************************************/
-/* check if the name is exported and hasn't been assigned a value, and if so,
- * give it the specified value */
+void CheckExport( const char *name, ordinal_type ordinal, bool cmpcase )
+/***********************************************************************
+ * check if the name is exported and hasn't been assigned a value, and if so,
+ * give it the specified value
+ */
 {
     entry_export    *place;
     entry_export    *prev;
@@ -358,10 +359,10 @@ void CheckExport( const char *name, ordinal_t ordinal, bool cmpcase )
     }
 }
 
-ordinal_t FindEntryOrdinal( addr_type addr, group_entry *group )
-/**************************************************************/
+ordinal_type FindEntryOrdinal( addr_type addr, group_entry *group )
+/*****************************************************************/
 {
-    ordinal_t       max_ord;
+    ordinal_type    max_ord;
     entry_export    **owner;
     entry_export    *exp;
 

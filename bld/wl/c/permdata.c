@@ -51,14 +51,14 @@
 
 stringtable             PermStrings;
 stringtable             PrefixStrings;  /* these are NetWare prefix strings of which there could possibly be several */
-carve_t                 CarveLeader;
-carve_t                 CarveModEntry;
-carve_t                 CarveSymbol;
-carve_t                 CarveSegData;
-carve_t                 CarveClass;
-carve_t                 CarveGroup;
-carve_t                 CarveDLLInfo;
-carve_t                 CarveExportInfo;
+carve_type              CarveLeader;
+carve_type              CarveModEntry;
+carve_type              CarveSymbol;
+carve_type              CarveSegData;
+carve_type              CarveClass;
+carve_type              CarveGroup;
+carve_type              CarveDLLInfo;
+carve_type              CarveExportInfo;
 char                    *IncFileName;
 incgroupdef             *IncGroupDefs;
 group_entry             **IncGroups;
@@ -440,8 +440,8 @@ static void FiniStringBlock( stringtable *strtab, size_t *size, void *info,
     FiniStringTable( strtab );
 }
 
-static void DumpBlock( carve_t carver, void *block, void *_info )
-/***************************************************************/
+static void DumpBlock( carve_type carver, void *block, void *_info )
+/******************************************************************/
 {
     perm_write_info *info = _info;
     size_t          size;
@@ -451,16 +451,16 @@ static void DumpBlock( carve_t carver, void *block, void *_info )
     QWrite( info->incfhdl, CarveBlockData( block ), size, IncFileName );
 }
 
-static void DumpBlockStruct( carve_t carver, void (*markfn)(void *),
+static void DumpBlockStruct( carve_type carver, void (*markfn)(void *),
                              carve_info *loc, perm_write_info *info )
-/*******************************************************************/
+/*********************************************************************/
 {
     CarveWalkAllFree( carver, markfn );
     loc->num = CarveNumElements( carver );
     CarveWalkBlocks( carver, DumpBlock, info );
 }
 
-static unsigned WriteSmallCarve( carve_t carver, void (*markfn)(void *),
+static unsigned WriteSmallCarve( carve_type carver, void (*markfn)(void *),
                                  void (*writefn)(void *, void *),
                                  perm_write_info *info )
 /**************************************************************************/
@@ -757,8 +757,8 @@ static void RebuildSymbol( void *_sym, void *info )
     }
 }
 
-static void ReadBlockInfo( carve_t carver, void *blk, void *info )
-/****************************************************************/
+static void ReadBlockInfo( carve_type carver, void *blk, void *info )
+/*******************************************************************/
 {
     QRead( ((perm_read_info *)info)->incfhdl, CarveBlockData( blk ), CarveBlockSize( carver ), IncFileName );
 }
@@ -781,7 +781,7 @@ static void SmallFreeCheck( void *data, void *_info )
     }
 }
 
-static void RebuildSmallCarve( carve_t carver, unsigned num,
+static void RebuildSmallCarve( carve_type carver, unsigned num,
                                void (*fn)(void *,perm_read_info *),
                                perm_read_info * info )
 /*****************************************************************/

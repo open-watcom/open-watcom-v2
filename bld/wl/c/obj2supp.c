@@ -89,7 +89,7 @@ typedef struct {
     offset          off;
     void            *frame;
     unsigned_8      data[];
-} fixupf_t;
+} fixupf_type;
 
 typedef struct {
     /*
@@ -100,7 +100,7 @@ typedef struct {
     fix_type        flags;
     offset          off;
     unsigned_8      data[];
-} fixup_t;
+} fixup_type;
 
 typedef struct {
     /*
@@ -109,13 +109,13 @@ typedef struct {
      */
     segdata         *sdata;
     fix_type        flags;
-} sdata_t;
+} sdata_type;
 
 typedef struct {
     union {
-        fixupf_t    fixupf;
-        fixup_t     fixup;
-        sdata_t     sdata;
+        fixupf_type fixupf;
+        fixup_type  fixup;
+        sdata_type  sdata;
         unsigned_8  buff[40];   /* must be enought for 4 * 64-bit (32 bytes) */
     } u;
 } save_fixup;
@@ -250,11 +250,11 @@ static unsigned CalcSavedFixSize( fix_type fixtype )
     unsigned    retval;
 
     if( fixtype & FIX_CHANGE_SEG ) {
-        retval = sizeof( sdata_t );
+        retval = sizeof( sdata_type );
     } else if( FRAME_HAS_DATA( FIX_GET_FRAME( fixtype ) ) ) {
-        retval = sizeof( fixupf_t ) + CalcAddendSize( fixtype );
+        retval = sizeof( fixupf_type ) + CalcAddendSize( fixtype );
     } else {
-        retval = sizeof( fixup_t ) + CalcAddendSize( fixtype );
+        retval = sizeof( fixup_type ) + CalcAddendSize( fixtype );
     }
     return( __ROUND_UP_SIZE( retval, sizeof( void  * ) ) );
 }
@@ -601,7 +601,7 @@ void StoreFixup( offset off, fix_type type, frame_spec *frame, target_spec *targ
         LastSegData = CurrRec.sdata;
         save.u.sdata.flags = FIX_CHANGE_SEG;
         save.u.sdata.sdata = CurrRec.sdata;
-        PermSaveFixup( save.u.buff, __ROUND_UP_SIZE( sizeof( sdata_t ), sizeof( void * ) ) );
+        PermSaveFixup( save.u.buff, __ROUND_UP_SIZE( sizeof( sdata_type ), sizeof( void * ) ) );
     }
     fixtype = type | FIX_SET_TARGET( target->type ) | FIX_SET_FRAME( frame->type );
     save.u.fixup.off = off + CurrRec.obj_offset;
@@ -1304,11 +1304,11 @@ static void MakeBase( fix_relo_data *fix )
 }
 
 #ifdef _OS2
-static ordinal_t ChkOS2IntEntry( group_entry *group, segdata *sdata,
+static ordinal_type ChkOS2IntEntry( group_entry *group, segdata *sdata,
                                 target_spec *target, fix_relo_data *fix )
 /***********************************************************************/
 {
-    ordinal_t   int_ordinal = 0;    // 0 = no crazy stuff
+    ordinal_type    int_ordinal = 0;    // 0 = no crazy stuff
 
     /*
      * Fixups to an IOPL (Ring 2) code segment require special
@@ -1439,7 +1439,7 @@ static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *s
         byte            *fixptr;
         dll_sym_info    *dll;
         bool            freedll;
-        ordinal_t       int_ordinal;
+        ordinal_type    int_ordinal;
 
         fixptr = breloc->item.os2f.u.buff;
         freedll = false;

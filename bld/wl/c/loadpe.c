@@ -625,8 +625,8 @@ static unsigned WriteExportInfo( pe_object *object, unsigned file_align, pe_dir_
     entry_export        *exp;
     size_t              i;
     pe_va               eat;
-    ordinal_t           next_ord;
-    ordinal_t           high_ord = 0;
+    ordinal_type        next_ord;
+    ordinal_type        high_ord = 0;
     size_t              num_entries;
 
     strncpy( object->name, ".edata", PE_OBJ_NAME_LEN );
@@ -1649,8 +1649,8 @@ unsigned long GetPEHeaderSize( void )
 
 static void ReadExports( unsigned namestart, unsigned nameend,
                          unsigned ordstart, unsigned numords,
-                         ordinal_t ord_base, f_handle file, const char *fname )
-/*****************************************************************************/
+                         ordinal_type ord_base, f_handle file, const char *fname )
+/********************************************************************************/
 {
     unsigned_16     *ordbuf;
     unsigned_16     *ordptr;

@@ -668,7 +668,7 @@ static unsigned long WriteEntryTable( void )
     entry_export    *start;
     entry_export    *place;
     entry_export    *prev;
-    ordinal_t       prevord;
+    ordinal_type    prevord;
     unsigned long   size;
     unsigned        gap;
     unsigned        entries;
