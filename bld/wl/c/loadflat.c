@@ -409,9 +409,9 @@ static void SetHeaderVxDInfo( os2_flat_header *exe_head )
 
     exp = FmtData.u.os2fam.exports;
     if( ( exp != NULL ) && ( exp->sym != NULL ) ) {
-        adjust = exp->sym->p.seg->u.leader->seg_addr.off + exp->sym->p.seg->u1.delta;
+        adjust = exp->sym->p.sdata->u.leader->seg_addr.off + exp->sym->p.sdata->u1.delta;
         vm_off = exp->sym->addr.off - adjust;
-        ReadInfo( (exp->sym->p.seg)->vm.ptr + vm_off, &ddb, sizeof( ddb ) );
+        ReadInfo( (exp->sym->p.sdata)->vm.ptr + vm_off, &ddb, sizeof( ddb ) );
         exe_head->r.vxd.device_ID = ddb.req_device_number;
         exe_head->r.vxd.DDK_version = ddb.SDK_version;
     }

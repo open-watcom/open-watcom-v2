@@ -582,7 +582,7 @@ typedef struct {
 } grpnode;
 
 typedef struct {
-    SEGDATA             *entry;
+    SEGDATA             *sdata;
     orl_sec_handle      handle;     // ORL: handle for the segment.
     unsigned_8          *contents;  // ORL: pointer to contents of segment.
     seg_info_type       info;
@@ -594,7 +594,7 @@ typedef struct list_of_names {
 } list_of_names;
 
 typedef struct {
-    segdata             *seg;
+    segdata             *sdata;
     offset              obj_offset; // pass 1: delta for fixup offsets
     addr_type           addr;
     unsigned_8          *data;

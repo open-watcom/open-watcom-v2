@@ -111,16 +111,16 @@ void PModule( mod_entry *obj )
     CheckStop();
 }
 
-bool LoadObj( segdata *seg )
+bool LoadObj( segdata *sdata )
 /*********************************/
 {
     seg_leader *leader;
 
-    leader = seg->u.leader;
+    leader = sdata->u.leader;
     if( ( leader == NULL )
       || DBISkip( leader ) )
         return( false );
-    CurrRec.seg = seg;
+    CurrRec.sdata = sdata;
     if( leader->group == NULL ) {
         CurrRec.addr = leader->seg_addr;
 #ifdef DEVBUILD
@@ -130,6 +130,6 @@ bool LoadObj( segdata *seg )
         CurrRec.addr = leader->group->addr;
         CurrRec.addr.off += SEG_GROUP_DELTA( leader );
     }
-    CurrRec.addr.off += seg->u1.delta;
+    CurrRec.addr.off += sdata->u1.delta;
     return( true );
 }

@@ -326,7 +326,7 @@ void OvlDefVector( symbol *sym )
 
     if( NO_VECTOR( sym ) )
         return;
-    sdata = sym->p.seg;
+    sdata = sym->p.sdata;
     if( sdata == NULL ) {
         sym->u.d.ovlstate |= (OVL_FORCE | OVL_NO_VECTOR);
         return;         /* NOTE: <--- premature return <----------- */
@@ -380,11 +380,11 @@ static void OvlRefVector( symbol *sym )
             sym->u.d.ovlref = LowestAncestor( sym->u.d.ovlref, CurrSect );
         }
     } else {
-        if( sym->p.seg == NULL )
+        if( sym->p.sdata == NULL )
             return;
         /* at this point, we know it has already been defined, but does */
         /* not have an overlay vector, and is not data */
-        ovlref = sym->p.seg->u.leader->class->section->ovlref;
+        ovlref = sym->p.sdata->u.leader->class->section->ovlref;
         if( IsAncestor( ovlref, CurrSect ) )
             return;
         /* overlay vector necessary */
@@ -410,7 +410,7 @@ void OvlUseVector( symbol *sym, extnode *newnode )
         return;
     if( (sym->u.d.ovlstate & OVL_VEC_MASK) != OVL_MAKE_VECTOR )
         return;
-    if( IsAncestor( sym->p.seg->u.leader->class->section->ovlref, CurrSect ) ) {
+    if( IsAncestor( sym->p.sdata->u.leader->class->section->ovlref, CurrSect ) ) {
         return;
     }
     /* use overlay vector for all calls */
@@ -427,10 +427,10 @@ void OvlIndirectCall( symbol *sym )
     if( sym->info & SYM_DEFINED ) {
         if( sym->info & SYM_1_DISTRIB ) {
             DistribIndirectCall( sym );
-        } else if( sym->p.seg != NULL ) {
-            ovlref = sym->p.seg->u.leader->class->section->ovlref;
+        } else if( sym->p.sdata != NULL ) {
+            ovlref = sym->p.sdata->u.leader->class->section->ovlref;
             if( ( ovlref != 0 )
-              && sym->p.seg->iscode ) {
+              && sym->p.sdata->iscode ) {
                 OvlVectorize( sym );
             }
         }
@@ -532,7 +532,7 @@ static void ShortVectors( symbol *loadsym )
         }
         _HostU16toTarg( diff, vectdata.ldr_addr );
         loadsym = vectnode->sym;
-        _HostU16toTarg( loadsym->p.seg->u.leader->class->section->ovlref, vectdata.sec_num );
+        _HostU16toTarg( loadsym->p.sdata->u.leader->class->section->ovlref, vectdata.sec_num );
         temp = vectoff + offsetof( svector, target ) + sizeof( unsigned_16 );
         diff = MK_REAL_ADDR( loadsym->addr.seg, loadsym->addr.off ) - temp;
         if( ( diff < -32768 )
@@ -574,10 +574,10 @@ static void LongVectors( symbol *loadsym )
         }
         _HostU16toTarg( diff, vectdata.u.v.ldr_addr );
         loadsym = vectnode->sym;
-        _HostU16toTarg( loadsym->p.seg->u.leader->class->section->ovlref, vectdata.u.v.sec_num );
+        _HostU16toTarg( loadsym->p.sdata->u.leader->class->section->ovlref, vectdata.u.v.sec_num );
         _HostU16toTarg( loadsym->addr.off, vectdata.target.off );
         if( FmtData.u.dos.dynamic ) {
-            _HostU16toTarg( loadsym->addr.seg - loadsym->p.seg->u.leader->group->addr.seg, vectdata.target.seg );
+            _HostU16toTarg( loadsym->addr.seg - loadsym->p.sdata->u.leader->group->addr.seg, vectdata.target.seg );
         } else {
             _HostU16toTarg( loadsym->addr.seg, vectdata.target.seg );
             addr.off = vectoff + offsetof( lvector, target.seg );
@@ -665,10 +665,10 @@ void OvlPass1( void )
     OvlSegData->bits = BITS_16;
     OvlSegData->u.leader = OvlSeg;
 
-    VectState.OverlayTable->p.seg = OvlSegData;
-    VectState.OverlayTableEnd->p.seg = OvlSegData;
-    VectState.OvlVecStart->p.seg = OvlSegData;
-    VectState.OvlVecEnd->p.seg = OvlSegData;
+    VectState.OverlayTable->p.sdata = OvlSegData;
+    VectState.OverlayTableEnd->p.sdata = OvlSegData;
+    VectState.OvlVecStart->p.sdata = OvlSegData;
+    VectState.OvlVecEnd->p.sdata = OvlSegData;
 
     /* generate reference for overlay loader */
     if( FmtData.u.dos.dynamic ) {

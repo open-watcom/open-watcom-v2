@@ -1056,7 +1056,7 @@ static void SetMiscTableEntries( pe_exe_header *pehdr )
     sym = FindISymbol( TLSSym );
     if( sym != NULL ) {
         PE_DIRECTORY( *pehdr, PE_TBL_THREAD ).rva = FindLinearAddr( &sym->addr );
-        PE_DIRECTORY( *pehdr, PE_TBL_THREAD ).size = sym->p.seg->length;
+        PE_DIRECTORY( *pehdr, PE_TBL_THREAD ).size = sym->p.sdata->length;
     }
     leader = SetLeaderTable( CoffPDataSegName, &PE_DIRECTORY( *pehdr, PE_TBL_EXCEPTION ) );
     /* The .pdata section may end up being empty if the symbols got optimized out */
@@ -1862,8 +1862,8 @@ void AllocPETransferTable( void )
     class_entry     *class;
     group_entry     *group;
     seg_leader      *lead;
-    segdata         *piece;
-    segdata         *save;
+    segdata         *sdata;
+    segdata         *sdata_save;
     offset          off;
     segment         seg;
     int             glue_size;
@@ -1884,7 +1884,7 @@ void AllocPETransferTable( void )
         return;
     }
     lead = RingLast( class->segs );
-    piece = RingLast( lead->pieces );
+    sdata = RingLast( lead->pieces );
     CurrMod = FakeModule;
     group = lead->group;
     seg = group->addr.seg;
@@ -1899,10 +1899,10 @@ void AllocPETransferTable( void )
         WALK_IMPORT_SYMBOLS( sym ) {
             off -= glue_size;
             SET_SYM_ADDR( sym, off, seg );
-            save = sym->p.seg;
-            sym->p.seg = piece;
+            sdata_save = sym->p.sdata;
+            sym->p.sdata = sdata;
             DBIGenGlobal( sym, Root );
-            sym->p.seg = save;
+            sym->p.sdata = sdata_save;
         }
         off = CalcIATAbsOffset();   // now calc addresses for IAT symbols
         WalkImportsMods( CalcImpOff, &off );

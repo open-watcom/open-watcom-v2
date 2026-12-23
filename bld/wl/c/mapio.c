@@ -390,8 +390,8 @@ static void WriteMapSym( symbol * sym, char star )
         star = 's';
     }
     if( (FmtData.type & MK_16BIT)
-      && ( sym->p.seg != NULL )
-      && ( sym->p.seg->bits == BITS_32 ) ) {
+      && ( sym->p.sdata != NULL )
+      && ( sym->p.sdata->bits == BITS_32 ) ) {
         WriteMapColPrintf( 0, "%A%c", &sym->addr, star );
     } else {
         WriteMapColPrintf( 0, "%a%c", &sym->addr, star );
@@ -456,7 +456,7 @@ void WriteMapOvlVectHead( vect_state *VectState )
         OvlGetVecAddr( n++, &addr );
         sym = vectnode->sym;
         WriteMapPrintf( "%a section %d : %S",
-            &addr, sym->p.seg->u.leader->class->section->ovlref, sym );
+            &addr, sym->p.sdata->u.leader->class->section->ovlref, sym );
     }
 }
 #endif

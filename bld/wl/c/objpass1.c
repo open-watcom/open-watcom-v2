@@ -180,10 +180,10 @@ static bool CheckSameData( symbol *sym, comdat_info *info )
     comdat_piece    *piece;
 
     if( sym->mod->flags_mod & MOD_DONE_PASS_1 ) {
-        vmem = sym->p.seg->vm.ptr;
+        vmem = sym->p.sdata->vm.ptr;
         piece = RingLookup( info->pieces, CheckVMemPieceDiff, &vmem );
     } else {
-        data = GetSegContents( sym->p.seg, sym->p.seg->vm.offs );
+        data = GetSegContents( sym->p.sdata, sym->p.sdata->vm.offs );
         piece = RingLookup( info->pieces, CheckMemPieceDiff, &data );
     }
     if( piece == NULL ) {       // found a match
@@ -214,7 +214,7 @@ void InfoCDatAltDef( comdat_info *info )
 
     mainsym = info->sym;
     info->sym = AddAltDef( mainsym, SYM_COMDAT );
-    info->sym->p.seg = info->sdata;
+    info->sym->p.sdata = info->sdata;
     info->sym->info |= info->flags & SYM_CDAT_SEL_MASK;
     if( !CheckSameData( mainsym, info ) ) {
         mainsym = RingLookup( mainsym->u.altdefs, CheckAltSym, info );
@@ -263,12 +263,12 @@ static void DoIncSymbol( void *_sym )
             MakeCommunalSym( mainsym, sym->p.cdefsize, (sym->info & SYM_FAR_COMMUNAL) != 0, IS_SYM_COMM32( sym ) ? BITS_32 : BITS_16 );
         } else if( IS_SYM_COMDAT( sym ) ) {
             if( sym->info & SYM_HAS_DATA ) {
-                data = GetAltdefContents( sym->p.seg );
+                data = GetAltdefContents( sym->p.sdata );
             } else {
-                data = GetSegContents( sym->p.seg, sym->p.seg->vm.offs );
+                data = GetSegContents( sym->p.sdata, sym->p.sdata->vm.offs );
             }
-            sym->p.seg->isdead = false;
-            DefineComdat( sym->p.seg, mainsym, sym->addr.off, sym->info & SYM_CDAT_SEL_MASK, data );
+            sym->p.sdata->isdead = false;
+            DefineComdat( sym->p.sdata, mainsym, sym->addr.off, sym->info & SYM_CDAT_SEL_MASK, data );
         } else if( (mainsym->info & SYM_DEFINED) == 0 ) {
             DoSavedImport( sym );       // FIXME can lose defs here.
         }
@@ -282,7 +282,7 @@ static void DoIncSymbol( void *_sym )
         if( IS_SYM_IMPORTED( sym ) ) {
             DoSavedImport( sym );
         } else if( IS_SYM_COMDAT( sym ) ) {
-            DefineComdat( sym->p.seg, sym, sym->addr.off, sym->info & SYM_CDAT_SEL_MASK, GetSegContents(sym->p.seg, sym->p.seg->vm.offs) );
+            DefineComdat( sym->p.sdata, sym, sym->addr.off, sym->info & SYM_CDAT_SEL_MASK, GetSegContents(sym->p.sdata, sym->p.sdata->vm.offs) );
         }
         if( sym->info & SYM_EXPORTED ) {
             DoSavedExport( sym );
@@ -439,8 +439,8 @@ void AllocateSegment( segnode *snode, const char *clname )
  * allocate a new segment (or new piece of a segment)
  */
 {
-    DoAllocateSegment( snode->entry, clname );
-    snode->info = snode->entry->u.leader->info;
+    DoAllocateSegment( snode->sdata, clname );
+    snode->info = snode->sdata->u.leader->info;
 }
 
 unsigned long IncPass1( void )
@@ -782,12 +782,12 @@ void DefineSymbol( symbol *sym, segnode *snode, offset off, unsigned_16 frame )
     if( !IS_ADDR_UNDEFINED( sym->addr )
       && !IS_SYM_COMMUNAL( sym ) ) {
         if( snode != NULL
-          && sym->p.seg != NULL ) {
-            frame_ok = (sym->p.seg->u.leader == snode->entry->u.leader);
-            if( sym->p.seg->u.leader->combine != COMBINE_COMMON ) {
+          && sym->p.sdata != NULL ) {
+            frame_ok = (sym->p.sdata->u.leader == snode->sdata->u.leader);
+            if( sym->p.sdata->u.leader->combine != COMBINE_COMMON ) {
                 frame_ok = false;
             }
-        } else if( sym->p.seg != NULL ) {
+        } else if( sym->p.sdata != NULL ) {
             frame_ok = false;
         } else if( frame != sym->addr.seg ) {
             frame_ok = false;
@@ -813,7 +813,7 @@ void DefineSymbol( symbol *sym, segnode *snode, offset off, unsigned_16 frame )
 #endif
         } else if( IS_SYM_COMMUNAL( sym ) ) {
             sym = HashReplace( sym );
-            sym->p.seg = NULL;
+            sym->p.sdata = NULL;
         }
 
         ClearSymUnion( sym );
@@ -821,7 +821,7 @@ void DefineSymbol( symbol *sym, segnode *snode, offset off, unsigned_16 frame )
         sym->info &= ~SYM_1_DISTRIB;
         if( snode != NULL ) {
             if( LinkFlags & LF_STRIP_CODE ) {
-                DefStripSym( sym, snode->entry );
+                DefStripSym( sym, snode->sdata );
             }
             if( snode->info & SEGINF_CODE ) {
 #ifdef _EXE
@@ -833,8 +833,8 @@ void DefineSymbol( symbol *sym, segnode *snode, offset off, unsigned_16 frame )
                 }
 #endif
             }
-            sym->p.seg = snode->entry;
-            if( sym->p.seg->isabs ) {
+            sym->p.sdata = snode->sdata;
+            if( sym->p.sdata->isabs ) {
                 sym->info |= SYM_ABSOLUTE;
             }
 #ifdef _EXE
@@ -847,7 +847,7 @@ void DefineSymbol( symbol *sym, segnode *snode, offset off, unsigned_16 frame )
                 CleanStripInfo( sym );
             }
             sym->info |= SYM_ABSOLUTE;
-            sym->p.seg = NULL;
+            sym->p.sdata = NULL;
         }
     }
 }
@@ -889,9 +889,9 @@ static segdata *GetSegment( const char *seg_name, const char *class_name, const 
 static void NearAllocCommunal( symbol *sym, unsigned size )
 /*********************************************************/
 {
-    sym->p.seg = GetSegment( CommunalSegName, BSSClassName, DataGrpName,
+    sym->p.sdata = GetSegment( CommunalSegName, BSSClassName, DataGrpName,
                                      2, COMBINE_ADD, sym );
-    sym->p.seg->length = size;
+    sym->p.sdata->length = size;
 }
 
 static void FarAllocCommunal( symbol *sym, unsigned size )
@@ -913,7 +913,7 @@ static void FarAllocCommunal( symbol *sym, unsigned size )
             size -= MAX_SEGMENT;
         }
     }
-    sym->p.seg = first;
+    sym->p.sdata = first;
     sym->info |= SYM_DEFINED;
 }
 
@@ -958,9 +958,9 @@ symbol *MakeCommunalSym( symbol *sym, offset size, bool isfar, byte bits )
         Ring2Append( &CurrMod->publist, sym );
     } else {
         if( IS_SYM_NICOMDEF( sym ) ) {
-            if( size < sym->p.seg->length )
-                size = sym->p.seg->length;
-            sym->p.seg->length = size;
+            if( size < sym->p.sdata->length )
+                size = sym->p.sdata->length;
+            sym->p.sdata->length = size;
         }
         altsym = AddAltDef( sym, symtype );
         if( LinkFlags & LF_INC_LINK_FLAG ) {
@@ -1005,7 +1005,7 @@ void SetComdatSym( symbol *sym, segdata *sdata )
     sym->addr.off = 0;
     sym->mod = CurrMod;
     SET_SYM_TYPE( sym, SYM_COMDAT );
-    sym->p.seg = sdata;
+    sym->p.sdata = sdata;
 }
 
 void DefineComdat( segdata *sdata, symbol *sym, offset value,
@@ -1212,7 +1212,7 @@ void DefineVFReference( void *snode, symbol *targ, bool issym )
         AddSymEdge( snode, targ );
     } else {
         if( ((segnode *)snode)->info & SEGINF_CODE ) {
-            AddEdge( (segdata *)((segnode *)snode)->entry, targ );
+            AddEdge( ((segnode *)snode)->sdata, targ );
         }
     }
 }
@@ -1271,11 +1271,12 @@ group_entry *SearchGroups( const char *name )
     return( NULL );
 }
 
-void SetCurrSeg( segdata *seg, offset obj_offset, unsigned_8 *data )
-/******************************************************************/
-/* register a segment for the purposes of storing relocations */
+void SetCurrSeg( segdata *sdata, offset obj_offset, unsigned_8 *data )
+/*********************************************************************
+ * register a segment for the purposes of storing relocations
+ */
 {
-    CurrRec.seg = seg;
+    CurrRec.sdata = sdata;
     CurrRec.obj_offset = obj_offset;
     CurrRec.data = data;
 }

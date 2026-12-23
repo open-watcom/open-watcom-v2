@@ -511,8 +511,8 @@ void DwarfGenGlobal( symbol *sym, section *sect )
     /* unused parameters */ (void)sect;
 
     if( (CurrMod->flags_mod & MOD_DBI_SEEN) == 0 ) {
-        if( ( sym->p.seg == NULL )
-          || ( sym->p.seg->iscode ) ) {
+        if( ( sym->p.sdata == NULL )
+          || ( sym->p.sdata->iscode ) ) {
             die.abbrev_code = LABEL_ABBREV_CODE;
         } else {
             die.abbrev_code = VARIABLE_ABBREV_CODE;
@@ -520,7 +520,7 @@ void DwarfGenGlobal( symbol *sym, section *sect )
         vmem_addr = CurrMod->u3.d->pubsym.vm.ptr;
         die.off = sym->addr.off;
         if( FmtData.type & (MK_PE | MK_QNX_FLAT | MK_ELF) ) {
-            die.off += GetLinearGroupOffset( sym->p.seg->u.leader->group );
+            die.off += GetLinearGroupOffset( sym->p.sdata->u.leader->group );
         }
         die.isexternal = ( (sym->info & SYM_STATIC) == 0 );
         PutInfo( vmem_addr, &die, sizeof( symbol_die ) );

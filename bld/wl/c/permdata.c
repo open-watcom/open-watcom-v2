@@ -263,9 +263,9 @@ static void FixSymAddr( void *_sym )
     if( !IS_SYM_IMPORTED( sym )
       && (sym->info & SYM_DEAD) == 0
       && sym->addr.off > 0
-      && sym->p.seg != NULL ) {
-        sym->addr.off -= sym->p.seg->u.leader->seg_addr.off;
-        sym->addr.off -= sym->p.seg->u1.delta;
+      && sym->p.sdata != NULL ) {
+        sym->addr.off -= sym->p.sdata->u.leader->seg_addr.off;
+        sym->addr.off -= sym->p.sdata->u1.delta;
     }
 }
 
@@ -343,7 +343,7 @@ static void PrepSymbol( void *_sym, void *info )
         }
     } else if( (sym->info & SYM_IS_ALTDEF) == 0
       || IS_SYM_COMDAT( sym ) ) {
-        sym->p.seg = CarveGetIndex( CarveSegData, sym->p.seg );
+        sym->p.sdata = CarveGetIndex( CarveSegData, sym->p.sdata );
         sym->u.altdefs = CarveGetIndex( CarveSymbol, sym->u.altdefs );
     }
     if( sym->info & SYM_EXPORTED ) {
@@ -500,8 +500,8 @@ static void WriteAltData( perm_write_info *info )
         if( (sym->info & SYM_IS_ALTDEF)
           && (sym->info & SYM_HAS_DATA) ) {
             savepos = info->currpos;
-            VMemWritePermFile( info, sym->p.seg->vm.ptr, sym->p.seg->length );
-            sym->p.seg->vm.offs = savepos;
+            VMemWritePermFile( info, sym->p.sdata->vm.ptr, sym->p.sdata->length );
+            sym->p.sdata->vm.offs = savepos;
         }
     }
     FlushPermBuf( info );
@@ -745,7 +745,7 @@ static void RebuildSymbol( void *_sym, void *info )
         }
     } else if( (sym->info & SYM_IS_ALTDEF) == 0
       || IS_SYM_COMDAT( sym ) ) {
-        sym->p.seg = CarveMapIndex( CarveSegData, sym->p.seg );
+        sym->p.sdata = CarveMapIndex( CarveSegData, sym->p.sdata );
         sym->u.altdefs = CarveMapIndex( CarveSymbol, sym->u.altdefs );
     }
     if( sym->info & SYM_EXPORTED ) {

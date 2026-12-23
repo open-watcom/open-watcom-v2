@@ -298,7 +298,7 @@ static void SetAltDefData( void *_sym )
     if( (sym->info & SYM_IS_ALTDEF)
       && IS_SYM_COMDAT( sym )
       && (sym->info & SYM_HAS_DATA) == 0 ) {
-        sym->p.seg->vm.ptr = sym->e.mainsym->p.seg->vm.ptr;
+        sym->p.sdata->vm.ptr = sym->e.mainsym->p.sdata->vm.ptr;
     }
 }
 

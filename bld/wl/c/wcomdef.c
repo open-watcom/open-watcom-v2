@@ -251,7 +251,7 @@ void ProcLinsym( void )
     is32bit = ( (ObjFormat & OBJFMT_32BIT_REC) != 0 );
     if( sym->mod == CurrMod
       && (sym->info & SYM_DEAD) == 0 ) {
-        DBIAddLines( sym->p.seg, ObjBuff, EOObjRec - ObjBuff, is32bit );
+        DBIAddLines( sym->p.sdata, ObjBuff, EOObjRec - ObjBuff, is32bit );
     }
 }
 
@@ -310,7 +310,7 @@ static void AddToLinkerComdat( symbol *sym )
     byte                alloc;
     byte                align;
 
-    sdata = sym->p.seg;
+    sdata = sym->p.sdata;
     alloc = sdata->alloc;
     align = sdata->align;
     leader = CDatSegments[alloc];
@@ -340,7 +340,7 @@ static void AddToLinkerComdat( symbol *sym )
     AddSegment( sdata, class );
     sdata->vm.ptr = AllocStg( sdata->length );
     CDatSegments[alloc] = sdata->u.leader;
-    sym->p.seg = sdata;
+    sym->p.sdata = sdata;
 }
 #endif
 
@@ -456,7 +456,7 @@ void ProcComdat( void )
         if( segidx != 0 ) {
             snode = &SEG_NODE( segidx );
             if( usealign ) {
-                align = snode->entry->align;
+                align = snode->sdata->align;
             }
         } else {
             BadObject();        // do not support absolute comdats
@@ -497,7 +497,7 @@ void ProcComdat( void )
         sdata->iscdat = true;
         sdata->isabs = ( snode == NULL );
         sdata->align = align;
-        sdata->u.leader = snode->entry->u.leader;
+        sdata->u.leader = snode->sdata->u.leader;
         sdata->iscode = ( (snode->info & SEGINF_CODE) != 0 );
         sdata->bits = ( ObjFormat & OBJFMT_32BIT_REC ) ? BITS_32 : BITS_16;
         info = AllocCDatInfo();
@@ -519,7 +519,7 @@ void ProcComdat( void )
             }
             ClearSymUnion( sym );
             if( alloc == 0 ) {  /* explicit */
-                snode->entry->u.leader->info |= SEGINF_LXDATA_SEEN;
+                snode->sdata->u.leader->info |= SEGINF_LXDATA_SEEN;
                 RingAppend( &sdata->u.leader->pieces, sdata );
                 Ring2Append( &CurrMod->pieces, sdata );
 #if 0

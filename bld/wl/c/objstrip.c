@@ -41,7 +41,7 @@
 typedef struct edgelist {
     struct edgelist *next;
     union {
-        segdata     *seg;
+        segdata     *sdata;
         symbol      *sym;
     } u;
     boolbit         issym       : 1;    // true if contains a symbol
@@ -116,7 +116,7 @@ static void PruneNonSymEdges( symbol * sym )
     }
 }
 
-void RefSeg( segdata * seg )
+void RefSeg( segdata *sdata )
 /*********************************/
 /* mark a segment as being referenced, and chase through the segments that it
  * points to make sure they are also marked */
@@ -124,21 +124,21 @@ void RefSeg( segdata * seg )
     edgelist *  edge;
     edgelist *  next;
 
-    if( seg->isrefd
-      || seg->visited )
+    if( sdata->isrefd
+      || sdata->visited )
         return;
-//    if( !seg->iscode )
+//    if( !sdata->iscode )
 //        return;
-    seg->isrefd = true;
-    seg->visited = true;
-    for( edge = seg->u1.refs; edge != NULL; edge = next ) {
+    sdata->isrefd = true;
+    sdata->visited = true;
+    for( edge = sdata->u1.refs; edge != NULL; edge = next ) {
         DbgAssert( !edge->issym );
         next = edge->next;
-        RefSeg( edge->u.seg );
+        RefSeg( edge->u.sdata );
         FreeEdge( edge );
     }
-    seg->u1.refs = NULL;
-    seg->visited = false;
+    sdata->u1.refs = NULL;
+    sdata->visited = false;
 }
 
 void DataRef( symbol * sym )
@@ -156,12 +156,12 @@ void DataRef( symbol * sym )
     }
     if( (sym->info & SYM_DEFINED)
       && !IS_SYM_IMPORTED( sym ) ) {
-        RefSeg( sym->p.seg );
+        RefSeg( sym->p.sdata );
     }
     sym->info |= SYM_1_DCE_REF;
 }
 
-void AddEdge( segdata * seg, symbol * sym )
+void AddEdge( segdata *sdata, symbol * sym )
 /************************************************/
 /* reference from a segment to a symbol */
 {
@@ -169,27 +169,27 @@ void AddEdge( segdata * seg, symbol * sym )
 
     if( sym->info & SYM_DEFINED ) {
         if( !IS_SYM_IMPORTED( sym )
-          && seg != sym->p.seg
-          && sym->p.seg != NULL ) {
-            if( seg->isrefd
-              || !seg->iscode ) {
-                RefSeg( sym->p.seg );
-            } else if( !sym->p.seg->isrefd ) {
+          && sdata != sym->p.sdata
+          && sym->p.sdata != NULL ) {
+            if( sdata->isrefd
+              || !sdata->iscode ) {
+                RefSeg( sym->p.sdata );
+            } else if( !sym->p.sdata->isrefd ) {
                 edge = AllocEdge();
-                edge->u.seg = sym->p.seg;
+                edge->u.sdata = sym->p.sdata;
                 edge->issym = false;
-                edge->next = seg->u1.refs;
-                seg->u1.refs = edge;
+                edge->next = sdata->u1.refs;
+                sdata->u1.refs = edge;
             }
         }
     } else {    /* symbol is undefined */
-        if( seg->isrefd
-          || !seg->iscode ) {
+        if( sdata->isrefd
+          || !sdata->iscode ) {
             sym->info |= SYM_1_DCE_REF;
             PruneNonSymEdges( sym );
         } else {
             edge = AllocEdge();
-            edge->u.seg = seg;
+            edge->u.sdata = sdata;
             edge->next = sym->p.edges;
             edge->issym = false;
             edge->reverse_dir = true;
@@ -205,7 +205,7 @@ void AddSymEdge( symbol * srcsym, symbol * targsym )
     edgelist *  edge;
 
     if( srcsym->info & SYM_DEFINED ) {
-        AddEdge( srcsym->p.seg, targsym );
+        AddEdge( srcsym->p.sdata, targsym );
     } else {
         edge = AllocEdge();
         edge->u.sym = targsym;
@@ -215,29 +215,30 @@ void AddSymEdge( symbol * srcsym, symbol * targsym )
     }
 }
 
-void AddSymSegEdge( symbol *srcsym, segdata *targsdata )
-/******************************************************/
-/* make a reference from symbol to segment */
+void AddSymSegEdge( symbol *srcsym, segdata *targ_sdata )
+/********************************************************
+ * make a reference from symbol to segment
+ */
 {
     edgelist *  edge;
 
     if( IS_SYM_IMPORTED( srcsym ) ) {
-        RefSeg( targsdata );
+        RefSeg( targ_sdata );
         return;
     }
     edge = AllocEdge();
-    edge->u.seg = targsdata;
+    edge->u.sdata = targ_sdata;
     edge->issym = false;
     if( srcsym->info & SYM_DEFINED ) {
-        edge->next = targsdata->u1.refs;
-        targsdata->u1.refs = edge;
+        edge->next = targ_sdata->u1.refs;
+        targ_sdata->u1.refs = edge;
     } else {
         edge->next = srcsym->p.edges;
         srcsym->p.edges = edge;
     }
 }
 
-void DefStripSym( symbol * sym, segdata * seg )
+void DefStripSym( symbol * sym, segdata *sdata )
 /****************************************************/
 /* Handle the effects of this symbol on the function call graph */
 /* remember - the symbol contains a list of references to it's defining segment
@@ -249,22 +250,22 @@ void DefStripSym( symbol * sym, segdata * seg )
     edgelist *  next;
 
     if( sym->info & SYM_1_DCE_REF ) {
-        RefSeg( seg );
+        RefSeg( sdata );
     }
     for( list = sym->p.edges; list != NULL; list = next ) {
         next = list->next;
         if( list->issym ) {
             DbgAssert(!list->reverse_dir); // for now this cannot happen
-            AddEdge( seg, list->u.sym );
+            AddEdge( sdata, list->u.sym );
             FreeEdge( list );
         } else {
             segdata *src, *trg;
             if( list->reverse_dir ) {
-                src = list->u.seg;
-                trg = seg;
+                src = list->u.sdata;
+                trg = sdata;
             } else {
-                src = seg;
-                trg = list->u.seg;
+                src = sdata;
+                trg = list->u.sdata;
             }
             if( trg->isrefd ) { /* seg is already refd, so don't need the edge*/
                 FreeEdge( list );
@@ -274,14 +275,14 @@ void DefStripSym( symbol * sym, segdata * seg )
                     FreeEdge( list );   /* no edge needed to ref'd seg. */
                 } else {
                     list->reverse_dir = false;
-                    list->u.seg = trg;  // make it point to this target.
+                    list->u.sdata = trg;  // make it point to this target.
                     list->next = src->u1.refs;   // & add it to the ref list
                     src->u1.refs = list;
                 }
             }
         }
     }
-    sym->p.seg = seg;
+    sym->p.sdata = sdata;
 }
 
 void DefStripImpSym( symbol * sym )
@@ -304,7 +305,7 @@ void DefStripImpSym( symbol * sym )
             if( list->issym ) {
                 list->u.sym->info |= SYM_1_DCE_REF;
             } else {
-                RefSeg(list->u.seg);
+                RefSeg( list->u.sdata );
             }
         }
         FreeEdge( list );

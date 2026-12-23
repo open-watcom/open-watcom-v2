@@ -46,6 +46,32 @@ typedef enum {
 } sym_flags;
 
 typedef enum {
+    /*
+     * Each symbol info flag is available in both passes unless listed below.
+     * The following flags share bits and therefore are restricted to a single pass.
+     *
+     *                          Pass 1   Pass 2
+     * SYM_OLDHAT                  X
+     * SYM_CHECKED                 X
+     * SYM_MAP_GLOBAL                        X
+     * SYM_KILL                    X
+     * SYM_RELOC_REFD              X
+     * SYM_1_DISTRIB               X
+     * SYM_1_VF_MARKED             X
+     * SYM_1_DCE_REF               X
+     * SYM_1_VF_REFS_DONE          X
+     * SYM_2_FPP_MASK                        X
+     *
+     * The lowest four bits (0x0000000F) identify the symbol type.
+     * The remaining bits contain symbol attributes and processing flags.
+     *
+     * SYM_CHECKED and SYM_MAP_GLOBAL share a bit between passes.
+     * SYM_1_DISTRIB and SYM_1_VF_MARKED share a bit because they apply
+     * to mutually exclusive symbol states: SYM_1_DISTRIB requires
+     * SYM_DEFINED, while SYM_1_VF_MARKED applies only to undefined symbols.
+     * The upper three bits are reused for floating-point patch information
+     * during pass 2.
+     */
 
 // These constants define the meaning of the bits in the symbol "info" field
 // The values 0-15 are used for the type of the symbol
@@ -54,7 +80,7 @@ typedef enum {
 // symbols which are going in the map file (for sort global command)
 // SYM_KILL & SYM_RELOC_REFD only used before pass 1
 
-// Here is what is put in the first four bits of the info field.
+    // Here is what is put in the first four bits of the info field.
 
     SYM_COMMUNAL_16     = 0U,    // symbol is a 16-bit communal symbol
     SYM_COMMUNAL_32     = 1U,    // symbol is a 32-bit communal symbol
@@ -69,7 +95,7 @@ typedef enum {
     SYM_VF_REF          = 10U,   // symbol is a virtual function table reference
     SYM_PURE_REF        = 11U,   // symbol is a pure virt. func. table reference
 
-// Here is all other values except the first four bits of the info field.
+    // Here is all other values except the first four bits of the info field.
 
     SYM_DEAD            = 0x00000010U,   // symbol has been eliminated.
     SYM_OLDHAT          = 0x00000020U,   // symbol entry created in one of previous object
@@ -209,7 +235,7 @@ typedef struct symbol {
     struct mod_entry    *mod;
     union {
         void            *edges;     // for dead code elim. when sym undefd
-        struct segdata  *seg;       // seg symbol is in.
+        struct segdata  *sdata;     // seg symbol is in.
         struct nov_import   *import_nov; // NOVELL only: imported symbol data.
         struct dll_sym_info *import_dll; // OS/2 only: imported symbol data.
         offset          cdefsize;   // altdef comdefs: size of comdef

@@ -898,7 +898,7 @@ symbol *HashReplace( symbol *sym )
         return( sym );
     Ring2Prune( &sym->mod->publist, sym );
     if( IS_SYM_COMMUNAL( sym ) ) {
-        sym->p.seg->isdead = true;
+        sym->p.sdata->isdead = true;
     }
     if( (LinkFlags & LF_INC_LINK_FLAG) == 0 )
         return( sym );
@@ -910,7 +910,7 @@ symbol *HashReplace( symbol *sym )
     Ring2Append( &sym->mod->publist, newsym );
     RingAppend( &sym->u.altdefs, newsym );
     if( IS_SYM_NICOMDEF( sym ) ) {
-        sym->p.cdefsize = sym->p.seg->length;
+        sym->p.cdefsize = sym->p.sdata->length;
     }
     return( sym );
 }
@@ -919,7 +919,7 @@ static void SetDataSymInfo( symbol *sym, symbol *old )
 /****************************************************/
 {
     sym->u.datasym = NULL;
-    sym->p.seg->vm.ptr = old->p.seg->vm.ptr;
+    sym->p.sdata->vm.ptr = old->p.sdata->vm.ptr;
     sym->info |= SYM_HAS_DATA;
     old->info &= ~SYM_HAS_DATA;
     old->u.datasym = sym;
@@ -1164,8 +1164,8 @@ group_entry *SymbolGroup( symbol *sym )
             }
         }
     } else {
-        if( sym->p.seg != NULL ) {
-            group = sym->p.seg->u.leader->group;
+        if( sym->p.sdata != NULL ) {
+            group = sym->p.sdata->u.leader->group;
         } else {
             group = NULL;
         }

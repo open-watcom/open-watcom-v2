@@ -631,7 +631,7 @@ static bool DefPubSym( void *_pub, void *_info )
 {
     symbol      *sym = _pub;
     pubdefinfo  *info = _info;
-    segdata     *seg;
+    segdata     *sdata;
     seg_leader  *leader;
     offset      temp;
 
@@ -641,16 +641,16 @@ static bool DefPubSym( void *_pub, void *_info )
         return( false );
     if( IS_SYM_IMPORTED( sym ) )
         return( false );
-    seg = sym->p.seg;
-    if( seg != NULL ) {
-        leader = seg->u.leader;
+    sdata = sym->p.sdata;
+    if( sdata != NULL ) {
+        leader = sdata->u.leader;
         /* address in symbol table is actually signed_32 offset
            from segdata zero */
-        if( seg->isabs || IS_DBG_INFO( leader ) ) {
-            SET_SYM_ADDR( sym, sym->addr.off + seg->u1.delta + leader->seg_addr.off, leader->seg_addr.seg );
+        if( sdata->isabs || IS_DBG_INFO( leader ) ) {
+            SET_SYM_ADDR( sym, sym->addr.off + sdata->u1.delta + leader->seg_addr.off, leader->seg_addr.seg );
         } else {
             temp = sym->addr.off;
-            temp += seg->u1.delta;
+            temp += sdata->u1.delta;
             temp += SEG_GROUP_DELTA( leader );
             SET_SYM_ADDR( sym, temp + leader->group->addr.off, leader->group->addr.seg );
             DBIGenGlobal( sym, info->sect );

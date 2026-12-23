@@ -80,7 +80,7 @@ static void GetFrame( unsigned method, frame_spec *frame )
     switch( method ) {
     case FRAME_SEG:
         snode = &SEG_NODE( GetIdx() );
-        frame->u.sdata = snode->entry;
+        frame->u.sdata = snode->sdata;
         frame->type = FIX_FRAME_SEG;
         break;
     case FRAME_GRP:
@@ -127,7 +127,7 @@ static void GetTarget( unsigned method, target_spec *target )
     switch( method ) {
     case TARGET_SEG:
         snode = &SEG_NODE( GetIdx() );
-        target->u.sdata = snode->entry;
+        target->u.sdata = snode->sdata;
         target->type = FIX_TARGET_SEG;
         break;
     case TARGET_GRP:
@@ -290,7 +290,7 @@ void ProcBakpat( void )
     if( snode->info & SEGINF_DEAD )
         return;
     loctype = *ObjBuff++;
-    StoreBakPat( snode->entry, loctype );
+    StoreBakPat( snode->sdata, loctype );
 }
 
 void DoBakPats( void )
@@ -366,5 +366,5 @@ void ProcNbkpat( void )
         return;
     if( sym->info & SYM_DEAD )
         return;
-    StoreBakPat( sym->p.seg, loctype );
+    StoreBakPat( sym->p.sdata, loctype );
 }

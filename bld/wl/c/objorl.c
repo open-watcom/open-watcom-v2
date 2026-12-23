@@ -363,7 +363,7 @@ static void AllocSeg( void *_snode, void *cookie )
 
     /* unused parameters */ (void)cookie;
 
-    sdata = snode->entry;
+    sdata = snode->sdata;
     if( sdata == NULL )
         return;
     sname = sdata->u.name.u.ptr;
@@ -374,7 +374,7 @@ static void AllocSeg( void *_snode, void *cookie )
                 snode->info |= SEGINF_CODE;
             }
             snode->info |= SEGINF_DEAD;
-            snode->entry = NULL;
+            snode->sdata = NULL;
             FreeSegData( sdata );
             return;
         }
@@ -383,7 +383,7 @@ static void AllocSeg( void *_snode, void *cookie )
     if( strnicmp( CoffDebugPrefix, sdata->u.name.u.ptr, sizeof( CoffDebugPrefix ) - 1 ) == 0 ) {
         if( CurrMod->flags_mod & MOD_IMPORT_LIB ) {
             snode->info |= SEGINF_DEAD;
-            snode->entry = NULL;
+            snode->sdata = NULL;
             FreeSegData( sdata );
             return;
         }
@@ -412,16 +412,16 @@ static void AllocSeg( void *_snode, void *cookie )
     AllocateSegment( snode, clname );
     if( clname == TLSClassName ) {
         group = GetGroup( TLSGrpName );
-        AddToGroup( group, snode->entry->u.leader );
+        AddToGroup( group, snode->sdata->u.leader );
     } else if( !sdata->iscode
       && !isdbi ) {
         group = GetGroup( DataGrpName );
-        AddToGroup( group, snode->entry->u.leader );
+        AddToGroup( group, snode->sdata->u.leader );
     }
     if( sdata->isuninit ) {
         snode->contents = NULL;
     } else {
-        snode->entry->u.leader->info |= SEGINF_LXDATA_SEEN;
+        snode->sdata->u.leader->info |= SEGINF_LXDATA_SEEN;
         if( !sdata->isdead ) {
             ORLSecGetContents( snode->handle, &snode->contents );
             if( !sdata->iscdat
@@ -440,7 +440,7 @@ static void DefNosymComdats( void *_snode, void *cookie )
 
     /* unused parameters */ (void)cookie;
 
-    sdata = snode->entry;
+    sdata = snode->sdata;
     if( sdata == NULL
       || (snode->info & SEGINF_DEAD) )
         return;
@@ -478,7 +478,7 @@ static orl_return DeclareSegment( orl_sec_handle sec )
     segidx = ORLCvtSecHdlToIdx( sec );
     segidx = AllocNodeIdx( &SegNodes, segidx );
     snode = &SEG_NODE( segidx );
-    snode->entry = sdata;
+    snode->sdata = sdata;
     snode->handle = sec;
     sdata->iscdat = ( (flags & ORL_SEC_FLAG_COMDAT) != 0 );
     len = sizeof( CoffIDataSegName ) - 1;
@@ -593,7 +593,7 @@ static void DefineComdatSym( segnode *snode, symbol *sym, unsigned_32 value )
     sym_info    sym_type;
     segdata     *sdata;
 
-    sdata = snode->entry;
+    sdata = snode->sdata;
     sdata->hascdatsym = true;
     select = sdata->select;
     if( select == 0 ) {
@@ -687,8 +687,8 @@ static orl_return ProcSymbol( orl_symbol_handle symhdl )
               && sechdl == NULL ) {
                 sym = MakeCommunalSym( sym, U64Low( val64 ), false, BITS_32 );
             } else if( snode != NULL
-              && snode->entry != NULL
-              && snode->entry->iscdat ) {
+              && snode->sdata != NULL
+              && snode->sdata->iscdat ) {
                 DefineComdatSym( snode, sym, U64Low( val64 ) );
             } else {
                 sym->info |= SYM_DEFINED;
@@ -700,7 +700,7 @@ static orl_return ProcSymbol( orl_symbol_handle symhdl )
       && (type & ORL_SYM_CDAT_MASK)
       && snode != NULL
       && (snode->info & SEGINF_DEAD) == 0 ) {
-        snode->entry->select = (type & ORL_SYM_CDAT_MASK) >> ORL_SYM_CDAT_SHIFT;
+        snode->sdata->select = (type & ORL_SYM_CDAT_MASK) >> ORL_SYM_CDAT_SHIFT;
     }
     return( ORL_OKAY );
 }
@@ -812,10 +812,10 @@ static orl_return DoReloc( orl_reloc reloc )
     snode = FindSegNode( reloc->section );
     if( snode != NULL
       && (snode->info & SEGINF_DEAD) == 0
-      && snode->entry != NULL
-      && !snode->entry->isdead ) {
+      && snode->sdata != NULL
+      && !snode->sdata->isdead ) {
         addend = 0;
-        SetCurrSeg( snode->entry, 0, snode->contents );
+        SetCurrSeg( snode->sdata, 0, snode->contents );
         frame.type = FIX_FRAME_TARG;
         extidx = FindExtHandle( reloc->symbol );
         if( extidx == INVALID_NODE_INDEX ) {
@@ -827,10 +827,10 @@ static orl_return DoReloc( orl_reloc reloc )
 
                 ORLSymbolGetValue( reloc->symbol, &val64 );
                 addend = U64Low( val64 );
-                target.u.sdata = sym_snode->entry;
+                target.u.sdata = sym_snode->sdata;
                 target.type = FIX_TARGET_SEG;
                 if( istoc ) {
-                    AddSdataOffToToc( sym_snode->entry, addend );
+                    AddSdataOffToToc( sym_snode->sdata, addend );
                 }
             }
         } else {

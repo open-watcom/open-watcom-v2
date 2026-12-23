@@ -454,7 +454,7 @@ extern void HllGenGlobal( symbol * sym, section *sect )
                 SectOffsets[HLL_SECT_MISC] - HllBase, sym, sym->name, sect ));
 
         pub.offset  = sym->addr.off;
-        pub.seg     = hllGetSegment( sym->p.seg->u.leader );
+        pub.seg     = hllGetSegment( sym->p.sdata->u.leader );
         pub.type    = 0; /** @todo fix the public type index! */
         pub.name_len = strlen( sym->name.u.ptr );
         hllDumpInfo( HLL_SECT_MISC, &pub, sizeof( pub ) );

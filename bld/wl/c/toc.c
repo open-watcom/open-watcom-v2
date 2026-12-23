@@ -178,15 +178,14 @@ static void ConvertTocEntryId( TocEntryId *e )
         // do nothing: already in sdata/offset form
     } else {
         symbol *sym = e->u.sym;
-        segdata *seg = sym->p.seg;
+        segdata *sdata = sym->p.sdata;
 
         if( IS_SYM_IMPORTED( sym )
-          || seg == NULL ) {
+          || sdata == NULL ) {
             // do not convert; keep symbol around
         } else {
-            e->sdata = seg;
-            e->u.off = sym->addr.off - seg->u1.delta -
-                       seg->u.leader->seg_addr.off;
+            e->sdata = sdata;
+            e->u.off = sym->addr.off - sdata->u1.delta - sdata->u.leader->seg_addr.off;
         }
     }
     return;

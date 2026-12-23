@@ -107,18 +107,18 @@ static unsigned long ProcObj( const file_list *file, unsigned long loc, void (*p
     return( loc );
 }
 
-static void CheckUninit( void *_seg, void *cookie )
-/*************************************************/
+static void CheckUninit( void *_snode, void *cookie )
+/***************************************************/
 {
-    segnode *snode = _seg;
+    segnode *snode = _snode;
 
     /* unused parameters */ (void)cookie;
 
     if( (snode->info & SEGINF_LXDATA_SEEN) == 0 ) {
-        snode->entry->isuninit = true;
-        if( snode->entry->vm.ptr ) {
-            ReleaseInfo( snode->entry->vm.ptr );
-            snode->entry->vm.ptr = 0;
+        snode->sdata->isuninit = true;
+        if( snode->sdata->vm.ptr ) {
+            ReleaseInfo( snode->sdata->vm.ptr );
+            snode->sdata->vm.ptr = 0;
         }
     }
 }
@@ -324,10 +324,10 @@ static void ProcModuleEnd( void )
             }
             snode = &SEG_NODE( targetidx );
             StartInfo.type = START_IS_SDATA;
-            StartInfo.targ.sdata= snode->entry;
+            StartInfo.targ.sdata = snode->sdata;
             if( (snode->info & SEGINF_CODE)
               && (LinkFlags & LF_STRIP_CODE) ) {
-                RefSeg( (segdata *)snode->entry );
+                RefSeg( snode->sdata );
             }
             StartInfo.mod = CurrMod;
             break;
@@ -461,7 +461,7 @@ static void ProcSegDef( void )
     sdata->iscode = IsCodeClass( clname->name, strlen( clname->name ) );
     segidx = AllocNode( &SegNodes );
     snode = &SEG_NODE( segidx );
-    snode->entry = sdata;
+    snode->sdata = sdata;
     AllocateSegment( snode, clname->name );
 }
 
@@ -505,7 +505,7 @@ static void DefineGroup( void )
     while( ObjBuff < EOObjRec ) {
         ObjBuff++;
         snode = &SEG_NODE( GetIdx() );
-        AddToGroup( group, snode->entry->u.leader );
+        AddToGroup( group, snode->sdata->u.leader );
     }
 }
 
@@ -736,7 +736,7 @@ static void ProcLinnum( void )
     if( snode->info & SEGINF_DEAD )   /* ignore dead segments */
         return;
     is32bit = ( (ObjFormat & OBJFMT_32BIT_REC) != 0 );
-    DBIAddLines( snode->entry, ObjBuff, EOObjRec - ObjBuff, is32bit );
+    DBIAddLines( snode->sdata, ObjBuff, EOObjRec - ObjBuff, is32bit );
 }
 
 static void EnumFindLinesSeg( node_index index, void *cookie )
@@ -745,10 +745,10 @@ static void EnumFindLinesSeg( node_index index, void *cookie )
     node_index  *result_index = cookie;
     segnode     *snode = &SEG_NODE( index );
 
-    if( snode->entry->bits == BITS_32
-      && !snode->entry->align
-      && !snode->entry->iscode
-      && !strcmp( snode->entry->u.leader->segname.u.ptr, "$$LINES" )
+    if( snode->sdata->bits == BITS_32
+      && !snode->sdata->align
+      && !snode->sdata->iscode
+      && !strcmp( snode->sdata->u.leader->segname.u.ptr, "$$LINES" )
         /* FIXME: compare class? */) {
         *result_index = index;
     }
@@ -867,7 +867,7 @@ static void ProcLxdata( bool islidata )
     unsigned    obj_offset;
 
     snode = &SEG_NODE( GetIdx() );
-    snode->entry->u.leader->info |= SEGINF_LXDATA_SEEN;
+    snode->sdata->u.leader->info |= SEGINF_LXDATA_SEEN;
     snode->info |= SEGINF_LXDATA_SEEN;
     if( ObjFormat & OBJFMT_32BIT_REC ) {
         obj_offset = MGET_LE_U32_UN( ObjBuff );
@@ -877,11 +877,11 @@ static void ProcLxdata( bool islidata )
         ObjBuff += sizeof( unsigned_16 );
     }
 #ifdef DEVBUILD
-    if( stricmp( snode->entry->u.leader->segname.u.ptr, "_BSS" ) == 0 ) {
+    if( stricmp( snode->sdata->u.leader->segname.u.ptr, "_BSS" ) == 0 ) {
         LnkMsg( ERR+LOC_REC+MSG_INTERNAL, "s", "Initialized BSS found" );
     }
 #endif
-    GetObject( snode->entry, obj_offset, islidata );
+    GetObject( snode->sdata, obj_offset, islidata );
 }
 
 static void ProcHllLinnum( void )
@@ -957,7 +957,7 @@ static void ProcHllLinnum( void )
 
         new_index = AllocNode( &SegNodes );
         snode1 = &SEG_NODE( new_index );
-        snode1->entry = sdata;
+        snode1->sdata = sdata;
         AllocateSegment( snode1, _HllLineClass );
 
         HllLineNumOffset = 0;
@@ -972,9 +972,9 @@ static void ProcHllLinnum( void )
     DEBUG(( DBG_HLL, "ProcHllLinnum: HllLineNumOffset=%d length=%h", HllLineNumOffset, EOObjRec - ObjBuff ));
     HllLineNumOffset += EOObjRec - ObjBuff;
     snode = &SEG_NODE( snode_index );
-    snode->entry->u.leader->info |= SEGINF_LXDATA_SEEN;
+    snode->sdata->u.leader->info |= SEGINF_LXDATA_SEEN;
     snode->info |= SEGINF_LXDATA_SEEN;
-    GetObject( snode->entry, obj_offset, false );
+    GetObject( snode->sdata, obj_offset, false );
 }
 
 static void LinkDirective( void )
@@ -1012,8 +1012,8 @@ static void LinkDirective( void )
         break;
     case LDIR_OPT_FAR_CALLS:
         snode = &SEG_NODE( GetIdx() );
-        snode->entry->canfarcall = true;
-        snode->entry->iscode = true;
+        snode->sdata->canfarcall = true;
+        snode->sdata->iscode = true;
         break;
     case LDIR_FLAT_ADDRS:
         CurrMod->flags_mod |= MOD_FLATTEN_DBI;

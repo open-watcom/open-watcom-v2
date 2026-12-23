@@ -841,7 +841,7 @@ void ChkOS2Exports( void )
             LnkMsg( ERR+MSG_EXP_SYM_NOT_FOUND, "s", sym->name );
         } else {
             exp->addr = sym->addr;
-            if( sym->p.seg == NULL
+            if( sym->p.sdata == NULL
               || IS_SYM_IMPORTED( sym ) ) {
                 if( FmtData.type & (MK_OS2_FLAT | MK_WIN_VXD) ) {
                     // MN: Create a forwarder - add a special flag?
@@ -851,7 +851,7 @@ void ChkOS2Exports( void )
                     LnkMsg( ERR+MSG_CANT_EXPORT_ABSOLUTE, "S", sym );
                 }
             } else {
-                group = sym->p.seg->u.leader->group;
+                group = sym->p.sdata->u.leader->group;
                 if( FmtData.type & (MK_OS2_FLAT | MK_WIN_VXD) ) {
                     exp->addr.off -= group->addr.off;
                     if( GET_SEG_PMODE_DPL( group->segflags ) == 2 ) {

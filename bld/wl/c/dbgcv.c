@@ -418,9 +418,9 @@ void CVAddGlobal( symbol *sym )
     size_t  size;
 
     if( (sym->info & SYM_STATIC) == 0 ) {
-        if( ( sym->p.seg == NULL )
+        if( ( sym->p.sdata == NULL )
           || IS_SYM_IMPORTED( sym )
-          || ( sym->p.seg->bits == BITS_32 ) ) {
+          || ( sym->p.sdata->bits == BITS_32 ) ) {
             size = sizeof( s_pub32 );
         } else {
             size = sizeof( s_pub16 );
@@ -450,16 +450,16 @@ void CVGenGlobal( symbol *sym, section *sect )
     namelen = strlen( sym->name.u.ptr );
     size = namelen + 1;
 
-    if( ( sym->p.seg == NULL )
+    if( ( sym->p.sdata == NULL )
       || IS_SYM_IMPORTED( sym )
-      || ( sym->p.seg->bits == BITS_32 ) ) {
+      || ( sym->p.sdata->bits == BITS_32 ) ) {
         size += sizeof( s_pub32 );
         pub32.common.length = __ROUND_UP_SIZE_DWORD( size );
         pad = pub32.common.length - size;
         pub32.common.length -= 2;
         pub32.common.code = S_PUB32;
         pub32.f.offset = sym->addr.off;
-        pub32.f.segment = GetCVSegment( sym->p.seg->u.leader );
+        pub32.f.segment = GetCVSegment( sym->p.sdata->u.leader );
         pub32.f.type = 0;
         DumpInfo( CVSECT_MISC, &pub32, sizeof( s_pub32 ) );
     } else {
@@ -469,7 +469,7 @@ void CVGenGlobal( symbol *sym, section *sect )
         pub16.common.length -= 2;
         pub16.common.code = S_PUB16;
         pub16.f.offset = sym->addr.off;
-        pub16.f.segment = GetCVSegment( sym->p.seg->u.leader );
+        pub16.f.segment = GetCVSegment( sym->p.sdata->u.leader );
         pub16.f.type = 0;
         DumpInfo( CVSECT_MISC, &pub16, sizeof( s_pub16 ) );
     }

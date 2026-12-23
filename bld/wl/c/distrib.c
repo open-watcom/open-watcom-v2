@@ -146,24 +146,24 @@ void InitArcList( mod_entry *mod )
     }
 }
 
-static void MarkDead( void *_seg )
-/********************************/
+static void MarkDead( void *_sdata )
+/**********************************/
 {
-    segdata     *seg = _seg;
+    segdata     *sdata = _sdata;
 
-    if( seg->isrefd )
+    if( sdata->isrefd )
         return;
-    if( seg->isdead )
+    if( sdata->isdead )
         return;
 
-    if( seg->iscode ) {
-        seg->isdead = true;
+    if( sdata->iscode ) {
+        sdata->isdead = true;
     } else {
         if( FmtData.type & MK_PE ) {
-            const char *segname = seg->u.leader->segname.u.ptr;
+            const char *segname = sdata->u.leader->segname.u.ptr;
             if( ( strcmp( segname, CoffPDataSegName ) == 0 )
               || ( strcmp( segname, CoffReldataSegName ) == 0 ) ) {
-                seg->isdead = true;
+                sdata->isdead = true;
             }
         }
     }
@@ -173,16 +173,16 @@ static void KillUnrefedSyms( void *_sym )
 /***************************************/
 {
     symbol      *sym = _sym;
-    segdata     *seg;
+    segdata     *sdata;
 
-    seg = sym->p.seg;
-    if( ( seg != NULL )
+    sdata = sym->p.sdata;
+    if( ( sdata != NULL )
       && !IS_SYM_IMPORTED( sym )
        && !IS_SYM_ALIAS( sym )
-       && seg->isdead ) {
-        if( seg->u.leader->combine == COMBINE_COMMON ) {
-            seg = RingFirst( seg->u.leader->pieces );
-            if( !seg->isdead ) {
+       && sdata->isdead ) {
+        if( sdata->u.leader->combine == COMBINE_COMMON ) {
+            sdata = RingFirst( sdata->u.leader->pieces );
+            if( !sdata->isdead ) {
                 return;
             }
         }
@@ -329,7 +329,7 @@ static bool NewRefVector( symbol *sym, overlay_ref ovlref, overlay_ref sym_ovlre
  * this case.
  */
 {
-    if( ( sym->p.seg == NULL )
+    if( ( sym->p.sdata == NULL )
       || ( (sym->u.d.ovlstate & OVL_VEC_MASK) != OVL_UNDECIDED ) ) {
         return( true );
     }
@@ -352,13 +352,13 @@ void DefDistribSym( symbol *sym )
  */
 {
     arcdata     *arclist;
-    segdata     *seg;
+    segdata     *sdata;
 
     if( sym->info & SYM_REFERENCED ) {
         arclist = CurrMod->u2.arclist;
         if( CurrMod->flags_mod & MOD_FIXED ) {
-            seg = sym->p.seg;
-            if( seg->iscode ) {      // if code..
+            sdata = sym->p.sdata;
+            if( sdata->iscode ) {      // if code..
                 NewRefVector( sym, sym->u.d.ovlref, arclist->ovlref );
             } else if( (sym->u.d.ovlstate & OVL_FORCE) == 0 ) {
                 // don't generate a vector.
@@ -418,7 +418,7 @@ void RefDistribSym( symbol *sym )
  */
 {
     mod_entry   *mod;
-    segdata     *seg;
+    segdata     *sdata;
     dist_arc    arc;
 
     arc.sym = sym;
@@ -426,8 +426,8 @@ void RefDistribSym( symbol *sym )
         if( sym->info & SYM_1_DISTRIB ) {
             mod = ModTable[sym->u.d.modnum];
             if( mod->flags_mod & MOD_FIXED ) {        // add reference, as long
-                seg = sym->p.seg;                   // as it is a code ref.
-                if( seg->iscode ) {
+                sdata = sym->p.sdata;                   // as it is a code ref.
+                if( sdata->iscode ) {
                     AddArc( arc );
                 }
             } else {
@@ -531,8 +531,8 @@ static void ScanArcs( mod_entry *mod )
                             }
                         }
                     } else {
-                        if( ( sym->p.seg == NULL )
-                          || NewRefVector( sym, ovlref, sym->p.seg->u.leader->class->section->ovlref ) ) {
+                        if( ( sym->p.sdata == NULL )
+                          || NewRefVector( sym, ovlref, sym->p.sdata->u.leader->class->section->ovlref ) ) {
                             DeleteArc( arclist, index );
                         }
                     }

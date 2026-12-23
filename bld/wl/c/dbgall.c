@@ -420,9 +420,9 @@ void DBIModGlobal( void *_sym )
     if( !IS_SYM_ALIAS( sym )
       && (sym->info & SYM_DEAD) == 0 ) {
         if( IS_SYM_IMPORTED( sym )
-          || ( sym->p.seg != NULL )
-          && !IS_DBG_INFO( sym->p.seg->u.leader )
-          && !sym->p.seg->isabs ) {
+          || ( sym->p.sdata != NULL )
+          && !IS_DBG_INFO( sym->p.sdata->u.leader )
+          && !sym->p.sdata->isabs ) {
             DBIAddGlobal( sym );
         }
     }

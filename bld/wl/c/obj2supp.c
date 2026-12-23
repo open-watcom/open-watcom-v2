@@ -148,13 +148,13 @@ static void DCERelocRef( symbol *sym, bool isdata )
             DataRef( sym );
         }
     } else {
-        if( CurrRec.seg->ispdata
-          || CurrRec.seg->isreldata ) {
+        if( CurrRec.sdata->ispdata
+          || CurrRec.sdata->isreldata ) {
             if( !IsTocSym( sym ) ) {       // make sure that if symbol goes,
-                AddSymSegEdge( sym, CurrRec.seg ); // .pdata and .reldata go too
+                AddSymSegEdge( sym, CurrRec.sdata ); // .pdata and .reldata go too
             }
         } else {
-            AddEdge( CurrRec.seg, sym );
+            AddEdge( CurrRec.sdata, sym );
         }
     }
 }
@@ -169,7 +169,7 @@ static void TraceFixup( fix_type type, target_spec *target )
     overlay = ( (FmtData.type & MK_OVERLAYS) && !FmtData.u.dos.noindirect );
     if( (LinkFlags & LF_STRIP_CODE)
       || overlay ) {
-        isovldata = ( (CurrRec.seg->u.leader->info & SEGINF_OVERLAYED) == 0 );
+        isovldata = ( (CurrRec.sdata->u.leader->info & SEGINF_OVERLAYED) == 0 );
         if( ObjFormat & OBJFMT_UNSAFE_FIXUPP ) {
             isovldata = true;
         }
@@ -181,13 +181,13 @@ static void TraceFixup( fix_type type, target_spec *target )
         if( target->type == FIX_TARGET_SEG ) {
             if( LinkFlags & LF_STRIP_CODE ) {
                 if( target->u.sdata->iscode
-                  && target->u.sdata != CurrRec.seg ) {
+                  && target->u.sdata != CurrRec.sdata ) {
                     RefSeg( target->u.sdata );
                 }
             }
         } else if( target->type == FIX_TARGET_EXT ) {
             if( LinkFlags & LF_STRIP_CODE ) {
-                DCERelocRef( target->u.sym, !CurrRec.seg->iscode );
+                DCERelocRef( target->u.sym, !CurrRec.sdata->iscode );
             }
 #ifdef _EXE
             if( (type & FIX_REL) == 0
@@ -400,7 +400,7 @@ static segdata *GetTargetSegData( target_spec *target )
         }
         break;
     case FIX_TARGET_EXT:
-        sdata = target->u.sym->p.seg;
+        sdata = target->u.sym->p.sdata;
         break;
     }
     return( sdata );
@@ -424,7 +424,7 @@ static void CheckRWData( target_spec *target, addr_type *loc_addr )
       && IsReadOnly( LastSegData ) ) {
         if( !IS_SYM_IMPORTED( target->u.sym )
           && !IsReadOnly( GetTargetSegData( target ) ) ) {
-            if( !IS_DBG_INFO( CurrRec.seg->u.leader ) ) {
+            if( !IS_DBG_INFO( CurrRec.sdata->u.leader ) ) {
                 if( target->type == FIX_TARGET_SEG ) {
                     sym.name.u.ptr = target->u.sdata->u.leader->segname.u.ptr;
                     LnkMsg( WRN+LOC+MSG_RELOC_TO_RWDATA_SEG, "aS", loc_addr, &sym );
@@ -596,11 +596,11 @@ void StoreFixup( offset off, fix_type type, frame_spec *frame, target_spec *targ
     fix_type        fixtype;
     unsigned_8      *data;
 
-    if( LastSegData != CurrRec.seg ) {
-        DbgAssert( CurrRec.seg != NULL );
-        LastSegData = CurrRec.seg;
+    if( LastSegData != CurrRec.sdata ) {
+        DbgAssert( CurrRec.sdata != NULL );
+        LastSegData = CurrRec.sdata;
         save.u.sdata.flags = FIX_CHANGE_SEG;
-        save.u.sdata.sdata = CurrRec.seg;
+        save.u.sdata.sdata = CurrRec.sdata;
         PermSaveFixup( save.u.buff, __ROUND_UP_SIZE( sizeof( sdata_t ), sizeof( void * ) ) );
     }
     fixtype = type | FIX_SET_TARGET( target->type ) | FIX_SET_FRAME( frame->type );
@@ -619,7 +619,7 @@ void StoreFixup( offset off, fix_type type, frame_spec *frame, target_spec *targ
     if( CurrRec.data != NULL ) {
         memcpy( data, CurrRec.data + off, size );
     } else {
-        ReadInfo( CurrRec.seg->vm.ptr + save.u.fixup.off, data, size );
+        ReadInfo( CurrRec.sdata->vm.ptr + save.u.fixup.off, data, size );
     }
     fix.type = type;
     fix.data = data;
@@ -636,7 +636,7 @@ void StoreFixup( offset off, fix_type type, frame_spec *frame, target_spec *targ
     if( CurrRec.data != NULL ) {
         memcpy( CurrRec.data + off, data, size );
     } else {
-        PutInfo( CurrRec.seg->vm.ptr + save.u.fixup.off, data, size );
+        PutInfo( CurrRec.sdata->vm.ptr + save.u.fixup.off, data, size );
     }
 }
 
@@ -682,7 +682,7 @@ size_t IncSaveRelocs( void *_save )
 static void DumpReloc( base_reloc *breloc )
 /*****************************************/
 {
-    WriteReloc( CurrRec.seg->u.leader->group, breloc->fix_off, &breloc->item, breloc->rel_size );
+    WriteReloc( CurrRec.sdata->u.leader->group, breloc->fix_off, &breloc->item, breloc->rel_size );
 #ifdef _OS2
     if( FmtData.type & (MK_OS2_FLAT | MK_WIN_VXD) ) {
         if( ( OSF_PAGE_SIZE - (breloc->fix_off & OSF_PAGE_MASK) ) < breloc->fix_size ) {
@@ -691,7 +691,7 @@ static void DumpReloc( base_reloc *breloc )
              * pages, have to duplicate the entry
              */
             breloc->item.os2f.r32_soff -= OSF_PAGE_SIZE;
-            WriteReloc( CurrRec.seg->u.leader->group, breloc->fix_off + OSF_PAGE_SIZE, &breloc->item, breloc->rel_size );
+            WriteReloc( CurrRec.sdata->u.leader->group, breloc->fix_off + OSF_PAGE_SIZE, &breloc->item, breloc->rel_size );
         }
     }
 #endif
@@ -776,7 +776,7 @@ static void MakeWindowsFloatReloc( fix_relo_data *fix )
     breloc.fix_off = 0;
     os2item = &breloc.item.os2;
     os2item->fixtype = MapOS2FixType( fix->type );
-    os2item->reloc_offset = fix->loc_addr.off - CurrRec.seg->u.leader->group->addr.off;
+    os2item->reloc_offset = fix->loc_addr.off - CurrRec.sdata->u.leader->group->addr.off;
     os2item->reloc_type = OSFIXUP | ADDITIVE;
     os2item->put.fltpt = fix->fpp_type;
     DumpReloc( &breloc );
@@ -1003,8 +1003,8 @@ static offset FindRealAddr( fix_relo_data *fix )
     bool        dbiflat;
 
     off = fix->target_addr.off;
-    dbiflat = DBINoReloc( CurrRec.seg->u.leader );
-    if ( CurrRec.seg->u.leader->dbgtype == HLL_LINE ) { // FIXME! DBINoReloc() abuse here?
+    dbiflat = DBINoReloc( CurrRec.sdata->u.leader );
+    if ( CurrRec.sdata->u.leader->dbgtype == HLL_LINE ) { // FIXME! DBINoReloc() abuse here?
         dbiflat = false;
     }
     if( (fix->type & FIX_ABS)
@@ -1087,7 +1087,7 @@ static void PatchData( fix_relo_data *fix )
         fix->additive = true;
     if( fix->type & FIX_REL )
         return;
-    isdbi = DBINoReloc( CurrRec.seg->u.leader );
+    isdbi = DBINoReloc( CurrRec.sdata->u.leader );
     if( fix->imported ) {
         if( isdbi ) {
             fix->target_addr.off = 0;      // crazy person has imports in the dbi
@@ -1219,8 +1219,8 @@ static bool FarCallOpt( fix_relo_data *fix )
         return( false );
     if( fix->loc_addr.seg != fix->target_addr.seg )
         return( false );
-    if( !(CurrRec.seg->canfarcall
-      || CurrRec.seg->iscode) )
+    if( !(CurrRec.sdata->canfarcall
+      || CurrRec.sdata->iscode) )
         return( false );
     code = fix->data - 1;
     instruction = MGET_U8( code );
@@ -1304,7 +1304,7 @@ static void MakeBase( fix_relo_data *fix )
 }
 
 #ifdef _OS2
-static ordinal_t ChkOS2IntEntry( group_entry *group, segdata *seg,
+static ordinal_t ChkOS2IntEntry( group_entry *group, segdata *sdata,
                                 target_spec *target, fix_relo_data *fix )
 /***********************************************************************/
 {
@@ -1316,7 +1316,7 @@ static ordinal_t ChkOS2IntEntry( group_entry *group, segdata *seg,
      * segments do not need that and references between IOPL
      * segments don't either.
      */
-    if( GET_SEG_PMODE_DPL( group->segflags ) != GET_SEG_PMODE_DPL( seg->u.leader->group->segflags ) ) {
+    if( GET_SEG_PMODE_DPL( group->segflags ) != GET_SEG_PMODE_DPL( sdata->u.leader->group->segflags ) ) {
         if( GET_SEG_PMODE_DPL( group->segflags ) == 2
           && !(group->segflags & SEG_CONFORMING) ) {
             /*
@@ -1351,7 +1351,7 @@ static ordinal_t ChkOS2IntEntry( group_entry *group, segdata *seg,
 }
 #endif
 
-static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *seg, base_reloc *breloc )
+static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *sdata, base_reloc *breloc )
 /******************************************************************************************************/
 {
     addr_type       target_addr;
@@ -1369,7 +1369,7 @@ static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *s
         offset      reloc_rva;
 
         save = true;
-        reloc_rva = fix->loc_addr.off + seg->u.leader->group->linear;
+        reloc_rva = fix->loc_addr.off + sdata->u.leader->group->linear;
         if( fix->type & FIX_HIGH ) {
             pe_reloc_type = PE_FIX_HIGHADJ;   // NYI: can be high when objalign == 0x10000
             breloc->rel_size = sizeof( high_pe_reloc_item );
@@ -1397,7 +1397,7 @@ static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *s
         fixptr = fix->data;
         os2item = &(breloc->item.os2);
         os2item->fixtype = MapOS2FixType( fix->type );
-        os2item->reloc_offset = off - seg->u.leader->group->addr.off;
+        os2item->reloc_offset = off - sdata->u.leader->group->addr.off;
         if( fix->imported ) {
             dll = target->u.sym->p.import_dll;
             if( dll->isordinal ) {
@@ -1433,7 +1433,7 @@ static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *s
         }
         return( true );
     } else if( FmtData.type & (MK_OS2_FLAT | MK_WIN_VXD) ) {
-        segdata         *targseg;
+        segdata         *targ_sdata;
         byte            flags;
         byte            fixtype;
         byte            *fixptr;
@@ -1458,12 +1458,12 @@ static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *s
             fixtype = MapOS2FixType( fix->type );
         }
         if( IS_SYM_IMPORTED( target->u.sym ) ) {
-            targseg = NULL;
+            targ_sdata = NULL;
         } else {
-            targseg = GetTargetSegData( target );
+            targ_sdata = GetTargetSegData( target );
         }
-        if( ( targseg != NULL )
-          && ( targseg->bits == BITS_16 ) ) {
+        if( ( targ_sdata != NULL )
+          && ( targ_sdata->bits == BITS_16 ) ) {
             switch( fixtype ) {
             case OSF_SOURCE_SEG:        // 16-bit selector
             case OSF_SOURCE_PTR_48:     // 16:32 pointer
@@ -1482,7 +1482,7 @@ static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *s
                 }
                 if( group != NULL ) {
                     group->u1.os2flags |= OS2_SEG_16_ALIAS;
-                    int_ordinal = ChkOS2IntEntry( group, seg, target, fix );
+                    int_ordinal = ChkOS2IntEntry( group, sdata, target, fix );
                 }
                 break;
             }
@@ -1496,7 +1496,7 @@ static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *s
         flags = 0;
         breloc->item.os2f.nr_stype = fixtype;
         breloc->item.os2f.nr_flags = flags;
-        group = seg->u.leader->group;
+        group = sdata->u.leader->group;
         breloc->item.os2f.r32_soff = ( fix->loc_addr.off - group->addr.off ) & OSF_PAGE_MASK;
         if( int_ordinal ) {
             /*
@@ -1634,15 +1634,15 @@ static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *s
                 qnx_linear_item qnxl_reloc;
 
                 qnxl_reloc.reloc_offset = fix->loc_addr.off;
-                seg = GetTargetSegData( target );
-                if( seg->iscode ) {
+                sdata = GetTargetSegData( target );
+                if( sdata->iscode ) {
                     qnxl_reloc.reloc_offset |= 0x80000000;
                 }
                 if( (fix->type & FIX_ABS)
                   && (fix->type & FIX_REL) ) {
                     qnxl_reloc.reloc_offset |= 0x40000000;
                 }
-                WriteQNXLinearReloc( CurrRec.seg->u.leader->group, &qnxl_reloc );
+                WriteQNXLinearReloc( CurrRec.sdata->u.leader->group, &qnxl_reloc );
                 if( fix->type != FIX_BASE_OFFSET_32 ) {
                     return( false );
                 }
@@ -1721,11 +1721,11 @@ static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *s
           && IsSymElfImpExp( sym ) ) {
             breloc->item.elf.addend = 0;
         } else {
-            seg = GetTargetSegData( target );
-            if( seg == NULL ) {
+            sdata = GetTargetSegData( target );
+            if( sdata == NULL ) {
                 save = false;
             } else {
-                group = seg->u.leader->group;
+                group = sdata->u.leader->group;
                 sym = group->sym;
                 breloc->item.elf.addend = target_addr.off - group->addr.off;
             }
@@ -1751,7 +1751,7 @@ static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *s
     if( FmtData.type & MK_PHAR_MULTISEG ) {
         MakeBase( fix );
         breloc->item.pms.offset = fix->loc_addr.off;
-        group = seg->u.leader->group;
+        group = sdata->u.leader->group;
         breloc->item.pms.segment = group->addr.seg;
         return( true );
     }
@@ -1764,7 +1764,7 @@ static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *s
 #endif
     MakeBase( fix );
     breloc->item.dos.addr.off = fix->loc_addr.off;
-    group = seg->u.leader->group;
+    group = sdata->u.leader->group;
     breloc->item.dos.addr.seg = group->addr.seg;
     if( group->section != Root ) {
         breloc->item.dos.addr.seg -= group->section->sect_addr.seg;
@@ -1829,7 +1829,7 @@ static void FmtReloc( fix_relo_data *fix, target_spec *target )
     InitReloc( &breloc );
     breloc.fix_size = CalcFixupSize( fix->type );
     breloc.fix_off = fix->loc_addr.off;
-    save = formatBaseReloc( fix, target, CurrRec.seg, &breloc );
+    save = formatBaseReloc( fix, target, CurrRec.sdata, &breloc );
     if( save ) {
         DumpReloc( &breloc );
     }
@@ -1861,7 +1861,7 @@ static void Relocate( offset off, fix_relo_data *fix, target_spec *target )
         datasize += shift;
         fix->data += 2;
     }
-    ReadInfo( CurrRec.seg->vm.ptr + off - shift, fix->data - shift, datasize );
+    ReadInfo( CurrRec.sdata->vm.ptr + off - shift, fix->data - shift, datasize );
 
     if( !CheckSpecials( fix, target ) ) {
         PatchData( fix );
@@ -1870,7 +1870,7 @@ static void Relocate( offset off, fix_relo_data *fix, target_spec *target )
             FarCallOpt( fix );
         FmtReloc( fix, target );
     }
-    PutInfo( CurrRec.seg->vm.ptr + off - shift, fix->data - shift, datasize );
+    PutInfo( CurrRec.sdata->vm.ptr + off - shift, fix->data - shift, datasize );
 }
 
 static void BuildReloc( save_fixup *save, target_spec *target, frame_spec *frame )

@@ -468,8 +468,8 @@ void ODBIGenGlobal( symbol *sym, section *sect )
         if( sym->info & SYM_STATIC ) {
             data->kind |= GBL_KIND_STATIC;
         }
-        if( sym->p.seg != NULL ) {
-            if( sym->p.seg->u.leader->info & SEGINF_CODE ) {
+        if( sym->p.sdata != NULL ) {
+            if( sym->p.sdata->u.leader->info & SEGINF_CODE ) {
                 data->kind |= GBL_KIND_CODE;
             } else {
                 data->kind |= GBL_KIND_DATA;
