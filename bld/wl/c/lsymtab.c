@@ -416,11 +416,11 @@ static void WipeSym( symbol *sym )
             sym->p.import_dll = NULL;
         }
     } else if( IS_SYM_ALIAS( sym ) ) {
-        if( sym->p.alias.u.ptr != NULL ) {
-            MemFree( sym->p.alias.u.ptr );
-            sym->p.alias.u.ptr = NULL;
+        if( sym->alias.u.ptr != NULL ) {
+            MemFree( sym->alias.u.ptr );
+            sym->alias.u.ptr = NULL;
         }
-        sym->p.alias.len = 0;    // make sure this is nulled again
+        sym->alias.len = 0;    // make sure this is nulled again
     }
 }
 
@@ -627,8 +627,8 @@ static void SetSymAlias( symbol *sym, const char *target, size_t targetlen )
         WipeSym( sym );
     }
     SET_SYM_TYPE( sym, SYM_ALIAS );
-    sym->p.alias.u.ptr = MemToStringSafe( target, targetlen );
-    sym->p.alias.len = targetlen;
+    sym->alias.u.ptr = MemToStringSafe( target, targetlen );
+    sym->alias.len = targetlen;
     sym->info |= SYM_DEFINED;           /* an alias can't be undefined */
     sym->info &= ~SYM_WAS_LAZY;
 }
@@ -801,7 +801,7 @@ symbol *UnaliasSym( sym_flags symop, symbol *sym )
     symbol *orig_sym = sym;
     while( sym != NULL
       && IS_SYM_ALIAS( sym ) ) {
-        sym = DoSymOp( symop, sym->p.alias.u.ptr, sym->p.alias.len );
+        sym = DoSymOp( symop, sym->alias.u.ptr, sym->alias.len );
         /* circular ref, may be a weak symbol ! */
         if( sym == orig_sym ) {
             break;

@@ -334,8 +334,8 @@ static void PrepSymbol( void *_sym, void *info )
     }
     sym->mod = CarveGetIndex( CarveModEntry, sym->mod );
     if( IS_SYM_ALIAS( sym ) ) {
-        alias = sym->p.alias.u.ptr;
-        sym->p.alias.u.offs = (alias != NULL) ? GetString( info, alias ) : 0;
+        alias = sym->alias.u.ptr;
+        sym->alias.u.offs = (alias != NULL) ? GetString( info, alias ) : 0;
         MemFree( alias );
     } else if( IS_SYM_IMPORTED( sym ) ) {
         if( FmtData.type & (MK_NE | MK_OS2_FLAT | MK_PE) ) {
@@ -737,8 +737,8 @@ static void RebuildSymbol( void *_sym, void *info )
     sym->info &= ~SYM_CLEAR_ON_INC;
     sym->mod = CarveMapIndex( CarveModEntry, sym->mod );
     if( IS_SYM_ALIAS( sym ) ) {
-        alias = MapString( sym->p.alias.u.offs );
-        sym->p.alias.u.ptr = (alias != NULL) ? MemToStringSafe( alias, sym->p.alias.len ) : NULL;
+        alias = MapString( sym->alias.u.offs );
+        sym->alias.u.ptr = (alias != NULL) ? MemToStringSafe( alias, sym->alias.len ) : NULL;
     } else if( IS_SYM_IMPORTED( sym ) ) {
         if( FmtData.type & (MK_NE | MK_OS2_FLAT | MK_PE) ) {
             sym->p.import_dll = CarveMapIndex( CarveDLLInfo, sym->p.import_dll );

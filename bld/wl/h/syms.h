@@ -210,7 +210,6 @@ typedef struct symbol {
     union {
         void            *edges;     // for dead code elim. when sym undefd
         struct segdata  *seg;       // seg symbol is in.
-        alias_strtab    alias;      // for aliased syms.
         struct nov_import   *import_nov; // NOVELL only: imported symbol data.
         struct dll_sym_info *import_dll; // OS/2 only: imported symbol data.
         offset          cdefsize;   // altdef comdefs: size of comdef
@@ -226,6 +225,7 @@ typedef struct symbol {
         struct symbol   **vfdata;   // for virtual function lazy externs.
         void            *export;    // OS/2 & PE only: exported sym info.
     } e;
+    alias_strtab        alias;      // for aliased syms.
     name_strtab         name;
     char                *prefix;    // primarily for netware, though could be
                                     // subverted for other use. gives symbol
