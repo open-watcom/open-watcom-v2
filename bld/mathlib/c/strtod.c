@@ -248,7 +248,7 @@ static flt_flags parse_float( char hex, const CHAR_TYPE *input, CHAR_TYPE *buffe
         exponent -= fdigits * digit_exp_size;
 
         if( sigdigits > max_digits ) {
-            exponent += sigdigits - max_digits * digit_exp_size;
+            exponent += ( sigdigits - max_digits ) * digit_exp_size;
             sigdigits = max_digits;
         }
 
