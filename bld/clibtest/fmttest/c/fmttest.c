@@ -147,6 +147,23 @@ int Test_string_to_float( void )
     VERIFY( x == 0x1234567890123 );
     VERIFY( *eptr == 'j' );
 
+    /* More hex digits than are used for the conversion */
+    x = strtod( "0x1.0000000000000000p0", &eptr );
+    VERIFY( x == 1.0 );
+    VERIFY( *eptr == '\0' );
+
+    x = strtod( "-0x10000000000000000k", &eptr );
+    VERIFY( x == -18446744073709551616.0 );
+    VERIFY( *eptr == 'k' );
+
+    x = strtod( "0x1.921FB54442D18469898CC517p+1", &eptr );
+    VERIFY( x == 3.14159265358979323846 );
+    VERIFY( *eptr == '\0' );
+
+    x = strtod( "0x.0001234567890123456789p16", NULL );
+    y = strtod( "0x.1234567890123456p4", NULL );
+    VERIFY( x == y );
+
     x = strtod( "-0x1p-1a", &eptr );
     VERIFY( x == -.5 );
     VERIFY( *eptr == 'a' );
