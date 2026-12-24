@@ -274,9 +274,13 @@ void    SortSegReal( seg_list *ctl )
         blk_count = SEG_PER_BLK;
     } else {
         seg_entry      *info;
+        size_t          info_off;
 
         info = blk->info;
+        info_off = PTRDIFF( info, blk );
         blk = DCRealloc( blk, PTRDIFF( INFO_ITEM( info, blk_count ), blk ) );
+        /* info points into blk itself, retarget it if realloc() gave us a new block */
+        blk->info = (seg_entry *)( (char *)blk + info_off );
         ctl->head = blk;
     }
     while( blk != NULL ) {

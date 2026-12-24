@@ -34,7 +34,7 @@
  * packed struct" error messages even when packing is not in force.
  */ 
 #ifndef __SUNPRO_C
-#ifdef _M_IX86
+#if defined( _M_IX86 ) || defined( _M_X64 )
 #include "pushpck1.h"
 #endif
 #endif

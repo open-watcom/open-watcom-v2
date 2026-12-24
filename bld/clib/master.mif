@@ -1,4 +1,5 @@
 proj_name=clib
+rtl_project = 1
 
 .EXTENSIONS: .gas
 

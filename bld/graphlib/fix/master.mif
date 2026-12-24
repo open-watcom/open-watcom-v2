@@ -1,6 +1,7 @@
 tree_depth = 4
 
 proj_name = grlib_fix
+rtl_project = 1
 
 !ifeq host_os qnx
 clibdir = $(clib_dir)/library/qnx.286/ms/clibs.lib

@@ -1040,6 +1040,13 @@ static bool ti_fini( void )
 
     finikeyboard();
     uifinicursor();
+    /*
+     * the screen buffers made by setupscrnbuff
+     */
+    MemFree( UIData->screen.origin );
+    UIData->screen.origin = NULL;
+    MemFree( shadow );
+    shadow = NULL;
     return( false );
 }
 

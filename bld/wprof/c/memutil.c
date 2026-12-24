@@ -287,7 +287,7 @@ void *MemRealloc( void *ptr, size_t new_size )
 /*********************************************/
 {
 #ifdef TRMEM
-    return( doRealloc( ptr, new_size, _TRMEM_WHO( 6 ), TrHdl ) );
+    return( doRealloc( ptr, new_size, _TRMEM_WHO( 6 ) ) );
 #else
     return( doRealloc( ptr, new_size ) );
 #endif

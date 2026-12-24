@@ -643,6 +643,7 @@ void *_trmem_realloc( void *old, NSSTD( size_t ) size, _trmem_who who, _trmem_hd
         if( hdl->flags & _TRMEM_REALLOC_NULL ) {
             trPrt( hdl, MSG_NULL_PTR, "Realloc", who );
         }
+        hdl->alloc_no += 1;
         new_block = hdl->realloc_fn( NULL, size + 1 );
         if( new_block != NULL ) {
             MEMSET( new_block, ALLOC_BYTE, size );
@@ -651,6 +652,7 @@ void *_trmem_realloc( void *old, NSSTD( size_t ) size, _trmem_who who, _trmem_hd
             if( tr != NULL ) {
                 tr->mem = new_block;
                 tr->who = who;
+                tr->when = hdl->alloc_no;
                 setSize( tr, size );
                 addToList( tr, hdl );
             }

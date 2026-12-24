@@ -35,6 +35,8 @@
 #include "trpimp.h"
 #include "trpcomm.h"
 
+#include "clibext.h"
+
 
 typedef trap_retval service_func( void );
 

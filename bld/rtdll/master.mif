@@ -1,4 +1,5 @@
 proj_name = rtdll
+rtl_project = 1
 
 rtdll_autodepends = .AUTODEPEND
 

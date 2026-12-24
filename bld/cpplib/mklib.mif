@@ -1,6 +1,7 @@
 tree_depth = 5
 
 proj_name = cpplib
+rtl_project = 1
 
 x_subdir = xobjs
 

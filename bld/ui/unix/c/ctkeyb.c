@@ -625,6 +625,7 @@ static bool ck_fini( void )
 {
     _savekeyb();
     tcsetpgrp( UIConHandle, SavePGroup );
+    TrieFini();
     return( false );
 }
 
