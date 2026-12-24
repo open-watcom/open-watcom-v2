@@ -999,6 +999,9 @@ char *CppGetTypeidContents(     // CREATE CONTENTS FOR TYPEID STRUCTURE
     char *name;
     unsigned len;
 
+    /* contents are demangled standalone; reset so back-references only
+       refer to names emitted within this mangling, not stale table entries */
+    replicateInit();
     VbufRewind( &mangled_name );
     appendType( type, NULL, TM_NO_INITIAL_MOD );
     len = VbufLen( &mangled_name );
