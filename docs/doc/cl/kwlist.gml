@@ -12,7 +12,8 @@ $_Complex $for        $return   $unsigned
 $const    $goto       $short    $void
 $continue $if         $signed   $volatile
 $default  $_Imaginary $sizeof   $while
-$do
+$do       $_Alignof   $_Generic $_Noreturn
+$_Static_assert $_Thread_local
 .kwoff
 ..tb set
 ..tb

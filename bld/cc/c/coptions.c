@@ -484,6 +484,15 @@ static void AnalyseAnyTargetOptions( OPT_STORAGE *data )
     case OPT_ENUM_cstd_za99:
         CompVars.cstd = STD_C99;
         break;
+    case OPT_ENUM_cstd_za11:
+        CompVars.cstd = STD_C11;
+        break;
+    case OPT_ENUM_cstd_za17:
+        CompVars.cstd = STD_C17;
+        break;
+    case OPT_ENUM_cstd_za23:
+        CompVars.cstd = STD_C23;
+        break;
     case OPT_ENUM_cstd_zastd:
         if( data->zastd_value != STD_NONE )
             CompVars.cstd = data->zastd_value;

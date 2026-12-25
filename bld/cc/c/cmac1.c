@@ -190,6 +190,14 @@ void MacroAddComp( void )
     for( i = MACRO_COMP_FIRST; i <= MACRO_COMP_LAST; i++ ) {
         SpecialMacroAdd( &SpcMacros[i] );
     }
+    /*
+     * C11 feature test macros are only defined for C11 and later
+     */
+    if( CompVars.cstd >= STD_C11 ) {
+        for( i = MACRO_C11_FIRST; i <= MACRO_C11_LAST; i++ ) {
+            SpecialMacroAdd( &SpcMacros[i] );
+        }
+    }
 }
 
 void MacroFini( void )
@@ -392,9 +400,11 @@ TOKEN GetMacroToken( void )
         case T_LSTRING:
             token = T_STRING;
             CompFlags.wide_char_string = true;
+            LitCharSize = 2;
             break;
         case T_STRING:
             CompFlags.wide_char_string = false;
+            LitCharSize = 1;
             break;
         }
         if( !keep_token ) {
@@ -475,20 +485,26 @@ TOKEN SpecialMacro( MEPTR mentry )
         ConstType = TYP_INT;
         return( T_CONSTANT );
     case MACRO_STDC_VERSION:
+        /*
+         * The compiler is not yet a complete C11 implementation
+         * (_Alignas, _Atomic, VLAs, ... are missing), so it reports
+         * C99 for C11 and later modes. The -zastd= option only
+         * enables the C11 language features which are implemented.
+         */
         if( CompVars.cstd < STD_C99 ) {
             WriteBufferString( "199409L" );
             Set64ValU32( Constant64, 199409 );
         } else {
-            WriteBufferString( "199901L" ); /* C99 */
-//            WriteBufferString( "201112L" ); /* C11 */
-//            WriteBufferString( "201710L" ); /* C17 */
-//            WriteBufferString( "202311L" ); /* C23 */
-            Set64ValU32( Constant64, 199901 );  /* C99 */
-//            Set64ValU32( Constant64, 201112 );  /* C11 */
-//            Set64ValU32( Constant64, 201710 );  /* C17 */
-//            Set64ValU32( Constant64, 202311 );  /* C23 */
+            WriteBufferString( "199901L" );
+            Set64ValU32( Constant64, 199901 );
         }
         ConstType = TYP_LONG;
+        return( T_CONSTANT );
+    case MACRO_STDC_NO_ATOMICS:
+    case MACRO_STDC_NO_THREADS:
+        WriteBufferString( "1" );
+        Set64Val1p( Constant64 );
+        ConstType = TYP_INT;
         return( T_CONSTANT );
     case MACRO_FUNCTION:
     case MACRO_FUNC:

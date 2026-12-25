@@ -182,6 +182,7 @@ global int          TagCount;           /* total # of tag entries */
 global int          FieldCount;         /* total # of struct field names */
 global int          EnumCount;          /* total # of enumerated symbols */
 global int          SizeOfCount;        /* # of nested sizeof() expressions  */
+global int          LitCharSize;        /* size of character in string/char literal */
 global int          NestLevel;          /* pre-processing level of #if */
 global int          SkipLevel;          /* pre-processing level of #if to skip to */
 global id_level_stype SymLevel;         /* current lex level (# of nested {) */
@@ -450,8 +451,10 @@ extern void         AdjParmType( SYMPTR sym );
 extern void         Check_Struct_Union_Enum( TYPEPTR );
 extern void         Declarator( SYMPTR sym, type_modifiers mod, TYPEPTR typ, decl_state state );
 extern bool         DeclList( SYM_HANDLE * );
+extern void         StaticAssertDecl( void );
 extern FIELDPTR     FieldDecl( TYPEPTR typ, type_modifiers mod, decl_state state );
 extern TYPEPTR      TypeName( void );
+extern TYPEPTR      TypeNameMod( type_modifiers * );
 
 /* cdecl2.c */
 extern void         InvDecl( void );

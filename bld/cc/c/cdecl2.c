@@ -182,6 +182,10 @@ static SYM_HANDLE FuncDecl( SYMPTR sym, stg_classes stg_class, decl_state *state
     char                *name;
     ENUMPTR             ep;
 
+    if( sym->attribs.declspec == DECLSPEC_THREAD ) {
+        CErr1( ERR_THREAD_LOCAL_NOT_ALLOWED );
+        sym->attribs.declspec = DECLSPEC_NONE;
+    }
     PrevProtoType = NULL;
     /*
      * Warn if assuming 'int' return type - should be an error in strict C99 mode
@@ -465,6 +469,11 @@ static SYM_HANDLE VarDecl( SYMPTR sym, stg_classes stg_class, decl_state *state 
                 case DECLSPEC_THREAD:
                     CErr2p( ERR_MODIFIERS_DISAGREE, sym->name );
                     break;
+                case DECLSPEC_NONE:
+                    if( old_sym.attribs.declspec == DECLSPEC_THREAD ) {
+                        CErr2p( ERR_MODIFIERS_DISAGREE, sym->name );
+                    }
+                    break;
                 case DECLSPEC_DLLEXPORT:
                     if( old_sym.attribs.declspec == DECLSPEC_DLLIMPORT ) {
                         old_sym.attribs.declspec = DECLSPEC_DLLEXPORT;
@@ -620,6 +629,9 @@ static SYM_HANDLE InitDeclarator( SYMPTR sym, decl_info const * const info, decl
      */
     SKIP_TYPEDEFS( typ );
     if( info->stg == SC_TYPEDEF ) {
+        if( info->decl == DECLSPEC_THREAD ) {
+            CErr1( ERR_THREAD_LOCAL_NOT_ALLOWED );
+        }
         if( CompFlags.extensions_enabled ) {
             old_sym_handle = SymLook( sym->u1.hash, sym->name );
             if( old_sym_handle != SYM_NULL ) {
@@ -658,6 +670,66 @@ static SYM_HANDLE InitDeclarator( SYMPTR sym, decl_info const * const info, decl
     return( sym_handle );
 }
 
+static char *LiteralText( STR_HANDLE str_lit )
+/************************************************
+ * get printable text of a string literal; the NUL
+ * bytes of wide literals are stripped
+ */
+{
+    char        *text;
+    target_size i;
+    target_size j;
+
+    text = CMemAlloc( str_lit->length + 1 );
+    j = 0;
+    for( i = 0; i < str_lit->length; ++i ) {
+        if( str_lit->literal[i] != '\0' ) {
+            text[j++] = str_lit->literal[i];
+        }
+    }
+    text[j] = '\0';
+    return( text );
+}
+
+void StaticAssertDecl( void )
+/*****************************
+ * C11 _Static_assert( constant-expression, string-literal ) ;
+ * The string literal is optional in C23.
+ */
+{
+    const_val   cval;
+    char        *msg;
+    STR_HANDLE  str_lit;
+    bool        ok;
+    source_loc  src_loc;
+
+    src_loc = TokenLoc;
+    NextToken();
+    MustRecog( T_LEFT_PAREN );
+    ok = ConstExprAndType( &cval );
+    msg = NULL;
+    if( CurToken == T_COMMA ) {
+        NextToken();
+        if( CurToken == T_STRING ) {
+            str_lit = GetLiteral();
+            msg = LiteralText( str_lit );
+            FreeLiteral( str_lit );
+        } else {
+            CErr3p( ERR_EXPECTING_BUT_FOUND, "string literal", TokenString[CurToken] );
+        }
+    } else if( CompVars.cstd < STD_C23 ) {
+        CErr3p( ERR_EXPECTING_BUT_FOUND, ",", TokenString[CurToken] );
+    }
+    MustRecog( T_RIGHT_PAREN );
+    MustRecog( T_SEMI_COLON );
+    if( ok && U64isZero( cval.value ) ) {
+        SetErrLoc( &src_loc );
+        CErr2p( ERR_STATIC_ASSERT_FAILED, msg != NULL ? msg : "" );
+        InitErrLoc();
+    }
+    CMemFree( msg );
+}
+
 bool DeclList( SYM_HANDLE *sym_head )
 {
     decl_state          state;
@@ -671,6 +743,10 @@ bool DeclList( SYM_HANDLE *sym_head )
     prevsym_handle = SYM_NULL;
     *sym_head = SYM_NULL;
     for( ;; ) {
+        if( CurToken == T__STATIC_ASSERT ) {
+            StaticAssertDecl();
+            continue;
+        }
         for( ;; ) {
             for( ;; ) {
                 while( CurToken == T_SEMI_COLON ) {
@@ -808,6 +884,10 @@ bool LoopDecl( SYM_HANDLE *sym_head )
     *sym_head = SYM_NULL;
     if( CurToken == T_EOF )
         return( false );
+    if( CurToken == T__STATIC_ASSERT ) {
+        StaticAssertDecl();
+        return( true );     /* the semicolon was consumed */
+    }
     FullDeclSpecifier( &info );
     if( info.stg == SC_NONE && info.typ == NULL ) {
         return( false );    /* No declaration-specifiers, get outta here */
@@ -869,12 +949,24 @@ bool LoopDecl( SYM_HANDLE *sym_head )
 
 TYPEPTR TypeName( void )
 {
+    type_modifiers  mod;
+
+    return( TypeNameMod( &mod ) );
+}
+
+TYPEPTR TypeNameMod( type_modifiers *mod )
+/*****************************************
+ * parse a type name and report modifiers
+ * (qualifiers) of the outermost type
+ */
+{
     TYPEPTR     typ;
     decl_info   info;
     SYM_ENTRY   abs_sym;
 
     TypeSpecifier( &info );
     typ = info.typ;
+    *mod = info.mod;
     if( typ != NULL ) {
          memset( &abs_sym, 0, sizeof( SYM_ENTRY ) );
          abs_sym.name = "";
@@ -1518,6 +1610,10 @@ static TYPEPTR *GetProtoType( decl_info *first )
     for( ;; ) {
         SYMPTR           sym; // parm sym
 
+        if( info.decl == DECLSPEC_THREAD ) {
+            CErr1( ERR_THREAD_LOCAL_NOT_ALLOWED );
+            info.decl = DECLSPEC_NONE;
+        }
         stg_class = info.stg;
 //        declspec = info.decl;
         typ = info.typ;
