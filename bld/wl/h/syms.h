@@ -94,6 +94,7 @@ typedef enum {
     SYM_LINK_WEAK_REF   = 9U,    // symbol is a linker-generated weak reference
     SYM_VF_REF          = 10U,   // symbol is a virtual function table reference
     SYM_PURE_REF        = 11U,   // symbol is a pure virt. func. table reference
+    SYM_WEAK_ALIAS      = 12U,   // symbol is a "weak" alias reference.
 
     // Here is all other values except the first four bits of the info field.
 
@@ -177,6 +178,7 @@ typedef enum {
 #define IS_SYM_WEAK_REF(sym)    ((((sym)->info & SYM_TYPE_MASK) == SYM_WEAK_REF) || IS_SYM_LINK_WEAK( sym ) || IS_SYM_VF_REF( sym ))
 #define IS_SYM_LINK_WEAK(sym)   (((sym)->info & SYM_TYPE_MASK) == SYM_LINK_WEAK_REF)
 #define IS_SYM_COMM32(sym)      (((sym)->info & SYM_TYPE_MASK) == SYM_COMMUNAL_32)
+#define IS_SYM_WEAK_ALIAS(sym)  (((sym)->info & SYM_TYPE_MASK) == SYM_WEAK_ALIAS)
 
 #define SET_SYM_TYPE(sym,type)  ((sym)->info = ((sym)->info & ~SYM_TYPE_MASK)|(type))
 
@@ -278,6 +280,8 @@ extern void             ClearSymUnion( symbol * );
 extern void             ClearRefInfo( symbol * );
 extern void             TraceSymList( symbol * );
 extern void             MakeSymAlias( const char *, size_t, const char *, size_t );
+extern void             MakeSymWeakAlias( const char *, size_t, const char *, size_t );
+extern void             RefWeakAliasTarget( symbol * );
 extern symbol           *MakeWeakExtdef( const char *, symbol * );
 extern void             ConvertVFSym( symbol * );
 extern void             WeldSyms( symbol *, symbol * );

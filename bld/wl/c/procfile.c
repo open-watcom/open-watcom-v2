@@ -706,6 +706,11 @@ void ResolveUndefined( void )
               && (sym->info & (SYM_REFERENCED | SYM_LOCAL_REF)) )
               && (sym->info & SYM_IS_ALTDEF) == 0 ) {
                 LibFind( sym->name.u.ptr, (sym->info & SYM_CHECKED) != 0 );
+                /* no definition found, so the substitute is needed */
+                if( IS_SYM_WEAK_ALIAS( sym )
+                  && (sym->info & SYM_DEFINED) == 0 ) {
+                    RefWeakAliasTarget( sym );
+                }
             }
             sym->info |= SYM_CHECKED;
         }

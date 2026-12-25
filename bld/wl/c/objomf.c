@@ -287,7 +287,7 @@ static void ProcAlias( void )
         sym = SymOp( ST_FIND | ST_NOALIAS, alias, aliaslen );
         if( sym == NULL
           || (sym->info & SYM_DEFINED) == 0 ) {
-            MakeSymAlias( alias, aliaslen, (const char *)ObjBuff, targetlen );
+            MakeSymWeakAlias( alias, aliaslen, (const char *)ObjBuff, targetlen );
         }
     }
 }

@@ -294,6 +294,9 @@ void MSImportKeyword( symbol *sym, const length_name *modname, const length_name
     dll_sym_info    *dll;
 
     if( (sym->info & SYM_DEFINED) == 0 ) {
+        if( IS_SYM_WEAK_ALIAS( sym ) ) {
+            ClearSymUnion( sym );
+        }
         sym->info |= SYM_DEFINED | SYM_1_DCE_REF;
         if( LinkFlags & LF_STRIP_CODE ) {
             DefStripImpSym( sym );

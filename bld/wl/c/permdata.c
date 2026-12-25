@@ -333,7 +333,8 @@ static void PrepSymbol( void *_sym, void *info )
         sym->info |= SYM_NAME_XLATED;
     }
     sym->mod = CarveGetIndex( CarveModEntry, sym->mod );
-    if( IS_SYM_ALIAS( sym ) ) {
+    if( IS_SYM_ALIAS( sym )
+      || IS_SYM_WEAK_ALIAS( sym ) ) {
         alias = sym->alias.u.ptr;
         sym->alias.u.offs = (alias != NULL) ? GetString( info, alias ) : 0;
         MemFree( alias );
@@ -736,7 +737,8 @@ static void RebuildSymbol( void *_sym, void *info )
     sym->name.u.ptr = MapString( sym->name.u.offs );
     sym->info &= ~SYM_CLEAR_ON_INC;
     sym->mod = CarveMapIndex( CarveModEntry, sym->mod );
-    if( IS_SYM_ALIAS( sym ) ) {
+    if( IS_SYM_ALIAS( sym )
+      || IS_SYM_WEAK_ALIAS( sym ) ) {
         alias = MapString( sym->alias.u.offs );
         sym->alias.u.ptr = (alias != NULL) ? MemToStringSafe( alias, sym->alias.len ) : NULL;
     } else if( IS_SYM_IMPORTED( sym ) ) {

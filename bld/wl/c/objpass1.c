@@ -1050,7 +1050,8 @@ void DefineLazyExtdef( symbol *sym, symbol *defsym, bool isweak )
 
     if( (sym->info & (SYM_DEFINED | SYM_EXPORTED)) == 0
       && !IS_SYM_IMPORTED( sym )
-      && !IS_SYM_COMMUNAL( sym ) ) {
+      && !IS_SYM_COMMUNAL( sym )
+      && !IS_SYM_WEAK_ALIAS( sym ) ) {
         if( IS_SYM_A_REF( sym )
           && !IS_SYM_LINK_WEAK( sym ) ) {
             if( IS_SYM_VF_REF( sym ) ) {
@@ -1173,7 +1174,8 @@ void DefineVFTableRecord( symbol *sym, symbol *defsym, bool ispure,
             DataRef( defsym );
         }
     } else if( !IS_SYM_IMPORTED( sym )
-      && !IS_SYM_COMMUNAL( sym ) ) {
+      && !IS_SYM_COMMUNAL( sym )
+      && !IS_SYM_WEAK_ALIAS( sym ) ) {
         if( IS_SYM_VF_REF( sym ) ) {
             if( IS_SYM_PURE_REF( sym ) ^ ispure ) {
                 LnkMsg( WRN+LOC_REC+MSG_VF_PURE_MISMATCH, "S", sym );
@@ -1307,6 +1309,9 @@ void HandleImport( const length_name *intname, const length_name *modname,
 
     sym = SymOp( ST_CREATE, intname->name, intname->len );
     if( (sym->info & SYM_DEFINED) == 0 ) {
+        if( IS_SYM_WEAK_ALIAS( sym ) ) {
+            ClearSymUnion( sym );
+        }
         if( CurrMod != NULL ) {
             Ring2Append( &CurrMod->publist, sym );
             sym->mod = CurrMod;

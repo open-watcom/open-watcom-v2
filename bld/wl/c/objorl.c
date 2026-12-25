@@ -672,7 +672,7 @@ static orl_return ProcSymbol( orl_symbol_handle symhdl )
                 name = ORLSymbolGetName( assocsymhdl );
                 namelen = strlen(name);
                 if( binding == ORL_SYM_BINDING_ALIAS ) {
-                    MakeSymAlias( sym->name.u.ptr, strlen( sym->name.u.ptr ), name, namelen );
+                    MakeSymWeakAlias( sym->name.u.ptr, strlen( sym->name.u.ptr ), name, namelen );
                 } else {
                     assocsym = SymOp( ST_CREATE_REFERENCE, name, namelen );
                     DefineLazyExtdef( sym, assocsym, isweak );
