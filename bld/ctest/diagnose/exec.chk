@@ -331,3 +331,9 @@ source\diag0103.c(6): Error! E1163: Invalid octal constant
 source\diag0103.c(7): Error! E1163: Invalid octal constant
 source\diag0104.c(3): Error! E1208: Invalid binary constant
 source\diag0104.c(4): Error! E1208: Invalid binary constant
+source\diag0105.c(7): Error! E1011: Symbol 'undef_1' has not been declared
+source\diag0105.c(10): Error! E1011: Symbol 'undef_2' has not been declared
+source\diag0105.c(21): Error! E1011: Symbol 'undef_3' has not been declared
+source\diag0105.c(24): Error! E1011: Symbol 'undef_4' has not been declared
+source\diag0105.c(31): Error! E1011: Symbol 'undef_5' has not been declared
+source\diag0105.c(40): Error! E1011: Symbol 'undef_6' has not been declared

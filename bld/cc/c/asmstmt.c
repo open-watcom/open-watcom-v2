@@ -36,6 +36,18 @@
 
 #define MAX_ASM_LINE_LEN 511
 
+static void NextAsmToken( void )
+/*******************************
+ * the end of line returned as T_NULL is already counted by the scanner,
+ * but it is still in CurrChar, step over it here otherwise NextToken()
+ * scans it and counts it again
+ */
+{
+    if( CurToken == T_NULL )
+        CheckControl();
+    NextToken();
+}
+
 static bool EndOfAsmStmt( void )
 /******************************/
 {
@@ -131,7 +143,7 @@ void AsmStmt( void )
                 break;
             if( CurToken == T_EOF )
                 break;
-            NextToken();
+            NextAsmToken();
         }
         skip_token = T_RIGHT_BRACE;
     } else {
@@ -152,6 +164,6 @@ void AsmStmt( void )
     }
     AsmSysFini();
     if( CurToken == skip_token ) {
-        NextToken();
+        NextAsmToken();
     }
 }

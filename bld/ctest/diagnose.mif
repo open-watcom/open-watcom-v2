@@ -39,6 +39,7 @@ diags_0099_defn = &
     diag0102$(err_sin) &
     diag0103$(err_sin) &
     diag0104$(err_sin) &
+    diag0105$(err_sin) &
 
 
 err_sin = .err
