@@ -121,7 +121,7 @@ static bool getOMFCommentRecord( omf_info *info )
         if( fread( &cmt, 1, sizeof( cmt ), fp ) != sizeof( cmt ) ) {
             break;
         }
-        if( cmt.type != CMT_DEPENDENCY ) {
+        if( cmt.class != CMT_DEPENDENCY ) {
             fseek( fp, header.length - sizeof( cmt ), SEEK_CUR );
             continue;
         }
