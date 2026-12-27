@@ -74,6 +74,7 @@ static DATA_QUAD_LIST   *DataQuadSegs[DATA_QUAD_SEG_MAX]; /* segments for data q
 static DATA_QUAD_LIST   *CurDataQuad;
 static int              DataQuadSegIndex;
 static int              DataQuadIndex;
+static bool             UnreadName;     /* a field name waits for DesignatedInit */
 
 static DATA_QUAD_LIST   *NewDataQuad( void );
 static bool             CharArray( TYPEPTR typ );
@@ -102,6 +103,7 @@ void InitDataQuads( void )
     CurDataQuad->prev = NULL;
     CurDataQuad->next = NULL;
     CurDataQuad->size = 0;
+    UnreadName = false;
 }
 
 void FreeDataQuads( void )
@@ -697,6 +699,31 @@ static void InitBitField( FIELDPTR field )
 }
 
 
+static FIELDPTR FindUnnamedMember( TYPEPTR typ, const char *name )
+/*****************************************************************
+ * Find the unnamed struct or union member that holds the field "name"
+ */
+{
+    FIELDPTR        field;
+    TYPEPTR         ftyp;
+    target_size     offs;
+
+    for( field = typ->u.tag->u.field_list; field != NULL; field = field->next_field ) {
+        ftyp = field->field_type;
+        SKIP_TYPEDEFS( ftyp );
+        if( field->name[0] == '\0'
+          && ( ftyp->decl_type == TYP_STRUCT
+          || ftyp->decl_type == TYP_UNION ) ) {
+            offs = 0;
+            if( SearchFields( &ftyp, &offs, name ) != NULL ) {
+                break;
+            }
+        }
+    }
+    return( field );
+}
+
+
 static void *DesignatedInit( TYPEPTR typ, TYPEPTR ctyp, void *field )
 /********************************************************************
  * Detects a C99 designated initializer
@@ -708,6 +735,7 @@ static void *DesignatedInit( TYPEPTR typ, TYPEPTR ctyp, void *field )
  */
 {
     TREEPTR         tree;
+    TYPEPTR         ftyp;
     target_size     offs;
     static bool     new_field = true;
 
@@ -717,7 +745,8 @@ static void *DesignatedInit( TYPEPTR typ, TYPEPTR ctyp, void *field )
     }
 
     if( CurToken != T_LEFT_BRACKET
-      && CurToken != T_DOT ) {
+      && CurToken != T_DOT
+      && !UnreadName ) {
         new_field = true;
         return( field );
     }
@@ -729,6 +758,7 @@ static void *DesignatedInit( TYPEPTR typ, TYPEPTR ctyp, void *field )
         return( NULL );
 
     new_field = false;
+    UnreadName = false;
     if( typ->decl_type == TYP_ARRAY ) {
         if( CurToken != T_LEFT_BRACKET )
             return( NULL );
@@ -743,16 +773,26 @@ static void *DesignatedInit( TYPEPTR typ, TYPEPTR ctyp, void *field )
         FreeExprTree( tree );
         MustRecog( T_RIGHT_BRACKET );
     } else {
-        if( CurToken != T_DOT )
+        if( CurToken == T_LEFT_BRACKET )
             return( NULL );
-        NextToken();
+        if( CurToken == T_DOT )
+            NextToken();
         if( CurToken != T_ID ) {
             CErr1( ERR_EXPECTING_ID );
         }
         offs = 0;
-        field = SearchFields( &typ, &offs, Buffer );
+        ftyp = typ;
+        field = SearchFields( &ftyp, &offs, Buffer );
         if( field == NULL ) {
             CErr3p( ERR_NAME_NOT_FOUND_IN_STRUCT, Buffer, typ->u.tag->name );
+        } else if( ftyp != typ
+          && CompFlags.initializing_data ) {
+            /*
+             * field->offset counts from the start of the unnamed member,
+             * so initialize that member and look the name up again there
+             */
+            UnreadName = true;
+            return( FindUnnamedMember( typ, Buffer ) );
         }
         NextToken();
     }
@@ -765,9 +805,10 @@ static void *DesignatedInit( TYPEPTR typ, TYPEPTR ctyp, void *field )
     return( field );
 }
 
-static bool DesignatedInSubAggregate( DATA_TYPE decl_type )
+static bool DesignatedInSubAggregate( TYPEPTR typ )
 {
-    switch( decl_type ) {
+    SKIP_TYPEDEFS( typ );
+    switch( typ->decl_type ) {
     case TYP_ARRAY:
     case TYP_STRUCT:
     case TYP_UNION:
@@ -828,7 +869,7 @@ static void InitArray( TYPEPTR typ, TYPEPTR ctyp )
             break;
         if( CurToken == T_RIGHT_BRACE )
             break;
-        if( DesignatedInSubAggregate( typ->object->decl_type ) )
+        if( DesignatedInSubAggregate( typ->object ) )
             continue;
         if( n < array_size
           || typ == ctyp
@@ -895,7 +936,7 @@ static void InitStructUnion( TYPEPTR typ, TYPEPTR ctyp, FIELDPTR field )
             break;
         if( CurToken == T_RIGHT_BRACE )
             break;
-        if( DesignatedInSubAggregate( ftyp->decl_type ) )
+        if( DesignatedInSubAggregate( ftyp ) )
             continue;
         if( field != NULL
           || typ == ctyp ) {
