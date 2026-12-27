@@ -468,7 +468,7 @@ static size_t SemOS2DumpPresParams( char *ptr, PresParamListOS2 *list )
              * initialized to -1; the preceding name is converted to a
              * string atom when the dialog template is loaded.
              */
-            MPUT_32_UN( ptr, -1 );
+            MPUT_32_UN( ptr, (uint_32)-1 );
             ptr    += 4;
             bytes  += len + 12;
         } else {
