@@ -58,15 +58,9 @@ typedef int32_t         pid_t;
 #include <sys/cdefs.h>
 #include <machine/endian.h>
 
-#ifdef  _BSD_SIZE_T_
-typedef _BSD_SIZE_T_    size_t;
-#undef  _BSD_SIZE_T_
-#endif
+:include size_t.sp
 
-#ifdef  _BSD_SSIZE_T_
-typedef _BSD_SSIZE_T_   ssize_t;
-#undef  _BSD_SSIZE_T_
-#endif
+:include ssize_t.sp
 
 #ifndef _POSIX_SOURCE
 
