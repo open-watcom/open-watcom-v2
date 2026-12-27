@@ -32,7 +32,7 @@
 
 
 typedef enum TOKEN {
-    #define pick(token,string,class,prec) token,
+    #define pick(token,string,prec) token,
     #include "_ctokens.h"
     #undef pick
     T_LAST_TOKEN

@@ -30,9 +30,19 @@
 ****************************************************************************/
 
 
-/* NB: This code must correspond to kwhash.h! */
+/*
+ * Perfect hash generator using the "hash and displace" method.
+ *
+ * Keywords are split into buckets by the first hash. Starting with the largest
+ * bucket, a displacement is searched for each one which moves all its keywords
+ * into free slots. Only the displacements are stored.
+ *
+ * The hash uses only 16-bit additions, shifts and table lookups, so it is cheap
+ * on the 8086 too.
+ *
+ * NB: This code must correspond to kwhash.h!
+ */
 
-#include <assert.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -41,134 +51,74 @@
 #include <stdarg.h>
 #include "bool.h"
 
-typedef enum {
-    LETTER_0 = 1,
-    LETTER_1,
-    LETTER_2,
-    LETTER_3,
-    LETTER_4,
-    LETTER_5,
-    LETTER_6,
-    LETTER_7,
-    LETTER_8,
-    LETTER_9,
-    LETTER_a,
-    LETTER_b,
-    LETTER_c,
-    LETTER_d,
-    LETTER_e,
-    LETTER_f,
-    LETTER_g,
-    LETTER_h,
-    LETTER_i,
-    LETTER_j,
-    LETTER_k,
-    LETTER_l,
-    LETTER_m,
-    LETTER_n,
-    LETTER_o,
-    LETTER_p,
-    LETTER_q,
-    LETTER_r,
-    LETTER_s,
-    LETTER_t,
-    LETTER_u,
-    LETTER_v,
-    LETTER_w,
-    LETTER_x,
-    LETTER_y,
-    LETTER_z,
-    LETTER_A,
-    LETTER_B,
-    LETTER_C,
-    LETTER_D,
-    LETTER_E,
-    LETTER_F,
-    LETTER_G,
-    LETTER_H,
-    LETTER_I,
-    LETTER_J,
-    LETTER_K,
-    LETTER_L,
-    LETTER_M,
-    LETTER_N,
-    LETTER_O,
-    LETTER_P,
-    LETTER_Q,
-    LETTER_R,
-    LETTER_S,
-    LETTER_T,
-    LETTER_U,
-    LETTER_V,
-    LETTER_W,
-    LETTER_X,
-    LETTER_Y,
-    LETTER_Z,
-    LETTER_NULLCHAR,
-    LETTER_DOLLAR,
-    LETTER_BACK_QUOTE,
-    LETTER__,
-    LETTER_UNKNOWN,
 
-    LETTER_MIN = LETTER_0,
-    LETTER_MAX = LETTER_UNKNOWN,
-} letter_t;
-typedef unsigned keyword_t;
-
-#define CHAR_UNKNOWN    '#'
-#define NULL_KEYWORD    0
-
-#define MAX_KEYWORDS    200
+#define MAX_KEYWORDS    2000
 #define MAX_HASHSIZE    (2*MAX_KEYWORDS)
-#define MAX_WEIGHTS     256
-#define BAD_THRESHOLD   5
+#define MAX_BUCKETS     4096
+#define MAX_LINE        256
+#define MAX_TRIES       20000
 
-char *tokens[MAX_KEYWORDS + 1];
-char *token_class[MAX_KEYWORDS + 1];
-unsigned position[MAX_KEYWORDS + 1];
-letter_t first[MAX_KEYWORDS + 1];
-letter_t last[MAX_KEYWORDS + 1];
-unsigned len[MAX_KEYWORDS + 1];
-unsigned init_hash[MAX_KEYWORDS + 1];
-unsigned done[MAX_KEYWORDS + 1];
-unsigned hash[MAX_KEYWORDS + 1];
-unsigned ordered[MAX_KEYWORDS + 1];
-unsigned collisions[MAX_KEYWORDS + 1];
+#define SEPARATORS      " \t\r\n"
 
-keyword_t used[MAX_HASHSIZE];
-keyword_t partial[MAX_HASHSIZE];
+typedef unsigned keyword_type;
 
-unsigned freq[LETTER_MAX + 1];
-unsigned weights[LETTER_MAX + 1];
-letter_t next[LETTER_MAX + 1];
-letter_t prev[LETTER_MAX + 1];
+typedef struct {
+    char        *name;          /* column 1 */
+    char        *rest;          /* columns 2 and up, as written in the file */
+    unsigned    len;            /* length of name */
+} token_type;
 
-bool    available[MAX_WEIGHTS + 1];
+typedef enum {
+    POS_FRONT,          /* name[index] */
+    POS_BACK,           /* name[len - 1 - index] */
+    POS_HALF,           /* name[(len >> 1) - index] */
+    POS_QUARTER         /* name[len >> 2] */
+} pos_type;
 
-letter_t most_used_character;
-unsigned num_keywords;
-unsigned hashsize;
-unsigned hashmask;
-unsigned first_scale;
-unsigned last_scale;
-unsigned min_len;
-unsigned max_len;
-unsigned extra;
-unsigned len_mask;
+static token_type       tokens[MAX_KEYWORDS + 1];
+static unsigned         num_args;                   /* additional ones, of the first line */
+static const char       *wrong_args;                /* first word which differs */
 
-struct {
+static struct {
+    pos_type    type;
+    unsigned    index;
+}                       chars[64];
+static unsigned         num_chars;
+static unsigned         bkt[MAX_KEYWORDS + 1];
+static unsigned         base[MAX_KEYWORDS + 1];
+static unsigned char    weights[UCHAR_MAX + 1];
+static keyword_type     ordered[MAX_HASHSIZE];     /* slot -> keyword, 0 = empty */
+static unsigned         disp[MAX_BUCKETS];
+
+static struct {
+    keyword_type    head;       /* first keyword of the bucket */
+    unsigned        count;
+    unsigned        index;
+}                       bucket[MAX_BUCKETS];
+static keyword_type     chain[MAX_KEYWORDS + 1];
+
+static unsigned         num_keywords;
+static unsigned         hashsize;
+static unsigned         num_buckets;
+static unsigned         bucket_bits;
+static unsigned         size_mask;
+static unsigned         min_len;
+static unsigned         max_len;
+static unsigned         extra;
+static unsigned long    len_mask;
+
+static struct {
     boolbit     quiet       : 1;    /* no console output req'd */
     boolbit     imperfect   : 1;    /* non-minimal perfect hash function allowed */
-    boolbit     mask_hash   : 1;    /* use mod 2^n */
-    boolbit     tiny_output : 1;    /* output .gh file for small lists */
+    boolbit     mask_hash   : 1;    /* use 2^n table size */
     boolbit     align       : 1;    /* output strings length mod 4 */
+    boolbit     tiny        : 1;    /* simple hash for a short list */
 } flags;
 
-FILE *outfile;
-
-char *pick_extension = NULL;
-char *filename_suffix = NULL;
-char filename_buffer[12];
+static FILE     *outfile;
+static char     *pick_extension = NULL;
+static char     *filename_suffix = NULL;
+static char     filename_buffer[12];
 
 void error( char *msg )
 /*********************/
@@ -197,174 +147,119 @@ void output( char *msg, ... )
     va_end( args );
 }
 
-letter_t make_letter( char c )
-/****************************/
+static int cmptok( const void *_v1, const void *_v2 )
 {
-    if( c == '\0' ) {
-        return( LETTER_NULLCHAR );
-    }
-    if( c == '$' ) {
-        return( LETTER_DOLLAR );
-    }
-    if( c == '`' ) {
-        return( LETTER_BACK_QUOTE );
-    }
-    if( c == '_' ) {
-        return( LETTER__ );
-    }
-    if( isdigit( (unsigned char)c ) ) {
-        return( ( c - '0' ) + LETTER_0 );
-    }
-    if( c >= 'a' && c <= 'i' ) {
-        return( ( c - 'a' ) + LETTER_a );
-    }
-    if( c >= 'j' && c <= 'r' ) {
-        return( ( c - 'j' ) + LETTER_j );
-    }
-    if( c >= 's' && c <= 'z' ) {
-        return( ( c - 's' ) + LETTER_s );
-    }
-    if( c >= 'A' && c <= 'I' ) {
-        return( ( c - 'A' ) + LETTER_A );
-    }
-    if( c >= 'J' && c <= 'R' ) {
-        return( ( c - 'J' ) + LETTER_J );
-    }
-    if( c >= 'S' && c <= 'Z' ) {
-        return( ( c - 'S' ) + LETTER_S );
-    }
-    return( LETTER_UNKNOWN );
+    const token_type    *v1 = _v1;
+    const token_type    *v2 = _v2;
+
+    return( strcmp( v1->name, v2->name ) );
 }
 
-char make_char( letter_t i )
-/**************************/
+static void sort_tokens( void )
+/******************************
+ * sort keywords by name, so the output doesn't depend on the input order
+ */
 {
-    if( i == LETTER_NULLCHAR ) {
-        return( '\0' );
+    keyword_type    i;
+
+    qsort( &tokens[1], num_keywords, sizeof( tokens[0] ), cmptok );
+    for( i = 2; i <= num_keywords; ++i ) {
+        if( strcmp( tokens[i - 1].name, tokens[i].name ) == 0 ) {
+            fprintf( stderr, "duplicate keyword '%s'\n", tokens[i].name );
+            exit( EXIT_FAILURE );
+        }
     }
-    if( i == LETTER__ ) {
-        return( '_' );
-    }
-    if( i == LETTER_DOLLAR ) {
-        return( '$' );
-    }
-    if( i == LETTER_BACK_QUOTE ) {
-        return( '`' );
-    }
-    if( i >= LETTER_0 && i <= LETTER_9 ) {
-        return( (char)( i - LETTER_0 ) + '0' );
-    }
-    if( i >= LETTER_a && i <= LETTER_i ) {
-        return( (char)( i - LETTER_a ) + 'a' );
-    }
-    if( i >= LETTER_j && i <= LETTER_r ) {
-        return( (char)( i - LETTER_j ) + 'j' );
-    }
-    if( i >= LETTER_s && i <= LETTER_z ) {
-        return( (char)( i - LETTER_s ) + 's' );
-    }
-    if( i >= LETTER_A && i <= LETTER_I ) {
-        return( (char)( i - LETTER_A ) + 'A' );
-    }
-    if( i >= LETTER_J && i <= LETTER_R ) {
-        return( (char)( i - LETTER_J ) + 'J' );
-    }
-    if( i >= LETTER_S && i <= LETTER_Z ) {
-        return( (char)( i - LETTER_S ) + 'S' );
-    }
-    return( CHAR_UNKNOWN );
 }
 
-char *make_define( letter_t i )
-/*****************************/
+static const char *arg_end( const char *p )
+/******************************************
+ * find the comma which ends an argument of a macro, commas inside of
+ * parentheses or literals don't count
+ */
 {
-    static char define_string[2];
-    char c;
+    int         depth;
+    char        quote;
 
-    if( i == LETTER_NULLCHAR ) {
-        return( "00h" );
+    depth = 0;
+    quote = '\0';
+    for( ; *p != '\0'; ++p ) {
+        if( quote != '\0' ) {
+            if( *p == '\\' && p[1] != '\0' ) {
+                ++p;
+            } else if( *p == quote ) {
+                quote = '\0';
+            }
+        } else if( *p == '"' || *p == '\'' ) {
+            quote = *p;
+        } else if( *p == '(' || *p == '[' || *p == '{' ) {
+            ++depth;
+        } else if( *p == ')' || *p == ']' || *p == '}' ) {
+            --depth;
+        } else if( *p == ',' && depth == 0 ) {
+            break;
+        }
     }
-    if( i == LETTER_DOLLAR ) {
-        return( "DOLLAR" );
-    }
-    if( i == LETTER_BACK_QUOTE ) {
-        return( "BACK_QUOTE" );
-    }
-    if( (c = make_char( i )) == CHAR_UNKNOWN )
-        return( "UNKNOWN" );
-    define_string[0] = c;
-    define_string[1] = '\0';
-    return( define_string );
+    return( p );
 }
 
-int cmptok( const void *_v1, const void *_v2 )
-/****************************************************/
+static unsigned count_args( const char *p )
 {
-    const keyword_t *v1 = _v1;
-    const keyword_t *v2 = _v2;
+    unsigned    count;
 
-    return( strcmp( tokens[*v1], tokens[*v2] ) );
+    if( *p == '\0' )
+        return( 0 );
+    for( count = 1; *(p = arg_end( p )) != '\0'; ++p ) {
+        ++count;
+    }
+    return( count );
 }
 
-void swap( char **v1, char **v2 )
-/*******************************/
+static void init_tokens( char **input_file )
 {
-    char *tmp;
+    char            *check;
+    keyword_type    size;
+    unsigned        key_len;
+    FILE            *fp;
+    char            *keyword;
+    char            *p;
+    unsigned        columns;
+    char            line[MAX_LINE];
+    char            *rest;
+    char            *end;
 
-    tmp = *v1;
-    *v1 = *v2;
-    *v2 = tmp;
-}
-
-void init_tokens( char **input_file )
-/***********************************/
-{
-    int c;
-    char *check;
-    keyword_t i,j,k;
-    keyword_t size;
-    unsigned col;
-    unsigned key_len;
-    unsigned tok_len;
-    FILE *fp;
-    char keyword[80];
-    char class[80];
-
-    tokens[0] = "";
     min_len = 80;
     max_len = 0;
     size = 1;
     for( ; *input_file != NULL; ++input_file ) {
         check = *input_file;
-        if( check[0] == '/' || check[0] == '-' ) {
-            if( tolower( (unsigned char)check[1] ) == 'q' && check[2] == '\0' ) {
+        if( (check[0] == '/' || check[0] == '-')
+          && check[1] != '\0'
+          && check[2] == '\0' ) {
+            switch( tolower( (unsigned char)check[1] ) ) {
+            case 'q':
                 flags.quiet = true;
                 continue;
-            }
-            if( tolower( (unsigned char)check[1] ) == 'e' && check[2] == '\0' ) {
-                ++input_file;
-                pick_extension = strdup( *input_file );
-                continue;
-            }
-            if( tolower( (unsigned char)check[1] ) == 'i' && check[2] == '\0' ) {
+            case 'i':
                 flags.imperfect = true;
                 continue;
-            }
-            if( tolower( (unsigned char)check[1] ) == 'm' && check[2] == '\0' ) {
+            case 'm':
                 flags.mask_hash = true;
                 continue;
-            }
-            if( tolower( (unsigned char)check[1] ) == 's' && check[2] == '\0' ) {
-                ++input_file;
-                filename_suffix = strdup( *input_file );
+            case 't':
+                flags.tiny = true;
                 continue;
-            }
-            if( tolower( (unsigned char)check[1] ) == 't' && check[2] == '\0' ) {
-                flags.tiny_output = true;
-                continue;
-            }
-            if( tolower( (unsigned char)check[1] ) == 'a' && check[2] == '\0' ) {
+            case 'a':
                 flags.align = true;
+                continue;
+            case 'e':
+            case 's':
+                if( input_file[1] == NULL )
+                    fatal( "missing option argument" );
+                if( tolower( (unsigned char)check[1] ) == 'e' ) {
+                    pick_extension = *++input_file;
+                } else {
+                    filename_suffix = *++input_file;
+                }
                 continue;
             }
         }
@@ -372,44 +267,59 @@ void init_tokens( char **input_file )
         if( fp == NULL ) {
             fatal( "cannot open keyword file" );
         }
-        for(;;) {
-            c = fgetc( fp );
-            if( c == '#' ) {
-                for(;;) {
-                    c = fgetc( fp );
-                    if( ( c == EOF ) || ( c == '\n' ) ) {
-                        break;
-                    }
-                }
-                continue;
+        while( fgets( line, sizeof( line ), fp ) != NULL ) {
+            if( strchr( line, '\n' ) == NULL
+              && !feof( fp ) ) {
+                fatal( "line is too long" );
             }
-            ungetc( c, fp );
-            if( fscanf( fp, "%s %s\n", keyword, class ) != 2 )
-                break;
+            if( line[0] == '#' )
+                continue;
+            keyword = line + strspn( line, SEPARATORS );
+            if( *keyword == '\0' )
+                continue;
+            p = keyword + strcspn( keyword, SEPARATORS );
+            if( *p != '\0' )
+                *p++ = '\0';
+            key_len = (unsigned)strlen( keyword );
+            /*
+             * the rest of the line is kept as it is, without a comment
+             * and trailing white space
+             */
+            rest = p + strspn( p, SEPARATORS );
+            columns = 1;
+            end = rest;
+            for( p = rest; *p != '\0' && *p != '#'; p += strspn( p, SEPARATORS ) ) {
+                p += strcspn( p, SEPARATORS );
+                end = p;
+                ++columns;
+            }
+            *end = '\0';
             if( size > MAX_KEYWORDS ) {
                 fatal( "too many keywords" );
             }
-            key_len = (unsigned)strlen( keyword );
             if( min_len > key_len ) {
                 min_len = key_len;
             }
             if( max_len < key_len ) {
                 max_len = key_len;
             }
-            if( key_len >= ( CHAR_BIT * sizeof( len_mask ) ) ) {
+            if( key_len >= 32 ) {
                 fatal( "keyword is too long" );
             }
-            len_mask |= ( 1L << key_len );
-            position[size] = size;
-            tokens[size] = strdup( keyword );
-            if( strcmp( class, "TC_A?" ) == 0 ) {
-                sprintf( class, "TC_A%u", 3 - ( key_len & 0x03 ) );
+            len_mask |= ( 1UL << key_len );
+            tokens[size].name = strdup( keyword );
+            tokens[size].rest = strdup( rest );
+            tokens[size].len = key_len;
+            if( size == 1 ) {
+                num_args = count_args( rest );
+            } else if( wrong_args == NULL
+              && count_args( rest ) != num_args ) {
+                wrong_args = tokens[size].name;
             }
-            token_class[size] = strdup( class );
             ++size;
         }
-        if( !feof( fp ) ) {
-            fatal( "invalid token file" );
+        if( ferror( fp ) ) {
+            fatal( "cannot read keyword file" );
         }
         fclose( fp );
     }
@@ -417,455 +327,271 @@ void init_tokens( char **input_file )
     if( num_keywords == 0 ) {
         fatal( "no keywords" );
     }
-    qsort( &position[1], num_keywords, sizeof( int ), cmptok );
-    for( i = 1; i < num_keywords; ++i ) {
-        for( j = i; j < num_keywords; ++j ) {
-            if( position[j] == i ) {
-                break;
-            }
-        }
-        k = position[i];
-        swap( &tokens[k], &tokens[i] );
-        swap( &token_class[k], &token_class[i] );
-        position[j] = k;
-    }
-    col = 1;
-    for( i = 1; i <= num_keywords; ++i ) {
-        tok_len = (unsigned)strlen( tokens[i] );
-        col += tok_len + 1;
-        if( col > 79 ) {
-            output( "\n" );
-            col = tok_len + 2;
-        }
-        output( "%s ", tokens[i] );
-    }
-    output( "\n%u keywords min_len=%u max_len=%u\n", num_keywords, min_len, max_len );
+    sort_tokens();
+    output( "%u keywords min_len=%u max_len=%u\n", num_keywords, min_len, max_len );
 }
 
-void init_arrays( unsigned first_index, unsigned last_index )
-/***********************************************************/
+static unsigned char get_char( keyword_type i, unsigned c )
+/**********************************************************
+ * must correspond to KW_xxx macros in kwhash.h
+ */
 {
-    keyword_t i;
-    letter_t c;
+    unsigned    idx = chars[c].index;
 
-    for( c = LETTER_MIN; c <= LETTER_MAX; ++c ) {
-        freq[c] = 0;
+    switch( chars[c].type ) {
+    case POS_HALF:
+        idx = ( tokens[i].len >> 1 ) - idx;
+        break;
+    case POS_QUARTER:
+        idx = tokens[i].len >> 2;
+        break;
+    default:
+        if( idx >= tokens[i].len )
+            idx = tokens[i].len - 1;
+        if( chars[c].type == POS_BACK )
+            idx = tokens[i].len - 1 - idx;
+        break;
     }
-    for( i = 1; i <= num_keywords; ++i ) {
-        done[i] = 0;
-        len[i] = (unsigned)strlen( tokens[i] );
-        if( flags.tiny_output ) {
-            first[i] = make_letter( tokens[i][first_index] );
-            last[i] = make_letter( tokens[i][len[i] - ( last_index + 1 )] );
-            // these improve the hash function
-            //init_hash[i] = len[i] + tokens[i][min_len];
-            //init_hash[i] = len[i] + tokens[i][len[i] >> 1];
-            init_hash[i] = len[i];
-        } else {
-            if( len[i] > first_index ) {
-                first[i] = make_letter( tokens[i][first_index] );
-            } else {
-                first[i] = make_letter( tokens[i][len[i] - 1] );
-            }
-            if( len[i] > last_index ) {
-                last[i] = make_letter( tokens[i][len[i] - last_index - 1] );
-            } else {
-                last[i] = make_letter( tokens[i][0] );
-            }
-            // these improve the hash function
-            init_hash[i] = len[i] + (unsigned char)tokens[i][min_len];
-            //init_hash[i] = len[i] + (unsigned)tokens[i][len[i] >> 1];
-            //init_hash[i] = len[i];
-        }
-        hash[i] = init_hash[i];
-        ++freq[first[i]];
-        ++freq[last[i]];
-    }
-    for( i = 1; i <= num_keywords; ++i ) {
-        ordered[i] = 0;
-    }
-    for( i = 0; i < hashsize; ++i ) {
-        used[i] = NULL_KEYWORD;
-    }
-    // weight 0 is never used so it can be used in weights[] to see
-    // what letters have weights
-    for( i = 1; i <= MAX_WEIGHTS; ++i ) {
-        available[i] = true;
-    }
+    return( (unsigned char)tokens[i].name[idx] );
 }
 
-void sort_frequency( void )
-/*************************/
+static unsigned count_distinct( void )
 {
-    letter_t previous;
-    letter_t after_c;
-    letter_t c;
-    char prt_c;
-    bool change;
+    keyword_type    i;
+    keyword_type    j;
+    unsigned        c;
+    unsigned        count;
 
-    /* find the alphabetic character that occurs the most in the keywords */
-    most_used_character = LETTER_MIN;
-    for( c = LETTER_MIN; c <= LETTER_MAX; ++c ) {
-        if( c == LETTER__ )
-            continue;
-        if( freq[c] > freq[most_used_character] ) {
-            most_used_character = c;
-        }
-    }
-    /* make the next[] links into a ring */
-    for( c = LETTER_MIN; c < LETTER_MAX; ++c ) {
-        next[c] = c + 1;
-    }
-    next[LETTER_MAX] = LETTER_MIN;
-    /* sort the list of characters in descending order of frequency */
-    do {
-        change = false;
-        c = most_used_character;
-        for(;;) {
-            previous = c;
-            c = next[previous];
-            after_c = next[c];
-            if( after_c == most_used_character )
-                break;
-            if( freq[c] < freq[after_c] ) {
-                /* exchange 'c' and 'after_c' */
-                next[c] = next[after_c];
-                next[after_c] = c;
-                next[previous] = after_c;
-                change = true;
-            }
-        }
-    } while( change );
-    /* sort lists of equal frequency characters in ascending order */
-    do {
-        change = false;
-        c = most_used_character;
-        for(;;) {
-            previous = c;
-            c = next[previous];
-            after_c = next[c];
-            if( after_c == most_used_character )
-                break;
-            if( freq[c] == freq[after_c] ) {
-                if( c > after_c ) {
-                    /* exchange 'c' and 'after_c' */
-                    next[c] = next[after_c];
-                    next[after_c] = c;
-                    next[previous] = after_c;
-                    change = true;
+    count = 0;
+    for( i = 1; i <= num_keywords; ++i ) {
+        for( j = 1; j < i; ++j ) {
+            if( tokens[i].len != tokens[j].len )
+                continue;
+            for( c = 0; c < num_chars; ++c ) {
+                if( get_char( i, c ) != get_char( j, c ) ) {
+                    break;
                 }
             }
-        }
-    } while( change );
-    output( "frequency ordering of characters: " );
-    /* update the prev pointers to reflect the new ordering */
-    c = most_used_character;
-    do {
-        if( freq[c] != 0 ) {
-            prt_c = make_char( c );
-            if( isprint( (unsigned char)prt_c ) ) {
-                output( "%c", prt_c );
-            } else {
-                output( "\\x%02x", prt_c );
+            if( c == num_chars ) {
+                break;
             }
         }
-        after_c = next[c];
-        prev[after_c] = c;
-        c = after_c;
-    } while( c != most_used_character );
-    output( "\n" );
-}
-
-unsigned do_hash( unsigned x )
-{
-    x &= hashmask-1;
-    if( x >= hashsize )
-        x -= hashsize;
-    return( x );
-}
-
-void undo( letter_t c, keyword_t i )
-/**********************************/
-{
-    keyword_t index;
-    unsigned first_weight;
-    unsigned last_weight;
-
-    /*
-        every keyword that had a full hash value calculated
-        because of the weight of the character specified
-        must deregister its hash value position
-    */
-    first_weight = first_scale * weights[c];
-    last_weight = last_scale * weights[c];
-    for( ; i > 0; --i ) {
-        if( first[i] == c ) {
-            --done[i];
-            if( done[i] == 1 ) {      // 2 -> 1 transition
-                index = do_hash( hash[i] );
-                used[index] = NULL_KEYWORD;
-            }
-            hash[i] -= first_weight;
-        }
-        if( last[i] == c ) {
-            --done[i];
-            if( done[i] == 1 ) {      // 2 -> 1 transition
-                index = do_hash( hash[i] );
-                used[index] = NULL_KEYWORD;
-            }
-            hash[i] -= last_weight;
+        if( j == i ) {
+            ++count;
         }
     }
+    return( count );
 }
 
-bool share_letter( letter_t c, letter_t *p1, letter_t *p2 )
-/************************************************************/
+static bool set_candidate( unsigned c, unsigned k, bool clamped )
+/****************************************************************
+ * first the positions which are inside of every keyword and so need no test
+ * of the length in the parser, then the other ones
+ */
 {
-    keyword_t i;
-    unsigned h;
+    static const struct { pos_type type; unsigned index; } safe[] = {
+        { POS_FRONT, 0 }, { POS_BACK, 0 }, { POS_HALF, 0 }, { POS_QUARTER, 0 },
+        { POS_FRONT, 1 }, { POS_BACK, 1 }, { POS_HALF, 1 }
+    };
 
-    for( i = 0; i < hashsize; ++i ) {
-        partial[i] = NULL_KEYWORD;
+    if( k < sizeof( safe ) / sizeof( safe[0] ) ) {
+        chars[c].type = safe[k].type;
+        chars[c].index = safe[k].index;
+        /* the last three need two characters at least */
+        return( safe[k].index == 0 || min_len >= 2 );
     }
-    for( i=1; i <= num_keywords; ++i ) {
-        if( done[i] == 1 ) {
-            if( p1[i] == c || p2[i] == c ) {
-                h = do_hash( hash[i] );
-                if( partial[h] != NULL_KEYWORD ) {
-                    ++collisions[i];
-                    ++collisions[partial[h]];
+    if( !clamped )
+        return( false );
+    k -= sizeof( safe ) / sizeof( safe[0] );
+    chars[c].type = ( k & 1 ) ? POS_BACK : POS_FRONT;
+    chars[c].index = k / 2;
+    return( true );
+}
+
+static bool select_positions( bool clamped )
+/*******************************************
+ * greedy selection of character positions, until the length and these
+ * characters identify every keyword
+ */
+{
+    unsigned    best_count;
+    unsigned    best;
+    unsigned    count;
+    unsigned    old_count;
+    unsigned    k;
+
+    num_chars = 0;
+    for( old_count = count_distinct(); old_count < num_keywords; old_count = best_count ) {
+        best = 0;
+        best_count = old_count;
+        ++num_chars;
+        for( k = 0; k < 7 + 2 * max_len; ++k ) {
+            if( !set_candidate( num_chars - 1, k, clamped ) )
+                continue;
+            count = count_distinct();
+            if( best_count < count ) {
+                best_count = count;
+                best = k;
+            }
+        }
+        if( best_count == old_count )
+            return( false );
+        set_candidate( num_chars - 1, best, clamped );
+    }
+    return( true );
+}
+
+static int cmpbucket( const void *_v1, const void *_v2 )
+/*******************************************************
+ * largest first, index makes the order independent of the qsort() in use
+ */
+{
+    const unsigned  *v1 = _v1;
+    const unsigned  *v2 = _v2;
+
+    if( bucket[*v1].count != bucket[*v2].count )
+        return( ( bucket[*v1].count < bucket[*v2].count ) ? 1 : -1 );
+    return( ( *v1 > *v2 ) ? 1 : -1 );
+}
+
+static unsigned reduce( unsigned x )
+{
+    return( ( x >= hashsize ) ? x - hashsize : x );
+}
+
+static bool place_bucket( unsigned b )
+{
+    unsigned long   d;
+    keyword_type    i;
+    keyword_type    j;
+    unsigned        slot;
+
+    for( d = 0; d <= size_mask; ++d ) {
+        for( i = bucket[b].head; i != 0; i = chain[i] ) {
+            slot = reduce( ( base[i] + d ) & size_mask );
+            if( ordered[slot] != 0 )
+                break;
+            ordered[slot] = i;
+        }
+        if( i == 0 ) {
+            disp[b] = (unsigned)d;
+            return( true );
+        }
+        /* release the slots taken by this attempt */
+        for( j = bucket[b].head; j != i; j = chain[j] ) {
+            ordered[reduce( ( base[j] + d ) & size_mask )] = 0;
+        }
+    }
+    return( false );
+}
+
+static unsigned next_random( void )
+/**********************************
+ * own generator, the output must be the same on every host
+ */
+{
+    static unsigned long    state = 1;
+
+    state = ( state * 1103515245UL + 12345UL ) & 0xFFFFFFFFUL;
+    return( (unsigned)( state >> 16 ) & 0xFF );
+}
+
+static bool try_hash( void )
+{
+    static unsigned order[MAX_BUCKETS];
+    keyword_type    i;
+    keyword_type    j;
+    unsigned        b;
+    unsigned        k;
+    unsigned        h;
+
+    for( k = 0; k <= UCHAR_MAX; ++k ) {
+        weights[k] = (unsigned char)next_random();
+    }
+    memset( ordered, 0, sizeof( ordered ) );
+    memset( bucket, 0, sizeof( bucket ) );
+    memset( disp, 0, sizeof( disp ) );
+    for( i = 1; i <= num_keywords; ++i ) {
+        /* 16-bit arithmetic of the target */
+        b = ( tokens[i].len + 2 * weights[get_char( i, 0 )] ) & ( num_buckets - 1 );
+        h = 0;
+        for( k = 1; k < num_chars; ++k ) {
+            h = ( 2 * h + weights[get_char( i, k )] ) & 0xFFFFU;
+        }
+        h &= size_mask;
+        bkt[i] = b;
+        base[i] = h;
+        /* two words with equal bucket and base can never be separated */
+        for( j = bucket[b].head; j != 0; j = chain[j] ) {
+            if( base[j] == h ) {
+                return( false );
+            }
+        }
+        chain[i] = bucket[b].head;
+        bucket[b].head = i;
+        bucket[b].count++;
+    }
+    for( b = 0; b < num_buckets; ++b ) {
+        order[b] = b;
+    }
+    qsort( order, num_buckets, sizeof( order[0] ), cmpbucket );
+    for( b = 0; b < num_buckets; ++b ) {
+        if( !place_bucket( order[b] ) ) {
+            return( false );
+        }
+    }
+    return( true );
+}
+
+static bool hash_search( void )
+/******************************
+ * the smallest table is tried first, then the smallest displacement table
+ */
+{
+    unsigned    max_size;
+    unsigned    first_bits;
+    unsigned    i;
+    unsigned    tries;
+
+    for( first_bits = 1; (1U << first_bits) < num_keywords / 3; ++first_bits ) {
+        /* about three keywords for each bucket */
+    }
+    hashsize = num_keywords;
+    if( flags.mask_hash ) {
+        for( hashsize = 1; hashsize < num_keywords; hashsize <<= 1 ) {
+            /* 2^n greater than or equal to number of keywords */
+        }
+    }
+    max_size = flags.imperfect ? 2 * num_keywords : hashsize;
+    for( ; hashsize <= max_size; ++hashsize ) {
+        for( size_mask = 1; size_mask < hashsize; size_mask <<= 1 ) {
+            /* 2^n greater than or equal to table size */
+        }
+        --size_mask;
+        for( i = 0; i < 4; ++i ) {
+            bucket_bits = first_bits + i;
+            num_buckets = 1U << bucket_bits;
+            if( num_buckets > MAX_BUCKETS )
+                break;
+            for( tries = 0; tries < MAX_TRIES; ++tries ) {
+                if( try_hash() ) {
+                    output( "hash function found: table %u, buckets %u, try %u\n",
+                            hashsize, num_buckets, tries );
                     return( true );
                 }
-                partial[h] = i;
             }
         }
-    }
-    return( false );
-}
-
-bool check( letter_t c )
-/*************************/
-{
-    /*
-        - select all keywords with one more weight to add
-        - if any keyword in this set shares a letter with
-          another keyword in the set and the hash values
-          are identical, the current set of weights cannot work
-          since adding the same weight to both hashes will
-          not make them different
-    */
-
-    if( first_scale == 1 && last_scale == 1 ) {
-        while( freq[c] != 0 && c != most_used_character ) {
-            if( share_letter( c, first, last ) ) {
-                return( false );
-            }
-            c = next[c];
-        }
-    } else {
-        while( freq[c] != 0 && c != most_used_character ) {
-            if( share_letter( c, first, first ) ) {
-                return( false );
-            }
-            if( share_letter( c, last, last ) ) {
-                return( false );
-            }
-            c = next[c];
-        }
-    }
-    return( true );
-}
-
-bool try_hash( letter_t c )
-/****************************/
-{
-    unsigned found;
-    keyword_t index;
-    keyword_t i;
-    bool works;
-    unsigned first_weight;
-    unsigned last_weight;
-    unsigned adjust;
-
-    works = true;
-    first_weight = first_scale * weights[c];
-    last_weight = last_scale * weights[c];
-    for( i = 1; i <= num_keywords; ++i ) {
-        if( first[i] == c ) {
-            if( last[i] == c ) {
-                adjust = first_weight + last_weight;
-                found = 2;
-            } else {
-                adjust = first_weight;
-                found = 1;
-            }
-        } else if( last[i] == c ) {
-            adjust = last_weight;
-            found = 1;
-        } else {
-            continue;
-        }
-        if( done[i] + found == 2 ) {
-            index = do_hash( hash[i] + adjust );
-            if( used[index] != NULL_KEYWORD ) {
-                works = false;
-                break;
-            }
-            done[i] += found;
-            hash[i] += adjust;
-            used[index] = i;
-        } else {
-            done[i] += found;
-            hash[i] += adjust;
-        }
-    }
-    if( works == true ) {
-        works = check( next[c] );
-    }
-    if( works == false ) {
-        undo( c, i - 1 );
-    }
-    return( works );
-}
-
-unsigned next_weight( void )
-/**************************/
-{
-    int i;
-
-    for( i = 1; i <= MAX_WEIGHTS; ++i ) {
-        if( available[i] ) {
-            return( i );
-        }
-    }
-    return( 0 );
-}
-
-void try_for_hash( void )
-/***********************/
-{
-    bool        works;
-    letter_t    c;
-    keyword_t   search;
-
-    c = most_used_character;
-    weights[c] = 1;
-    available[weights[c]] = false;
-    do {
-        works = try_hash( c );
-        if( works ) {
-            available[weights[c]] = false;
-            c = next[c];
-            if( c == most_used_character )
-                break;
-            search = next_weight();
-            if( search == 0 )
-                break;
-            weights[c] = search;
-        } else {
-            do {
-                while( weights[c] == num_keywords && c != most_used_character ) {
-                    c = prev[c];
-                    available[weights[c]] = true;
-                    undo( c, num_keywords );
-                }
-                if( c == most_used_character )
-                    break;
-                weights[c]++;
-            } while( !available[weights[c]] );
-        }
-    } while( ( freq[c] != 0 ) && ( c != most_used_character ) );
-    while( c != most_used_character ) { /* initialize rest of weights */
-        search = next_weight();
-        if( search == 0 )
+        if( flags.mask_hash ) {
             break;
-        available[search] = false;
-        weights[c] = 0;
-        c = next[c];
-    }
-}
-
-bool hash_ok( void )
-/*********************/
-{
-    keyword_t i,j,h;
-
-    for( i = 1; i <= num_keywords; ++i ) {
-        h = do_hash( hash[i] );
-        for( j = i + 1; j <= num_keywords; ++j ) {
-            if( h == do_hash( hash[j] ) ) {
-                return( false );
-            }
-        }
-    }
-    return( true );
-}
-
-bool quick_failure( void )
-/***************************/
-{
-    keyword_t i,j;
-
-    for( i = 1; i <= num_keywords; ++i ) {
-        for( j = i+1; j <= num_keywords; ++j ) {
-            if( init_hash[i] == init_hash[j] ) {
-                if( first[i] == first[j] ) {
-                    if( last[i] == last[j] ) {
-                        output( "quick check: %s -- %s\n", tokens[i], tokens[j] );
-                        return( true );
-                    }
-                }
-            }
         }
     }
     return( false );
 }
 
-bool hash_func( unsigned first_index, unsigned last_index )
-/************************************************************/
+static char *get_gh_filename( const char *name )
 {
-    keyword_t i,w;
+    size_t      len1 = strlen( name );
 
-    output( "\ntrying hash function ( len+id[%u]*%u+id[(len-1)-%u]*%u ) mod %u\n",
-                                first_index, first_scale,
-                                last_index, last_scale,
-                                hashsize );
-    init_arrays( first_index, last_index );
-    sort_frequency();
-    if( quick_failure() ) {
-        return( false );
-    }
-    try_for_hash();
-    if( hash_ok() ) {
-        return( true );
-    }
-    w = 1;
-    for( i = 1; i <= num_keywords; ++i ) {
-        if( collisions[i] >= collisions[w] ) {
-            w = i;
-        }
-    }
-    output( "keyword '%s' had the most collisions\n", tokens[w] );
-    return( false );
-}
-
-void dump_common_defs( unsigned first_index, unsigned last_index )
-/****************************************************************/
-{
-    fprintf( outfile, "#define KEYWORD_HASH  %d\n", hashsize );
-    fprintf( outfile, "#define FIRST_INDEX   %d\n", first_index );
-    fprintf( outfile, "#define FIRST_SCALE   %d\n", first_scale );
-    fprintf( outfile, "#define LAST_INDEX    %d\n", last_index );
-    fprintf( outfile, "#define LAST_SCALE    %d\n", last_scale );
-    fprintf( outfile, "#define LEN_MAX       %d\n", max_len );
-    fprintf( outfile, "#define LEN_MIN       %d\n", min_len );
-    fprintf( outfile, "#define LEN_MASK      0x%x\n", len_mask );
-}
-
-char *get_gh_filename( const char *name )
-/***************************************/
-{
-    size_t  len1 = strlen( name );
     if( len1 > 8 ) {
         len1 = 8;
     }
@@ -873,6 +599,7 @@ char *get_gh_filename( const char *name )
     filename_buffer[len1] = '\0';
     if( filename_suffix != NULL ) {
         size_t  len2 = strlen( filename_suffix );
+
         if( len2 > 7 ) {
             len2 = 7;
         }
@@ -886,167 +613,250 @@ char *get_gh_filename( const char *name )
     return( filename_buffer );
 }
 
-void dump_weights( unsigned first_index, unsigned last_index )
-/************************************************************/
+static void open_output( const char *name )
 {
-    bool        bad_mask_hash;
-    unsigned    mask;
-    char        *prt_c;
-    letter_t    c;
-    keyword_t   i;
-    unsigned    h;
+    outfile = fopen( get_gh_filename( name ), "w" );
+    if( outfile == NULL ) {
+        fatal( "cannot create output file" );
+    }
+}
 
-    outfile = fopen( get_gh_filename( "weights" ), "w" );
-    dump_common_defs( first_index, last_index );
-    bad_mask_hash = false;
-    for( mask = 1; mask != 0; mask <<= 1 ) {
-        if( mask >= hashsize ) {
-            for( i = 1; i <= num_keywords; ++i ) {
-                h = hash[i];
-                h &= mask - 1;
-                if( mask != hashsize ) {
-                    if( h >= hashsize ) {
-                        h -= hashsize;
-                    }
-                }
-                if( h != do_hash(hash[i]) ) {
-                    output( "  %s: %u+%u*%u+%u*%u=%u mod %u = %u (%u)\n",
-                            tokens[i],
-                            init_hash[i],
-                            first_scale, weights[first[i]],
-                            last_scale, weights[last[i]],
-                            hash[i],
-                            hashsize,
-                            do_hash( hash[i] ),
-                            h );
-                    bad_mask_hash = true;
-                    //break;
-                }
-            }
-            break;
+static void dump_position( unsigned c )
+{
+    static const char   *const names[] = {
+        "FRONT",
+        "BACK",
+        "HALF",
+        "QUARTER"
+    };
+
+    fprintf( outfile, "KW_%s( %u )", names[chars[c].type], chars[c].index );
+}
+
+static void dump_hash_defs( void )
+{
+    unsigned    i;
+    int         c;
+
+    open_output( "weights" );
+    fprintf( outfile, "#define KEYWORD_HASH  %u\n", hashsize );
+    fprintf( outfile, "#define LEN_MAX       %u\n", max_len );
+    fprintf( outfile, "#define LEN_MIN       %u\n", min_len );
+    fprintf( outfile, "#define LEN_MASK      0x%lx\n", len_mask );
+    fprintf( outfile, "#define KEYWORD_HASH_BMASK    %u\n", num_buckets - 1 );
+    fprintf( outfile, "#define KEYWORD_HASH_SMASK    %u\n", size_mask );
+    fprintf( outfile, "#define KEYWORD_HASH_DTYPE    unsigned %s\n", ( size_mask <= 255 ) ? "char" : "short" );
+    fprintf( outfile, "#define KEYWORD_HASH_B        " );
+    dump_position( 0 );
+    fprintf( outfile, "\n#define KEYWORD_HASH_CHARS" );
+    for( i = 1; i < num_chars; ++i ) {
+        fprintf( outfile, " KW_ADD( " );
+        dump_position( i );
+        fprintf( outfile, " )" );
+    }
+    fprintf( outfile, "\n" );
+    fprintf( outfile, "#define KEYWORD_HASH_DISP { \\\n" );
+    for( i = 0; i < num_buckets; ++i ) {
+        fprintf( outfile, " %5u,%s", disp[i], ( i % 10 == 9 ) ? " \\\n" : "" );
+    }
+    fprintf( outfile, " }\n\n" );
+    for( c = '0'; c <= 'z'; ++c ) {
+        if( isalnum( c ) ) {
+            fprintf( outfile, "#define W_%c     %u\n", c, weights[c] );
         }
     }
-    if( bad_mask_hash ) {
-        output( "code will use '%%' operator\n" );
-    } else {
-        fprintf( outfile, "#define KEYWORD_HASH_MASK  0x%0x\n", mask - 1 );
-        if( mask != hashsize ) {
-            fprintf( outfile, "#define KEYWORD_HASH_EXTRA\n" );
-        }
-    }
-    fputc( '\n', outfile );
-    for( c = LETTER_MIN; c <= LETTER_MAX; ++c ) {
-        prt_c = make_define( c );
-        fprintf( outfile, "#define W_%s     ", prt_c );
-        fprintf( outfile, "%2d\n", weights[c]);
-    }
+    fprintf( outfile, "#define W_00h     %u\n", weights[0] );
+    fprintf( outfile, "#define W_DOLLAR     %u\n", weights['$'] );
+    fprintf( outfile, "#define W_BACK_QUOTE     %u\n", weights['`'] );
+    fprintf( outfile, "#define W__     %u\n", weights['_'] );
+    fprintf( outfile, "#define W_UNKNOWN     0\n" );
     fclose( outfile );
 }
 
-void init_ordered( void )
-/***********************/
+static unsigned dump_token_name( keyword_type k )
+/***********************************************/
 {
-    keyword_t i, j;
-
-    for( i = 1; i <= num_keywords; ++i ) {
-        j = do_hash( hash[i] );
-        ordered[j + 1] = i;
-    }
-}
-
-unsigned dump_token_name( keyword_t k )
-/*************************************/
-{
-    char *tok;
-    unsigned j;
-    unsigned n;
-    char buff[32];
+    char        *tok;
+    unsigned    j;
+    unsigned    len;
+    char        buff[32];
 
     if( k == 0 ) {
-        n = sprintf( buff, "__EXTRA%03u", extra );
+        len = sprintf( buff, "__EXTRA%03u", extra );
         tok = buff;
     } else {
-        n = len[k];
-        tok = tokens[k];
+        len = tokens[k].len;
+        tok = tokens[k].name;
     }
-    for( j = 0; j < n; ++j ) {
+    fputs( "T_", outfile );
+    for( j = 0; j < len; ++j ) {
         fputc( toupper( (unsigned char)tok[j] ), outfile );
     }
-    return( j );
+    return( j + 2 );        /* number of characters written */
 }
 
-void dump_n_blanks( int n )
+static void dump_n_blanks( int len )
 /*************************/
 {
-    if( n <= 0 ) {
+    if( len <= 0 ) {
         fputc( ' ', outfile );
         return;
     }
-    for( ; n != 0; --n ) {
+    for( ; len != 0; --len ) {
         fputc( ' ', outfile );
     }
 }
 
-unsigned dump_string( char *s )
+static unsigned dump_string( char *s )
 /*****************************/
 {
-    unsigned b;
-    unsigned n;
+    unsigned    b;
+    unsigned    len;
 
     fputc( '"', outfile );
-    n = 1;
+    len = 1;
     b = 1;
     while( *s ) {
         fputc( *s, outfile );
         ++b;
-        ++n;
+        ++len;
         ++s;
     }
     if( flags.align ) {
         while( b % 4 ) {
             fputc( '\\', outfile );
             fputc( '0', outfile );
-            n += 2;
+            len += 2;
             ++b;
         }
     }
     fputc( '"', outfile );
-    ++n;
-    return( n );
+    ++len;
+    return( len );
 }
 
-void dump_hash( void )
-/********************/
+static bool is_template( const char *text )
 {
-    keyword_t i;
-    unsigned j;
-    unsigned ord;
-    unsigned k;
+    const char  *p;
 
-    init_ordered();
-    outfile = fopen( get_gh_filename( "keywords" ), "w" );
+    if( text == NULL )
+        return( false );
+    for( p = strchr( text, '{' ); p != NULL; p = strchr( p + 1, '{' ) ) {
+        if( (p[1] >= '1' && p[1] <= '9' && p[2] == '}')
+          || strncmp( p, "{token}", 7 ) == 0
+          || strncmp( p, "{name}", 6 ) == 0
+          || strncmp( p, "{index}", 7 ) == 0 ) {
+            return( true );
+        }
+    }
+    return( false );
+}
+
+static void dump_column( unsigned ord, unsigned column )
+/*******************************************************
+ * column 1 is the word itself, the other ones are the whole arguments of
+ * rest, an empty position has 0 in them
+ */
+{
+    const char  *p;
+    const char  *end;
+    unsigned    i;
+
+    if( column > num_args + 1 )
+        fatal( "-e: no such column in the keyword file" );
+    if( column == 1 ) {
+        if( ord == 0 ) {
+            fprintf( outfile, "???%02u", extra );
+        } else {
+            fputs( tokens[ord].name, outfile );
+        }
+    } else if( ord == 0 ) {
+        fputc( '0', outfile );
+    } else {
+        p = tokens[ord].rest;
+        for( i = 2; i < column; ++i ) {
+            p = arg_end( p ) + 1;
+        }
+        p += strspn( p, SEPARATORS );
+        for( end = arg_end( p ); end > p && isspace( (unsigned char)end[-1] ); --end ) {
+            /* trailing white space isn't a part of the argument */
+        }
+        fprintf( outfile, "%.*s", (int)( end - p ), p );
+    }
+}
+
+static void dump_template( unsigned slot )
+/*****************************************
+ * -e text is the whole line, unknown {...} are copied as they are
+ */
+{
+    const char  *p;
+    unsigned    ord;
+    char        empty[16];
+
+    ord = ordered[slot];
+    extra = slot;
+    sprintf( empty, "???%02u", slot );
+    for( p = pick_extension; *p != '\0'; ) {
+        if( p[0] == '{' && p[1] >= '1' && p[1] <= '9' && p[2] == '}' ) {
+            dump_column( ord, p[1] - '0' );
+            p += 3;
+        } else if( strncmp( p, "{token}", 7 ) == 0 ) {
+            dump_token_name( ord );
+            p += 7;
+        } else if( strncmp( p, "{name}", 6 ) == 0 ) {
+            dump_string( ( ord == 0 ) ? empty : tokens[ord].name );
+            p += 6;
+        } else if( strncmp( p, "{index}", 7 ) == 0 ) {
+            fprintf( outfile, "%u", slot );
+            p += 7;
+        } else {
+            fputc( *p++, outfile );
+        }
+    }
+    fputc( '\n', outfile );
+}
+
+static void dump_hash( void )
+/***************************/
+{
+    keyword_type    i;
+    unsigned        j;
+    unsigned        ord;
+    unsigned        k;
+
+    if( wrong_args != NULL ) {
+        fprintf( stderr, "'%s' has a different number of arguments\n", wrong_args );
+        exit( EXIT_FAILURE );
+    }
+    open_output( "keywords" );
     extra = 0;
-    for( i = 1; i <= hashsize; ++i ) {
+    for( i = 0; i < hashsize; ++i ) {
+        if( is_template( pick_extension ) ) {
+            dump_template( i );
+            continue;
+        }
         ord = ordered[i];
-        fputs( "pick( T_", outfile );
-        if( ord == 0 || ord > num_keywords ) {
+        fputs( "pick( ", outfile );
+        if( ord == 0 ) {
             dump_token_name( 0 );
-            fprintf( outfile, ",\"???%02u\",TC_UNKNOWN", extra );
+            fprintf( outfile, ",\"???%02u\"", extra );
             ++extra;
+            /* the same number of arguments as for a word */
+            for( j = 0; j < num_args; ++j ) {
+                fputs( ",0", outfile );
+            }
         } else {
             j = dump_token_name( ord );
             ++extra;
             fputc( ',', outfile );
-            dump_n_blanks( 15 - j );
-            if( ord != 0 ) {
-                k = dump_string( tokens[ord] ) - 2;
+            dump_n_blanks( 17 - j );
+            k = dump_string( tokens[ord].name ) - 2;
+            if( num_args > 0 ) {
                 fputc( ',', outfile );
-            } else {
-                fprintf( outfile, "NULL," );
-                k = 2;
+                dump_n_blanks( 15 - k );
+                fputs( tokens[ord].rest, outfile );
             }
-            dump_n_blanks( 15 - k );
-            fprintf( outfile, "%s", token_class[ord] );
         }
         if( pick_extension != NULL ) {
             fprintf( outfile, " %s", pick_extension );
@@ -1056,135 +866,264 @@ void dump_hash( void )
     fclose( outfile );
 }
 
-void dump_tiny( unsigned first_index, unsigned last_index )
-/*********************************************************/
-{
-    unsigned i;
-    int c;
-    letter_t letter;
-    int min_char;
-    int max_char;
-    unsigned ord;
+/*
+ * -t: simple hash for a short list of words
+ *
+ *      len + weight[name[i]] * scale1 + weight[name[len - 1 - j]] * scale2
+ *
+ * The positions are inside of every word. The weights are found by
+ * backtracking, the letters used most often come first.
+ */
+#define TINY_MAX_WORDS  64
+#define TINY_MAX_NODES  200000UL    /* search steps, not bytes */
 
-    min_char = INT_MAX;
-    max_char = 0;
-    for( letter = LETTER_MIN; letter <= LETTER_MAX; ++letter ) {
-        if( weights[letter] != 0 ) {
-            c = make_char( letter );
-            if( c < min_char ) {
-                min_char = c;
+static unsigned         tiny_first;
+static unsigned         tiny_last;
+static unsigned         tiny_scale1;
+static unsigned         tiny_scale2;
+static unsigned         tiny_mask;
+static unsigned         tiny_weight[UCHAR_MAX + 1];
+static unsigned char    tiny_letter[2 * TINY_MAX_WORDS];    /* in search order */
+static unsigned         tiny_count;                         /* number of letters */
+static unsigned         tiny_level[UCHAR_MAX + 1];          /* position in that order */
+static unsigned long    tiny_nodes;
+
+static unsigned char tiny_c1( keyword_type i )
+{
+    return( (unsigned char)tokens[i].name[tiny_first] );
+}
+
+static unsigned char tiny_c2( keyword_type i )
+{
+    return( (unsigned char)tokens[i].name[tokens[i].len - 1 - tiny_last] );
+}
+
+static bool tiny_search( unsigned level )
+/****************************************
+ * assign a weight to one more letter, then place the words which are
+ * complete now
+ */
+{
+    unsigned        w;
+    unsigned        slot;
+    keyword_type    i;
+    bool            ok;
+    unsigned        c;
+
+    if( level == tiny_count )
+        return( true );
+    c = tiny_letter[level];
+    for( w = 0; w <= tiny_mask; ++w ) {
+        if( ++tiny_nodes > TINY_MAX_NODES )
+            break;
+        tiny_weight[c] = w;
+        ok = true;
+        for( i = 1; i <= num_keywords; ++i ) {
+            unsigned        l1 = tiny_level[tiny_c1( i )];
+            unsigned        l2 = tiny_level[tiny_c2( i )];
+
+            if( ( ( l1 > l2 ) ? l1 : l2 ) != level )
+                continue;
+            slot = reduce( ( tokens[i].len + tiny_scale1 * tiny_weight[tiny_c1( i )]
+                                    + tiny_scale2 * tiny_weight[tiny_c2( i )] ) & tiny_mask );
+            if( ordered[slot] != 0 ) {
+                ok = false;
+                break;
             }
-            if( c > max_char ) {
+            ordered[slot] = i;
+        }
+        if( ok
+          && tiny_search( level + 1 ) )
+            return( true );
+        /* release the positions taken by this letter */
+        for( slot = 0; slot < hashsize; ++slot ) {
+            i = ordered[slot];
+            if( i != 0
+              && ( tiny_level[tiny_c1( i )] == level || tiny_level[tiny_c2( i )] == level )
+              && tiny_level[tiny_c1( i )] <= level && tiny_level[tiny_c2( i )] <= level ) {
+                ordered[slot] = 0;
+            }
+        }
+    }
+    tiny_weight[c] = 0;
+    return( false );
+}
+
+static bool tiny_try( void )
+{
+    static unsigned freq[UCHAR_MAX + 1];
+    keyword_type    i;
+    keyword_type    j;
+    unsigned        c;
+    unsigned        best;
+
+    /* two words with the same length and letters can't be separated */
+    for( i = 1; i <= num_keywords; ++i ) {
+        for( j = 1; j < i; ++j ) {
+            if( tokens[i].len == tokens[j].len
+              && ( ( tiny_c1( i ) == tiny_c1( j ) && tiny_c2( i ) == tiny_c2( j ) )
+              || ( tiny_scale1 == tiny_scale2
+                && tiny_c1( i ) == tiny_c2( j ) && tiny_c2( i ) == tiny_c1( j ) ) ) ) {
+                return( false );
+            }
+        }
+    }
+    memset( freq, 0, sizeof( freq ) );
+    for( i = 1; i <= num_keywords; ++i ) {
+        freq[tiny_c1( i )]++;
+        freq[tiny_c2( i )]++;
+    }
+    for( tiny_count = 0; ; ++tiny_count ) {
+        best = 0;
+        for( c = 1; c <= UCHAR_MAX; ++c ) {
+            if( freq[c] > freq[best] ) {
+                best = c;
+            }
+        }
+        if( freq[best] == 0 )
+            break;
+        tiny_letter[tiny_count] = (unsigned char)best;
+        tiny_level[best] = tiny_count;
+        freq[best] = 0;
+    }
+    memset( ordered, 0, sizeof( ordered ) );
+    memset( tiny_weight, 0, sizeof( tiny_weight ) );
+    tiny_nodes = 0;
+    return( tiny_search( 0 ) );
+}
+
+static bool tiny_hash_search( void )
+{
+    static const unsigned   scales[][2] = { { 1, 1 }, { 2, 1 }, { 1, 2 } };
+    unsigned                max_size;
+    unsigned                k;
+
+    if( num_keywords > TINY_MAX_WORDS ) {
+        fatal( "-t: the list is too long" );
+    }
+    hashsize = num_keywords;
+    for( tiny_mask = 1; tiny_mask < hashsize; tiny_mask <<= 1 ) {
+        /* 2^n greater than or equal to table size */
+    }
+    if( flags.mask_hash )
+        hashsize = tiny_mask;
+    max_size = flags.imperfect ? 2 * num_keywords : hashsize;
+    for( ; hashsize <= max_size; ++hashsize ) {
+        for( tiny_mask = 1; tiny_mask < hashsize; tiny_mask <<= 1 ) {
+            /* 2^n greater than or equal to table size */
+        }
+        --tiny_mask;
+        for( k = 0; k < 3; ++k ) {
+            tiny_scale1 = scales[k][0];
+            tiny_scale2 = scales[k][1];
+            for( tiny_first = 0; tiny_first < min_len; ++tiny_first ) {
+                for( tiny_last = 0; tiny_last < min_len; ++tiny_last ) {
+                    if( tiny_try() ) {
+                        output( "hash function found: table %u\n", hashsize );
+                        return( true );
+                    }
+                }
+            }
+        }
+        if( flags.mask_hash ) {
+            break;
+        }
+    }
+    return( false );
+}
+
+static void dump_tiny( void )
+/****************************
+ * a short weight table and a specialized function
+ */
+{
+    const char  *suffix;
+    unsigned    min_char;
+    unsigned    max_char;
+    unsigned    c;
+    unsigned    k;
+
+    min_char = UCHAR_MAX;
+    max_char = 0;
+    for( k = 0; k < tiny_count; ++k ) {
+        c = tiny_letter[k];
+        if( tiny_weight[c] != 0 ) {
+            if( min_char > c )
+                min_char = c;
+            if( max_char < c ) {
                 max_char = c;
             }
         }
     }
-    assert( min_char != INT_MAX );
-    outfile = fopen( get_gh_filename( "tiny" ), "w" );
-    dump_common_defs( first_index, last_index );
-    fprintf( outfile, "#define TINY_MIN_CHAR '%c'\n", min_char );
-    fprintf( outfile, "static unsigned char TINY_WEIGHTS[%u] = {\n",
-                (( max_char - min_char ) + 4 ) & ~3 );
+    if( min_char > max_char )
+        min_char = max_char = tiny_letter[0];
+    suffix = ( filename_suffix != NULL ) ? filename_suffix : "";
+    open_output( "tiny" );
+    fprintf( outfile, "/*\n * generated by findhash, don't edit\n *\n" );
+    fprintf( outfile, " * the result is less than %u, compare the name with the word there\n */\n", hashsize );
+    fprintf( outfile, "static unsigned keyword_hash%s( const char *name, size_t len )\n{\n", suffix );
+    fprintf( outfile, "    static const unsigned char weights[] = {     /* '%c' to '%c' */\n       ", min_char, max_char );
     for( c = min_char; c <= max_char; ++c ) {
-        letter = make_letter( (char)c );
-        fprintf( outfile, "%6u, /* '%c' */\n", weights[letter], c );
+        fprintf( outfile, " %3u,%s", tiny_weight[c], ( ( c - min_char ) % 10 == 9 && c != max_char ) ? "\n       " : "" );
     }
-    fputs( "};\n", outfile );
-    init_ordered();
-    fputs( "static char const * const TINY_IDS[] = {\n", outfile );
-    for( i = 1; i <= hashsize; ++i ) {
-        ord = ordered[i];
-        if( ord == 0 || ord > num_keywords ) {
-            dump_string( "" );
+    fprintf( outfile, "\n    };\n    unsigned    hash;\n    unsigned    c;\n\n" );
+    fprintf( outfile, "    if( len < %u\n      || len > %u )\n        return( 0 );\n", min_len, max_len );
+    fprintf( outfile, "    hash = (unsigned)len;\n" );
+    for( k = 0; k < 2; ++k ) {
+        if( k == 0 ) {
+            fprintf( outfile, "    c = (unsigned char)name[%u] - '%c';\n", tiny_first, min_char );
         } else {
-            dump_string( tokens[ord] );
+            fprintf( outfile, "    c = (unsigned char)name[len - %u] - '%c';\n", tiny_last + 1, min_char );
         }
-        fputs( ",\n", outfile );
-    }
-    fputs( "};\n", outfile );
-    fputs( "#define TINY_DEFS \\\n", outfile );
-    extra = 0;
-    for( i = 1; i <= hashsize; ++i ) {
-        ord = ordered[i];
-        fputs( "TINY_DEF( ", outfile );
-        if( ord == 0 || ord > num_keywords ) {
-            dump_token_name( 0 );
+        fprintf( outfile, "    if( c <= %u )\n", max_char - min_char );
+        if( ( k == 0 ? tiny_scale1 : tiny_scale2 ) == 1 ) {
+            fprintf( outfile, "        hash += weights[c];\n" );
         } else {
-            dump_token_name( ord );
+            fprintf( outfile, "        hash += weights[c] << 1;\n" );
         }
-        ++extra;
-        fputs( " ) \\\n", outfile );
     }
-    fputs( "/* TINY_DEFS */\n", outfile );
+    fprintf( outfile, "    hash &= %u;\n", tiny_mask );
+    if( tiny_mask + 1 != hashsize ) {
+        fprintf( outfile, "    if( hash >= %u )\n        hash -= %u;\n", hashsize, hashsize );
+    }
+    fprintf( outfile, "    return( hash );\n}\n" );
     fclose( outfile );
 }
 
-bool hash_search( void )
-/*************************/
-{
-    unsigned i,j;
-    bool ok;
-
-    hashsize = num_keywords;
-    for( hashmask = 1; hashmask < hashsize; hashmask <<= 1 ) {
-        // set hashmask to 2^n greater than or equal to hashsize
-    }
-    if( flags.mask_hash ) {
-        hashsize = hashmask;
-    }
-    do {
-        for( i = 0; i < max_len; ++i ) {
-            for( j = 0; j < max_len + 1; ++j ) {
-                ok = hash_func( j, i );
-                if( ok ) {
-                    if( hashsize == num_keywords ) {
-                        output( "Perfect hash function found!\n" );
-                    } else {
-                        output( "Hash function found.\n" );
-                    }
-                    if( flags.tiny_output ) {
-                        dump_tiny( j, i );
-                    } else {
-                        dump_weights( j, i );
-                        dump_hash();
-                    }
-                    return( true );
-                }
-            }
-        }
-        if( !flags.imperfect )
-            break;
-        ++hashsize;
-    } while( hashsize <= hashmask );
-    return( false );
-}
-
 int main( int argc, char **argv )
-/*******************************/
 {
     if( argc == 1 ) {
         error( "usage: findhash [-a] [-q] [-i] [-m] [-t] [-e \"text\"] [-s \"name suffix\"] <keyword_file> ..." );
         error( "-a: output aligned strings" );
-        error( "-e \"text\": pick macro extension text" );
+        error( "-e \"text\": pick macro extension text, or the whole line if it" );
+        error( "           contains {1} to {9} (input columns), {token}, {name} or {index}" );
         error( "-i: allow imperfect hash functions" );
-        error( "-m: force 2^n mask hash function" );
+        error( "-m: force 2^n table size" );
         error( "-q: quiet mode" );
         error( "-s \"suffix\": file name suffix" );
-        error( "-t: tiny mode: generate tiny.gh" );
+        error( "-t: short list, generate weight table and hash function (tiny.gh)" );
         fatal( "" );
     }
     init_tokens( &argv[1] );
-    first_scale = 1;
-    last_scale = 1;
-    if( !hash_search() ) {
-        first_scale = 2;
-        if( !hash_search() ) {
-            first_scale = 1;
-            last_scale = 2;
-            if( !hash_search() ) {
-                fatal( "cannot find a hash function" );
-            }
+    if( flags.tiny ) {
+        if( !tiny_hash_search() ) {
+            fatal( "cannot find a hash function" );
         }
+        dump_tiny();
+        dump_hash();
+        return( EXIT_SUCCESS );
     }
+    if( !select_positions( false ) ) {
+        select_positions( true );
+    }
+    if( num_chars == 0 ) {
+        set_candidate( 0, 0, false );
+        num_chars = 1;
+    }
+    if( !hash_search() ) {
+        fatal( "cannot find a hash function" );
+    }
+    dump_hash_defs();
+    dump_hash();
     return( EXIT_SUCCESS );
 }

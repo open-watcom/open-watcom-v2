@@ -38,20 +38,9 @@
 #include "preproc.h"
 #include "scan.h"
 
-#if INT_MAX == SHRT_MAX
-    #define TC_A0
-    #define TC_A1 "\x00"
-    #define TC_A2
-    #define TC_A3 "\x00"
-#else
-    #define TC_A0
-    #define TC_A1 "\x00"
-    #define TC_A2 "\x00\x00"
-    #define TC_A3 "\x00\x00\x00"
-#endif
 
 const char *TokenString[] = {
-    #define pick(token,string,class,prec) string class,
+    #define pick(token,string,prec) string,
     #include "_ctokens.h"
     #undef pick
 };

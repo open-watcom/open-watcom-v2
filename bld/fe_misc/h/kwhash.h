@@ -2,7 +2,7 @@
 *
 *                            Open Watcom Project
 *
-* Copyright (c) 2002-2019 The Open Watcom Contributors. All Rights Reserved.
+* Copyright (c) 2002-2026 The Open Watcom Contributors. All Rights Reserved.
 *    Portions Copyright (c) 1983-2002 Sybase, Inc. All Rights Reserved.
 *
 *  ========================================================================
@@ -30,46 +30,39 @@
 ****************************************************************************/
 
 
+#ifdef IGNORE_CASE
+    #define KW_CHAR( c )    (unsigned char)tolower( (unsigned char)(c) )
+#else
+    #define KW_CHAR( c )    (unsigned char)(c)
+#endif
+/* positions beyond a short word are clamped to its other end */
+#define KW_FRONT( i )   name[( len > (i) ) ? (i) : len - 1]
+#define KW_BACK( i )    name[( len > (i) ) ? len - 1 - (i) : 0]
+/* these are always inside of the word */
+#define KW_HALF( i )    name[(len >> 1) - (i)]
+#define KW_QUARTER( i ) name[len >> 2]
+#define KW_ADD( c )     slot = (slot << 1) + weights[KW_CHAR( c )];
+
+/*
+ * Only 16-bit additions, shifts and table lookups, no multiplication and no
+ * division. The result is always less than KEYWORD_HASH, the caller must
+ * compare the name with the keyword at that position.
+ */
 static unsigned keyword_hash( const char *name, const unsigned char *weights, size_t len )
 {
-    unsigned        hash;
-    unsigned char   c;
+    static const KEYWORD_HASH_DTYPE disp[KEYWORD_HASH_BMASK + 1] = KEYWORD_HASH_DISP;
+    unsigned                        bucket;
+    unsigned                        slot;
 
-    c = name[LEN_MIN];
-#ifdef IGNORE_CASE
-    hash = (unsigned)( len + tolower( c ) );
-#else
-    hash = (unsigned)( len + c );
-#endif
-    if( len > FIRST_INDEX ) {
-        c = name[FIRST_INDEX];
-    } else {
-        c = name[len - 1];
-    }
-#ifdef IGNORE_CASE
-    hash += weights[tolower( c )] * FIRST_SCALE;
-#else
-    hash += weights[c] * FIRST_SCALE;
-#endif
-    if( len > LAST_INDEX ) {
-        c = name[len - ( LAST_INDEX + 1 )];
-    } else {
-        c = name[0];
-    }
-#ifdef IGNORE_CASE
-    hash += weights[tolower( c )] * LAST_SCALE;
-#else
-    hash += weights[c] * LAST_SCALE;
-#endif
-#ifdef KEYWORD_HASH_MASK
-    hash &= KEYWORD_HASH_MASK;
-  #ifdef KEYWORD_HASH_EXTRA
-    if( hash >= KEYWORD_HASH ) {
-        hash -= KEYWORD_HASH;
-    }
-  #endif
-#else
-    hash %= KEYWORD_HASH;
-#endif
-    return( hash );
+    /* cheap rejection, this also guarantees len > 0 */
+    if( len < LEN_MIN
+      || len > LEN_MAX )
+        return( 0 );
+    bucket = (unsigned)( len + ( weights[KW_CHAR( KEYWORD_HASH_B )] << 1 ) ) & KEYWORD_HASH_BMASK;
+    slot = 0;
+    KEYWORD_HASH_CHARS
+    slot = ( slot + disp[bucket] ) & KEYWORD_HASH_SMASK;
+    if( slot >= KEYWORD_HASH )
+        slot -= KEYWORD_HASH;
+    return( slot );
 }
