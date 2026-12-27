@@ -376,7 +376,7 @@ typedef struct obj_init OBJ_INIT;
 struct obj_init                     // OBJ_INIT - object being init'ed
 {   DTREG_OBJ       *reg;           // - object registration
     SE              *se;            // - state entry for that object
-    SE              *ctor_test;     // - state entry for ctor-test
+    SE              *pre_init;      // - state before initialization
     STAB_OBJ        *defn;          // - components state table
     TYPE            type;           // - type of object
     SYMBOL          sym;            // - base symbol
@@ -1330,8 +1330,7 @@ cg_name ObjInitAssignIndex(     // ASSIGN INDEX TO RT_ARRAY_INIT
 OBJ_INIT *ObjInitClass(         // GET OBJ_INIT FOR A CLASS
     void )
 ;
-SE *ObjInitDtorAuto(            // UPDATE OBJ_INIT FOR AUTO DTOR
-    SE *se,                     // - entry for symbol
+void ObjInitSymEnd(             // END INITIALIZATION BEFORE OBJECT POP
     SYMBOL sym )                // - symbol needing dtor
 ;
 OBJ_INIT *ObjInitPush(          // PUSH INITIALIZATION OBJECT (HAS COMPONENTS)

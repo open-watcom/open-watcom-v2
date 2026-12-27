@@ -70,6 +70,7 @@ EH_except39 = yes
 EH_except40 = yes
 EH_except41 = yes
 EH_except42 = yes
+EH_except43 = yes
 EH_exc01    = yes
 EH_exc01b   = yes
 EH_gpf01    = yes
@@ -408,6 +409,7 @@ positive_tests = &
     except40.$(ext) &
     except41.$(ext) &
     except42.$(ext) &
+    except43.$(ext) &
     expr01.$(ext) &
     expr02.$(ext) &
     float01.$(ext) &

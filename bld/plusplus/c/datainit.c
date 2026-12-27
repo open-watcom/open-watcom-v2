@@ -399,6 +399,10 @@ static TYPE dtorableObjectType( // GET TYPE OF DTORABLE OBJECT (AT ROOT) ELEMENT
 
     if( info == NULL ) {
         type = NULL;
+    } else if( info->entry == DE_TYPE && info->previous->target == DT_CLASS
+            && ( info->previous->entry == DE_ROOT_TYPE || info->target == DT_SCALAR ) ) {
+        // The first push repeats the root. A scalar member uses its parent's registration.
+        type = NULL;
     } else if( info->entry == DE_ROOT_TYPE || info->entry == DE_TYPE ) {
         if( TypeRequiresDtoring( info->type ) ) {
             type = info->type;
@@ -430,18 +434,27 @@ static void emitDtorInitSymbol( // EMIT DTOR MARKING FOR A SYMBOL
     }
 }
 
+static PTREE dtorableObjectCtored( INITIALIZE_INFO*, PTREE, bool );
+
 static void dtorableObjectEnd(  // EMIT COMPLETION FOR DTORABLE OBJECT IF REQ'D
     INITIALIZE_INFO* info )     // - info on current entry
 {
     TYPE type;                  // - NULL or type of dtorable element
+    INITIALIZE_INFO* prev;      // - enclosing object
 
     _dumpDtorPtr( "dtorableObjectEnd( %p )\n", info );
     type = dtorableObjectType( info );
     if( type != NULL ) {
         dataInitCodeFileOpen( true );
+        prev = info->previous;
         DataDtorObjPop( NULL );
         if( info->entry == DE_ROOT_TYPE ) {
             emitDtorInitSymbol();
+        } else if( currInit->initted && currInit->state != DS_ERROR
+                && prev->entry != DE_ROOT_TYPE
+                && ( prev->target == DT_CLASS || info->target == DT_CLASS ) ) {
+            // Replace the parts of a nested aggregate with the completed object.
+            dtorableObjectCtored( info, NULL, true );
         }
         dataInitCodeFileClose();
     }
@@ -732,21 +745,36 @@ static PTREE dtorableObjectCtored(// EMIT INDEX OF DTORABLE OBJECT, IF REQ'D
             dataInitCodeFileClose();
         }
     } else {
-        type = dtorableObjectType( info );
-        if( type != NULL ) {
+        if( info->target == DT_CLASS && info->entry != DE_ROOT_TYPE ) {
+            // Queued default ctor calls do not initialize the current field.
+            if( ( expr == NULL || NodeIsUnaryOp( expr, CO_EXPR_DONE ) )
+             && TypeExactDtorable( curr->type ) ) {
+                dataInitCodeFileOpen( true );
+                if( expr == NULL ) {
+                    CgFrontScopeCall( NULL, RoDtorFindType( curr->type ), DTORING_COMPONENT );
+                } else {
+                    expr->u.subtree[0] = PtdCtoredComponent( expr->u.subtree[0], curr->type );
+                }
+                expr = DataDtorCompClass( expr, curr->base - info->base, DTC_COMP_MEMB );
+                dataInitCodeFileClose();
+            }
+        } else if( dtorableObjectType( info ) != NULL ) {
             if( info->target == DT_ARRAY ) {
                 target_size_t index;
+                target_size_t stride;
                 TYPE artype;
                 TYPE eltype;
                 eltype = arrayBaseClassType( info->type );
                 index = info->u.a.index;
+                stride = ArrayType( info->type )->u.a.array_size;
                 for( prev = info->previous; prev != NULL; prev = prev->previous ) {
                     if( prev->target != DT_ARRAY )
                         break;
                     artype = ArrayType( prev->type );
                     if( eltype != arrayBaseClassType( artype ) )
                         break;
-                    index += prev->u.a.index * artype->u.a.array_size;
+                    index += prev->u.a.index * stride;
+                    stride *= artype->u.a.array_size;
                 }
                 if( index_updated ) {
                     -- index;
@@ -755,16 +783,6 @@ static PTREE dtorableObjectCtored(// EMIT INDEX OF DTORABLE OBJECT, IF REQ'D
                 _dumpDtorInt( "dtorableObjectCtored -- index %x\n", index );
                 expr = DataDtorCompArrEl( expr, index );
                 dataInitCodeFileClose();
-            } else {
-                for( prev = curr; prev != NULL; prev = prev->previous ) {
-                    if( prev->type != curr->type ) {
-                        dataInitCodeFileOpen( true );
-                        _dumpDtorInt( "dtorableObjectCtored -- class offset %x\n", info->offset );
-                        expr = DataDtorCompClass( expr, info->offset, DTC_COMP_MEMB );
-                        dataInitCodeFileClose();
-                        break;
-                    }
-                }
             }
         }
     }
@@ -1180,23 +1198,21 @@ static bool dataInitAnalyseCtor( PTREE *pexpr )
     return( ok );
 }
 
+static void dataInitOnce( void )
+/******************************/
+{
+    if( currInit->location == DL_INTERNAL_STATIC && !currInit->once_only ) {
+        currInit->once_only = 1;
+        currInit->once_only_label = StaticInitFuncBeg();
+    }
+}
+
 static void dataInitEmitExpr( PTREE node )
 /****************************************/
 {
     currInit->emit_code = 1;
     dataInitCodeFileOpen( true );
-    switch( currInit->location ) {
-    case DL_INTERNAL_STATIC:
-        if( !currInit->once_only ) {
-            currInit->once_only = 1;
-            currInit->once_only_label = StaticInitFuncBeg();
-        }
-        /* fall through */
-    case DL_INTERNAL_AUTO:
-    case DL_EXTERNAL_STATIC:
-    case DL_EXTERNAL_PUBLIC:
-        break;
-    }
+    dataInitOnce();
     IcEmitExpr( node );
     dataInitCodeFileClose();
 }
@@ -1972,6 +1988,10 @@ void DataInitPush( void )
         break;
     case DS_OPEN_BRACE:
         mayNeedAutoStaticInitCopy();
+        if( currInit->dtor_reqd ) {
+            // Keep nested object pushes out of the skippable static data block.
+            dataInitOnce();
+        }
         currInit->state = DS_EXPRESSION;
         /* fall through */
     case DS_EXPRESSION:
@@ -2044,7 +2064,6 @@ DECL_INFO *DataInitNoInit( INITIALIZE_DATA *init, DECL_INFO *dinfo )
                 break;
             }
             if( currInit->huge_sym || currInit->ctor_reqd ) {
-                currInit->initted = currInit->ctor_reqd;
                 dataInitPushNest( false );
                 while( IsCgTypeAggregate( currInit->nest->type, false ) ) {
                     dataInitPushNest( false );
@@ -2052,6 +2071,8 @@ DECL_INFO *DataInitNoInit( INITIALIZE_DATA *init, DECL_INFO *dinfo )
                 while( currInit->nest->entry != DE_ROOT_TYPE ) {
                     dataInitPopNest();
                 }
+                // The preceding walk only queued the default constructor.
+                currInit->initted = currInit->ctor_reqd;
             }
             dataInitUpdateState();
         }
