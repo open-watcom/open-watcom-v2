@@ -764,7 +764,6 @@ int convert_import_library_init( coff_file_handle coff_file_hnd )
 {
     coff_import_object_header   *i_hdr;
     import_sym                  impsym;
-    int                         rc;
 
     /*
      * init import library data structure
@@ -780,9 +779,10 @@ int convert_import_library_init( coff_file_handle coff_file_hnd )
     impsym.time_date_stamp = i_hdr->time_date_stamp;
     impsym.type = i_hdr->name_type;
     impsym.ordinal = i_hdr->oh.ordinal;
-    rc = CoffCreateImport( coff_file_hnd, &impsym );
-    ORL_PTR_FREE( coff_file_hnd->coff_hnd, impsym.symName );
-    return( rc );
+    /*
+     * the client owns (and frees) what its read function returned
+     */
+    return( CoffCreateImport( coff_file_hnd, &impsym ) );
 }
 
 int convert_import_library_fini( coff_file_handle coff_file_hnd )
