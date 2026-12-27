@@ -158,8 +158,13 @@ static bool determine_file_specs( coff_file_handle coff_file_hnd, coff_file_head
         }
     }
 
-    if( f_hdr->sym_table == 0 ) {
-        f_hdr->num_symbols = 0; /* Fix up incorrectly stripped images */
+    /*
+     * Fix up incorrectly stripped images. Not for a short import member:
+     * there these fields are the time stamp (0 in deterministic libraries,
+     * e.g. from llvm-dlltool) and size_of_data, which must be kept.
+     */
+    if( !flag_import_library && f_hdr->sym_table == 0 ) {
+        f_hdr->num_symbols = 0;
     }
     /*
         At this point, we have filled in
