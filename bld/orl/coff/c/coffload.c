@@ -2,7 +2,7 @@
 *
 *                            Open Watcom Project
 *
-* Copyright (c) 2002-2023 The Open Watcom Contributors. All Rights Reserved.
+* Copyright (c) 2002-2026 The Open Watcom Contributors. All Rights Reserved.
 *    Portions Copyright (c) 1983-2002 Sybase, Inc. All Rights Reserved.
 *
 *  ========================================================================
@@ -53,23 +53,16 @@ static bool determine_file_specs( coff_file_handle coff_file_hnd, coff_file_head
 {
     unsigned_16 cpu_type;
     unsigned_16 flags;
-    bool        flag_import_library;
 
-    flag_import_library = ( ((coff_import_object_header *)f_hdr)->sig1 == COFF_IMPORT_OBJECT_HDR_SIG1
-                        && ((coff_import_object_header *)f_hdr)->sig2 == COFF_IMPORT_OBJECT_HDR_SIG2 );
-    if( flag_import_library ) {
-        /*
-         * COFF import library
-         */
-        cpu_type = ((coff_import_object_header *)f_hdr)->machine;
-        flags = 0;
-    } else {
-        /*
-         * other COFF objects
-         */
-        cpu_type = f_hdr->cpu_type;
-        flags = f_hdr->flags;
+    if( ((coff_import_object_header *)f_hdr)->sig1 == COFF_IMPORT_OBJECT_HDR_SIG1
+      && ((coff_import_object_header *)f_hdr)->sig2 == COFF_IMPORT_OBJECT_HDR_SIG2 ) {
+        return( true );
     }
+    /*
+     * other COFF objects
+     */
+    cpu_type = f_hdr->cpu_type;
+    flags = f_hdr->flags;
     switch( cpu_type ) {
     case COFF_IMAGE_FILE_MACHINE_I860:
         coff_file_hnd->machine_type = ORL_MACHINE_TYPE_I860;
@@ -157,7 +150,6 @@ static bool determine_file_specs( coff_file_handle coff_file_hnd, coff_file_head
             coff_file_hnd->flags |= ORL_FILE_FLAG_LITTLE_ENDIAN;
         }
     }
-
     if( f_hdr->sym_table == 0 ) {
         f_hdr->num_symbols = 0; /* Fix up incorrectly stripped images */
     }
@@ -167,7 +159,7 @@ static bool determine_file_specs( coff_file_handle coff_file_hnd, coff_file_head
             coff_file_hnd->machine_type
             coff_file_hnd->flags
     */
-    return( flag_import_library );
+    return( false );
 }
 
 static void determine_section_specs( coff_sec_handle coff_sec_hnd,
