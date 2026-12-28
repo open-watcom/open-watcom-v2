@@ -1,0 +1,21 @@
+name: CI-Rerun
+on:
+  workflow_run:
+    workflows: [CI-Build, Release]
+    types: [completed]
+permissions:
+  actions: write
+jobs:
+  rerun:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 5
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ github.event.workflow_run.id }}
+    steps:
+      - name: Rerun if a job never got a runner
+        run: |
+          n=$(gh api "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" \
+              --jq '[.jobs[] | select(.conclusion != "success" and .conclusion != "skipped" and (.steps | length) == 0)] | length')
+          if [ "$n" -gt 0 ]; then gh run rerun "$RUN" --failed; fi
