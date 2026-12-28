@@ -119,7 +119,11 @@ t27: .SYMBOLIC
     @set ERRORS=0
     @head -n 3 $@
     @-$(test_wmake) -h -f $@ -d > $@.tmp 2>&1
+!ifdef __UNIX__
     @-awk '/W27/' $@.tmp > $@.lst
+!else
+    @-awk "/W27/" $@.tmp > $@.lst
+!endif
     @-diff -i $@.chk $@.lst
     @%make result
 
@@ -128,7 +132,11 @@ t35: .SYMBOLIC
     @set ERRORS=0
     @head -n 3 $@
     @-$(test_wmake) -h -f $@ -d > $@.tmp 2>&1
+!ifdef __UNIX__
     @-awk '/W35/' $@.tmp > $@.lst
+!else
+    @-awk "/W35/" $@.tmp > $@.lst
+!endif
     @-diff -i $@.chk $@.lst
     @%make result
 
