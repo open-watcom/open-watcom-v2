@@ -15,7 +15,7 @@ jobs:
       RUN: ${{ github.event.workflow_run.id }}
     steps:
       - name: Wait before retry
-        run: sleep 60
+        run: sleep 600
       - name: Rerun if a job never got a runner
         run: |
           n=$(gh api "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" \
