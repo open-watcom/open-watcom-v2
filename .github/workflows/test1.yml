@@ -10,3 +10,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - run: echo "Event: $GITHUB_EVENT_NAME"
+      shell: bash
