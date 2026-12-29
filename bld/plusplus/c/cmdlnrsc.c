@@ -223,6 +223,9 @@ static void macroDefs( void )
     if( CompFlags.emit_names ) {
         DefSwitchMacro( "EN" );
     }
+    if( CompFlags.make_enums_an_int ) {
+        DefSwitchMacro( "EI" );
+    }
     if( CompFlags.use_double_byte ) {
         DefSwitchMacro( "ZK" );
     }
