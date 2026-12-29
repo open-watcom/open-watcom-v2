@@ -1,8 +1,9 @@
-name: Schedule-Test
+name: test1
+run-name: Schedule-Test
 
 on:
   schedule:
-    - cron: '10 * * * *'
+    - cron:  '55 * * * *'
   workflow_dispatch:
 
 jobs:
