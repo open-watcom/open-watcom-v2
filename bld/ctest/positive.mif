@@ -133,6 +133,7 @@ positive_tests = &
     i6405.$(exe) &
     i6407.$(exe) &
     i6408.$(exe) &
+    i6409.$(exe) &
     init01.$(exe) &
     init02.$(exe) &
     init03.$(exe) &
