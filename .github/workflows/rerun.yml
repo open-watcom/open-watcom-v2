@@ -2,7 +2,7 @@ name: CI-Rerun
 
 on:
   schedule:
-    - cron: '3/10 * * * *'
+    - cron: '*/15 * * * *'
   workflow_dispatch:
 
 permissions:
