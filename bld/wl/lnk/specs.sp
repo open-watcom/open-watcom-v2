@@ -491,6 +491,19 @@ system begin linuxppc
     op norelocs
 :endsegment
 end
+system begin linuxarm
+:segment Pspecs
+    ARCH arm -bt=linux
+:elsesegment Pwlsystem
+    option osname='Linux ARM'
+    libpath '%WATCOM%/libarm'
+    libpath '%WATCOM%/libarm/linux'
+    format elf
+    runtime linux
+    op exportall
+    op norelocs
+:endsegment
+end
 system begin nt
 :segment Pspecs
     ARCH i386 -bt=nt

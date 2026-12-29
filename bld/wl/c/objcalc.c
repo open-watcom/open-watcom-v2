@@ -730,6 +730,9 @@ static void setDefBase( void )
         case LS_HAVE_X86_CODE:
             FmtData.base = 0x08048000;
             break;
+        case LS_HAVE_ARM_CODE:
+            FmtData.base = 0x00008000;
+            break;
         default:
             break;
         }

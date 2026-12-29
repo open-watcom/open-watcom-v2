@@ -162,6 +162,9 @@ static void SetHeaders( ElfHdr *hdr )
     case LS_HAVE_X86_CODE:
         hdr->eh.e_machine = EM_386;
         break;
+    case LS_HAVE_ARM_CODE:
+        hdr->eh.e_machine = EM_ARM;
+        break;
     default:
         hdr->eh.e_machine = EM_NONE;
         break;
@@ -172,7 +175,14 @@ static void SetHeaders( ElfHdr *hdr )
     } else {
         hdr->eh.e_entry = FindLinearAddr2( &StartInfo.addr );
     }
-    hdr->eh.e_flags = 0;
+    if( LinkState & LS_HAVE_ARM_CODE ) {
+        /* The ARM codegen emits hard-float, so claim that; soft-float
+           objects fed in here would be mislabelled, as the input object
+           flags are not consulted. */
+        hdr->eh.e_flags = EF_ARM_EABI_VER5 | EF_ARM_ABI_FLOAT_HARD;
+    } else {
+        hdr->eh.e_flags = 0;
+    }
     hdr->eh.e_ehsize = sizeof( Elf32_Ehdr );
     hdr->eh.e_phentsize = sizeof( Elf32_Phdr );
     hdr->eh.e_shentsize = sizeof( Elf32_Shdr );

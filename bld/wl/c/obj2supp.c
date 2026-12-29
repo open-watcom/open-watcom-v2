@@ -572,11 +572,25 @@ static void PatchOffset( fix_relo_data *fix, offset val, bool isdelta )
         break;
     case FIX_OFFSET_26:     // Processing is the same, except FIX_OFFSET_26
     case FIX_OFFSET_24:     // uses FIX_SHIFT (it's really a 28-bit offset)
-        oldval = MGET_U32_UN( code );
-        val += oldval;
-        oldval &= 0xFC000000;
-        val &= 0x03FFFFFF;
-        MPUT_32_UN( code, oldval | val );
+        /* ARM A32 branches keep cond/opcode in bits 31:24, so use a
+           24-bit mask there; the 26-bit mask below is for the other
+           targets (e.g. PPC branches, whose field is in bits 25:2). */
+        if( LinkState & LS_HAVE_ARM_CODE ) {
+            /* Add to the stored field (the addend patched in by the
+               Pass-1 StoreFixup call, e.g. -8 bytes for the A32 PC+8
+               bias) modulo 2^24, keeping bits 31:24. */
+            oldval = MGET_U32_UN( code );
+            val += oldval & 0x00FFFFFF;
+            oldval &= 0xFF000000;
+            val &= 0x00FFFFFF;
+            MPUT_32_UN( code, oldval | val );
+        } else {
+            oldval = MGET_U32_UN( code );
+            val += oldval;
+            oldval &= 0xFC000000;
+            val &= 0x03FFFFFF;
+            MPUT_32_UN( code, oldval | val );
+        }
         break;
     case FIX_OFFSET_32:
         oldval = MGET_U32_UN( code );
@@ -987,8 +1001,17 @@ static bool CheckSpecials( fix_relo_data *fix, target_spec *target )
         }
     } else if( fix->type == FIX_OFFSET_21 ) {
         CheckPartialRange( fix, off, 0x001FFFFF, 0x00100000 );
-    } else if( fix->type == FIX_OFFSET_24 ) {   // NYI: repair PPC damage here
-        CheckPartialRange( fix, off, 0x03FFFFFF, 0x02000000 );
+    } else if( (fix->type & FIX_OFFSET_MASK) == FIX_OFFSET_24 ) {
+        if( LinkState & LS_HAVE_ARM_CODE ) {
+            /* A32 branch: the byte delta must fit a signed 24-bit
+               word offset, i.e. lie in [-32MB, 32MB). */
+            soffset delta = (soffset)off;
+            if( delta < -(soffset)0x02000000 || delta >= (soffset)0x02000000 ) {
+                LnkMsg( ERR+LOC+MSG_FIXUP_OFF_RANGE, "a", &fix->loc_addr );
+            }
+        } else { // NYI: repair PPC damage here
+            CheckPartialRange( fix, off, 0x03FFFFFF, 0x02000000 );
+        }
     }
     PatchOffset( fix, off, true );
     fix->os2_selfrel = (FmtData.type & MK_OS2_LX) && FmtData.u.os2fam.gen_rel_relocs;
@@ -1068,6 +1091,36 @@ static void PatchData( fix_relo_data *fix )
         break;
     case FIX_OFFSET_16:
         fix->value += MGET_U16_UN( data );
+        break;
+    case FIX_OFFSET_21:
+    case FIX_OFFSET_24:
+    case FIX_OFFSET_26:
+        if( fix->type & FIX_SHIFT ) {
+            unsigned_32 mask;
+            unsigned_32 topbit;
+            unsigned_32 utemp;
+
+            /* Extract the shifted field, sign-extended, using the
+               same widths as PatchOffset: 21 bits for FIX_OFFSET_21,
+               the low 24 bits for ARM branches, 26 bits otherwise. */
+            if( (fix->type & FIX_OFFSET_MASK) == FIX_OFFSET_21 ) {
+                mask = 0x001FFFFF;
+                topbit = 0x00100000;
+            } else if( LinkState & LS_HAVE_ARM_CODE ) {
+                mask = 0x00FFFFFF;
+                topbit = 0x00800000;
+            } else {
+                mask = 0x03FFFFFF;
+                topbit = 0x02000000;
+            }
+            utemp = MGET_U32_UN( data ) & mask;
+            if( utemp & topbit ) {      // it is negative
+                utemp |= ~mask;         // sign extend
+            }
+            fix->value += (offset)(utemp << 2);
+        } else {
+            fix->value += MGET_U32_UN( data );
+        }
         break;
     case FIX_OFFSET_32:
         fix->value += MGET_U32_UN( data );
@@ -1698,6 +1751,15 @@ static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *s
             } else {
                 breloc->item.elf.info = R_PPC_REL32;
                 LnkMsg( LOC + ERR + MSG_INVALID_FLAT_RELOC, "a", &fix->loc_addr );
+            }
+            break;
+        case LS_HAVE_ARM_CODE:
+            /* FmtReloc only calls us when relocs were requested, so
+               emit a 32-bit ARM reloc (a norelocs link never gets here). */
+            if( fix->type & FIX_REL ) {
+                breloc->item.elf.info = R_ARM_REL32;
+            } else {
+                breloc->item.elf.info = R_ARM_ABS32;
             }
             break;
         case LS_HAVE_X64_CODE:
