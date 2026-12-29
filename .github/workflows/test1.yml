@@ -9,4 +9,5 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - run: echo "Event: $GITHUB_EVENT_NAME"
+      - run: |
+          echo "Event: $GITHUB_EVENT_NAME"
