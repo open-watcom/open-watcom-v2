@@ -181,7 +181,7 @@ jobs:
           done < <(jq -r '
             .[] |
             select(
-              .conclusion == "failure" and
+              (.conclusion == "failure" or .conclusion == "cancelled") and
               ((.steps // []) | length) == 0
             ) |
             .id
