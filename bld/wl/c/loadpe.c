@@ -79,7 +79,6 @@
 #ifdef _OS2
 
 #define MINIMUM_SEG_SHIFT       2           /* Corresponds to 2^2 == 4 bytes */
-#define DEFAULT_SEG_SHIFT       9           /* Corresponds to 2^9 == 512 bytes */
 
 #define STUB_ALIGN              8U          /* for PE format */
 
@@ -1169,6 +1168,41 @@ void FiniPELoadFile( void )
     unsigned        section_size;
     unsigned        image_size;
 
+    if( isFlatImage() ) {
+        /*
+         * Section alignment is below the page size, so the loader maps the
+         * file as one block: file offsets must be equal to RVAs and the
+         * PE format requires file alignment == section alignment (the lower
+         * limit of 512 bytes doesn't apply here).
+         */
+        if( FmtData.u.os2fam.segment_shift == -1 ) {
+            file_align = FmtData.objalign;
+        } else {
+            file_align = 1UL << FmtData.u.os2fam.segment_shift;
+            if( file_align != FmtData.objalign ) {
+                LnkMsg( WRN+MSG_VALUE_INCORRECT, "s", "ALIGNMENT" );
+                file_align = FmtData.objalign;
+            }
+        }
+    } else {
+        /*
+         * Normal image, sections are mapped one by one. The PE format
+         * requires FileAlignment to be a power of two from 512 bytes up to
+         * 64 KB, not greater than SectionAlignment.
+         */
+        if( FmtData.u.os2fam.segment_shift == -1 ) {
+            file_align = 1UL << DEF_SEG_SHIFT;
+        } else {
+            file_align = 1UL << FmtData.u.os2fam.segment_shift;
+            if( file_align > FmtData.objalign ) {
+                LnkMsg( WRN+MSG_VALUE_INCORRECT, "s", "ALIGNMENT" );
+                file_align = FmtData.objalign;
+            } else if( file_align < 1UL << DEF_SEG_SHIFT ) {
+                LnkMsg( WRN+MSG_VALUE_INCORRECT, "s", "ALIGNMENT" );
+                file_align = 1UL << DEF_SEG_SHIFT;
+            }
+        }
+    }
     CheckNumRelocs();
     num_objects = FindNumObjects();
     memset( &pehdr, 0, sizeof( pehdr ) ); /* zero all header fields */
@@ -1215,22 +1249,6 @@ void FiniPELoadFile( void )
         PE64( pehdr ).image_base.u._32[1] = 0;
         PE64( pehdr ).object_align = FmtData.objalign;
 
-        /*
-         *  I have changed this to allow programmers to control this shift. MS has 0x20 byte segments
-         *  in some drivers! Who are we to argue? Never mind it's against the PE spec.
-         */
-        if( FmtData.u.os2fam.segment_shift < MINIMUM_SEG_SHIFT ) {
-            LnkMsg( WRN+MSG_VALUE_INCORRECT, "s", "ALIGNMENT" );
-            FmtData.u.os2fam.segment_shift = DEFAULT_SEG_SHIFT;
-        }
-
-        file_align = 1UL << FmtData.u.os2fam.segment_shift;
-        if( isFlatImage() ) {
-            /*
-             * the file is a copy of the RVA space, see isFlatImage()
-             */
-            file_align = FmtData.objalign;
-        }
         PE64( pehdr ).file_align = file_align;
 
         if( FmtData.u.pe.osv_specd ) {
@@ -1330,11 +1348,6 @@ void FiniPELoadFile( void )
             image_size += __ROUND_UP_SIZE( section_size, FmtData.objalign );
             ++tbl_obj;
         }
-        if( isFlatImage() ) {
-            SectionFileOffset( image_size, file_align );
-        } else {
-            NullAlign( file_align ); /* pad out last page */
-        }
         PE64( pehdr ).image_size = image_size;
         PE64( pehdr ).headers_size = objects[0].physical_offset;
     } else {
@@ -1400,22 +1413,6 @@ void FiniPELoadFile( void )
         PE32( pehdr ).image_base = FmtData.base;
         PE32( pehdr ).object_align = FmtData.objalign;
 
-        /*
-         *  I have changed this to allow programmers to control this shift. MS has 0x20 byte segments
-         *  in some drivers! Who are we to argue? Never mind it's against the PE spec.
-         */
-        if( FmtData.u.os2fam.segment_shift < MINIMUM_SEG_SHIFT ) {
-            LnkMsg( WRN+MSG_VALUE_INCORRECT, "s", "ALIGNMENT" );
-            FmtData.u.os2fam.segment_shift = DEFAULT_SEG_SHIFT;
-        }
-
-        file_align = 1UL << FmtData.u.os2fam.segment_shift;
-        if( isFlatImage() ) {
-            /*
-             * the file is a copy of the RVA space, see isFlatImage()
-             */
-            file_align = FmtData.objalign;
-        }
         PE32( pehdr ).file_align = file_align;
 
         if( FmtData.u.pe.osv_specd ) {
@@ -1519,14 +1516,10 @@ void FiniPELoadFile( void )
             image_size += __ROUND_UP_SIZE( section_size, FmtData.objalign );
             ++tbl_obj;
         }
-        if( isFlatImage() ) {
-            SectionFileOffset( image_size, file_align );
-        } else {
-            NullAlign( file_align ); /* pad out last page */
-        }
         PE32( pehdr ).image_size = image_size;
         PE32( pehdr ).headers_size = objects[0].physical_offset;
     }
+    SectionFileOffset( image_size, file_align );
     DBIWrite();
     SeekLoad( stub_len );
 

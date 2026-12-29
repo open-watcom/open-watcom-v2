@@ -430,6 +430,9 @@ void FiniOS2FlatLoadFile( void )
     unsigned long       count;
     unsigned            last_page;
 
+    if( FmtData.u.os2fam.segment_shift == -1 ) {
+        FmtData.u.os2fam.segment_shift = 0;
+    }
     memset( &exe_head, 0, sizeof( exe_head ) ); /* zero all header fields */
     stub_len = WriteStubFile( STUB_ALIGN );
     curr_loc  = sizeof( os2_flat_header );

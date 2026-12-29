@@ -978,6 +978,9 @@ void FiniOS2LoadFile( void )
     FILE                *res_fp;        // Handle for resources file
     ResTable            outRes;         // Resources to go out
 
+    if( FmtData.u.os2fam.segment_shift == -1 ) {
+        FmtData.u.os2fam.segment_shift = 0;
+    }
     stub_len = WriteStubFile( STUB_ALIGN );
     temp = sizeof( os2_exe_header );
     exe_head.segment_off = temp;
