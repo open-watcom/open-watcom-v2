@@ -664,7 +664,6 @@ STATIC RET_T imply( TARGET *targ, const char *drive, const char *dir,
 
         if( UseDefaultSList
           && slist == NULL
-          && slistEmptyTargDepPath != NULL
           && !Glob.compat_nmake ) {
             _makepath( buf, NULL, NULL, fname, cursuf->node.name );
             /* try to find this file on path or in targets */
@@ -684,10 +683,6 @@ STATIC RET_T imply( TARGET *targ, const char *drive, const char *dir,
              * No Default Slist found so must continue and find
              * another slist
              */
-            MemFree( buf );
-            continue;
-        }
-        if( slist == NULL && ok ) {
             MemFree( buf );
             continue;
         }
