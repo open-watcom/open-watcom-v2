@@ -160,6 +160,9 @@ static  ONE_OP  DoAdd;
 static  bool    DoAdd( instruction *a, instruction *b )
 /*****************************************************/
 {
+    /* A following word may consume the carry or borrow from either operation. */
+    if( (a->ins_flags | b->ins_flags) & INS_CC_USED )
+        return( false );
     return( MergeTwo( a, b, OP2VAL( a ) + OP2VAL( b ) ) );
 }
 
