@@ -162,8 +162,9 @@ static  bool    CommonInstr( ins_entry *old, ins_entry *add )
         if( _Label( old ) != _Label( add ) )
             optreturn( false );
 #if _TARGET_RISC
-        if( old->oc.oc_jcond.index != add->oc.oc_jcond.index )
-            return( false );
+        if( old->oc.oc_jcond.index != add->oc.oc_jcond.index
+         || old->oc.oc_jcond.index2 != add->oc.oc_jcond.index2 )
+            optreturn( false );
 #endif
         break;
     case OC_RET:
@@ -172,6 +173,15 @@ static  bool    CommonInstr( ins_entry *old, ins_entry *add )
         break;
     case OC_NORET:
         break;
+#if _TARGET_RISC
+    case OC_RCODE:
+        /* compare fields individually: oc_riscins padding is uninitialized. */
+        if( old->oc.oc_rins.opcode != add->oc.oc_rins.opcode
+         || old->oc.oc_rins.sym    != add->oc.oc_rins.sym
+         || old->oc.oc_rins.reloc  != add->oc.oc_rins.reloc )
+            optreturn( false );
+        break;
+#endif
     default:
         if( !Equal( &add->oc.oc_entry.data, &old->oc.oc_entry.data, _InsLen( add ) - offsetof( oc_entry, data ) ) )
             optreturn( false );
