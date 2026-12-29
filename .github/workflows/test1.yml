@@ -1,0 +1,12 @@
+name: Schedule-Test
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Event: $GITHUB_EVENT_NAME"
