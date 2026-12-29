@@ -461,19 +461,27 @@ static orl_return DeclareSegment( orl_sec_handle sec )
     segnode                 *snode;
     const char              *name;
     unsigned char           *contents;
-    size_t                  len;
     orl_sec_flags           flags;
     orl_sec_type            type;
     size_t                  numlines;
     unsigned                segidx;
+    bool                    isimpsec;
 
+    #define IDATANAME_LEN   (sizeof( CoffIDataSegName ) - 1)
+
+    name = ORLSecGetName( sec );
+    isimpsec = false;
+    if( ObjFileFormat == FILE_FMT_COFF
+      && strnicmp( CoffIDataSegName, name, IDATANAME_LEN ) == 0 ) {
+        isimpsec = true;
+    }
     type = ORLSecGetType( sec );
-    if( type != ORL_SEC_TYPE_NO_BITS
+    if( !isimpsec
+      && type != ORL_SEC_TYPE_NO_BITS
       && type != ORL_SEC_TYPE_PROG_BITS ) {
          return( ORL_OKAY );
     }
     flags = ORLSecGetFlags( sec );
-    name = ORLSecGetName( sec );
     sdata = AllocSegData();
     segidx = ORLCvtSecHdlToIdx( sec );
     segidx = AllocNodeIdx( &SegNodes, segidx );
@@ -481,19 +489,18 @@ static orl_return DeclareSegment( orl_sec_handle sec )
     snode->sdata = sdata;
     snode->handle = sec;
     sdata->iscdat = ( (flags & ORL_SEC_FLAG_COMDAT) != 0 );
-    len = sizeof( CoffIDataSegName ) - 1;
-    if( strnicmp( CoffIDataSegName, name, len ) == 0 ) {
+    if( isimpsec ) {
         SeenDLLRecord();
         CurrMod->flags_mod |= MOD_IMPORT_LIB;
-        if( name[len] == '$'
-          && name[len + 1] == '6' ) {
+        if( name[IDATANAME_LEN] == '$'
+          && name[IDATANAME_LEN + 1] == '6' ) {
             /*
              * .idata$6 it is the segment containg the name
              */
             ORLSecGetContents( sec, (unsigned_8 **)&ImpExternalName );
             ImpExternalName += 2;
-        } else if( name[len] == '$'
-          && name[len + 1] == '4' ) {
+        } else if( name[IDATANAME_LEN] == '$'
+          && name[IDATANAME_LEN + 1] == '4' ) {
             /*
              * .idata$4 it is an import by ordinal
              */
@@ -537,6 +544,9 @@ static orl_return DeclareSegment( orl_sec_handle sec )
     if( numlines > 0 ) {
         DBIAddLines( sdata, (const void *)ORLSecGetLines( sec ), numlines * ORL_STRUCT_SIZEOF( orl_linnum ), true );
     }
+
+    #undef IDATANAME_LEN
+
     return( ORL_OKAY );
 }
 
@@ -896,7 +906,7 @@ static void ScanImported( void )
 }
 
 static orl_sec_return_func SegmentJumpTable[] = {
-    NullFunc,           /* ORL_SEC_TYPE_NONE */
+    DeclareSegment,     /* ORL_SEC_TYPE_NONE */
     DeclareSegment,     /* ORL_SEC_TYPE_NO_BITS (bss) */
     DeclareSegment,     /* ORL_SEC_TYPE_PROG_BITS */
     NullFunc,           /* ORL_SEC_TYPE_SYM_TABLE */
