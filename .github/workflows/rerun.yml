@@ -1,39 +1,215 @@
 name: CI-Rerun
 
 on:
-  workflow_run:
-    workflows: [CI-Build, Release]
-    types: [completed]
+  schedule:
+    - cron: '3/10 * * * *'
+  workflow_dispatch:
 
 permissions:
   actions: write
+  checks: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  WORKFLOWS: ${{ vars.CI_RERUN_WORKFLOWS || 'CI-Build Release' }}
+  RETRY_DELAY: ${{ vars.CI_RERUN_DELAY || '1800' }}
+  MAX_ATTEMPTS: ${{ vars.CI_RERUN_MAX_ATTEMPTS || '5' }}
+
+concurrency:
+  group: ci-rerun
+  cancel-in-progress: false
 
 jobs:
   rerun:
-    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 5
     runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      RUN: ${{ github.event.workflow_run.id }}
-      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+
     steps:
-    - name: Wait before retry
-      run: sleep 600
-
-    - name: Rerun if a job never got a runner
+    - name: Retry workflows with runner allocation failures
+      shell: bash
       run: |
-        status=$(gh api "repos/$GH_REPO/actions/runs/$RUN" --jq '.status')
-        attempt=$(gh api "repos/$GH_REPO/actions/runs/$RUN" --jq '.run_attempt')
+        set -euo pipefail
 
-        if [ "$status" != "completed" ] || [ "$attempt" != "$ATTEMPT" ]; then
-          exit 0
+        echo "CI-Rerun started"
+        echo "Repository: $GH_REPO"
+        echo "Workflows: $WORKFLOWS"
+        echo "Retry delay: $RETRY_DELAY seconds"
+        echo "Maximum attempts: $MAX_ATTEMPTS"
+
+        if ! [[ "$RETRY_DELAY" =~ ^[0-9]+$ && "$MAX_ATTEMPTS" =~ ^[0-9]+$ ]]; then
+          echo "::error::Invalid retry configuration"
+          exit 1
         fi
 
-        n=$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" \
-            --jq '[.jobs[] | select(.conclusion != "success" and .conclusion != "skipped" and (.steps | length) == 0)] | length' |
-            awk '{s += $1} END {print s+0}')
+        workflows=$(gh api --paginate \
+          "repos/$GH_REPO/actions/workflows?per_page=100" \
+          --jq '.workflows[] | [.name, .id] | @tsv')
 
-        if [ "$n" -gt 0 ]; then
-          gh run rerun "$RUN" --failed
-        fi
+        for workflow in $WORKFLOWS; do
+          echo "::group::Workflow: $workflow"
+
+          id=$(printf '%s\n' "$workflows" |
+            awk -F '\t' -v name="$workflow" '$1 == name {print $2}')
+
+          if [ -z "$id" ]; then
+            echo "::warning::Workflow not found: $workflow"
+            echo "::endgroup::"
+            continue
+          fi
+
+          echo "Workflow ID: $id"
+
+          run=$(gh api \
+            "repos/$GH_REPO/actions/workflows/$id/runs?per_page=1" \
+            --jq '.workflow_runs[0]')
+
+          if [ "$run" = "null" ]; then
+            echo "No workflow runs found"
+            echo "::endgroup::"
+            continue
+          fi
+
+          run_id=$(jq -r '.id' <<< "$run")
+          status=$(jq -r '.status' <<< "$run")
+          conclusion=$(jq -r '.conclusion' <<< "$run")
+          attempt=$(jq -r '.run_attempt' <<< "$run")
+
+          echo "Run ID: $run_id"
+          echo "Status: $status"
+          echo "Conclusion: $conclusion"
+          echo "Attempt: $attempt"
+          echo "Created: $(jq -r '.created_at' <<< "$run")"
+          echo "Updated: $(jq -r '.updated_at' <<< "$run")"
+
+          if [ "$status" != "completed" ]; then
+            echo "Skip: workflow is not completed"
+            echo "::endgroup::"
+            continue
+          fi
+
+          if [ "$conclusion" != "failure" ]; then
+            echo "Skip: workflow did not fail"
+            echo "::endgroup::"
+            continue
+          fi
+
+          if [ "$attempt" -ge "$MAX_ATTEMPTS" ]; then
+            echo "Skip: maximum attempts reached"
+            echo "::endgroup::"
+            continue
+          fi
+
+          echo "Loading jobs for attempt $attempt"
+
+          jobs=$(gh api --paginate --slurp \
+            "repos/$GH_REPO/actions/runs/$run_id/attempts/$attempt/jobs?per_page=100" |
+            jq '[.[] | .jobs[]]')
+
+          echo "Job count: $(jq 'length' <<< "$jobs")"
+
+          jq -r '
+            .[] |
+            "Job: \(.name)" +
+            " | id=\(.id)" +
+            " | status=\(.status)" +
+            " | conclusion=\(.conclusion)" +
+            " | runner_id=\(.runner_id)" +
+            " | runner_name=\(.runner_name)" +
+            " | started_at=\(.started_at)" +
+            " | completed_at=\(.completed_at)" +
+            " | steps=\((.steps // []) | length)"
+          ' <<< "$jobs"
+
+          completed=$(jq -r '
+            [.[] | .completed_at | select(. != null)] | max // empty
+          ' <<< "$jobs")
+
+          if [ -z "$completed" ]; then
+            echo "::warning::No completed_at timestamp available"
+            echo "::endgroup::"
+            continue
+          fi
+
+          now=$(date -u +%s)
+          finished=$(date -u -d "$completed" +%s)
+          elapsed=$((now - finished))
+
+          echo "Latest job completion: $completed"
+          echo "Elapsed: $elapsed seconds"
+
+          if [ "$elapsed" -lt "$RETRY_DELAY" ]; then
+            echo "Skip: retry delay not reached"
+            echo "::endgroup::"
+            continue
+          fi
+
+          retry=false
+
+          while IFS= read -r job_id; do
+            echo "Checking annotations for job $job_id"
+
+            if ! annotations=$(gh api --paginate --slurp \
+              "repos/$GH_REPO/check-runs/$job_id/annotations?per_page=100" |
+              jq '[.[][]]'); then
+              echo "::warning::Cannot retrieve annotations for job $job_id"
+              continue
+            fi
+
+            echo "Annotation count: $(jq 'length' <<< "$annotations")"
+
+            jq -r '
+              .[] |
+              "Annotation:" +
+              " level=\(.annotation_level)" +
+              " title=\(.title)" +
+              " message=\(.message)"
+            ' <<< "$annotations"
+
+            if jq -e '
+              any(.[];
+                .annotation_level == "failure" and
+                ((.message // "") | contains(
+                  "The job was not acquired by Runner of type hosted even after multiple attempts"
+                ))
+              )
+            ' <<< "$annotations" > /dev/null; then
+              echo "Runner allocation failure confirmed"
+              retry=true
+              break
+            fi
+
+          done < <(jq -r '
+            .[] |
+            select(
+              .conclusion == "failure" and
+              ((.steps // []) | length) == 0
+            ) |
+            .id
+          ' <<< "$jobs")
+
+          if [ "$retry" != true ]; then
+            echo "Skip: no confirmed runner allocation failure"
+            echo "::endgroup::"
+            continue
+          fi
+
+          latest=$(gh api \
+            "repos/$GH_REPO/actions/workflows/$id/runs?per_page=1" \
+            --jq '.workflow_runs[0]')
+
+          if [ "$(jq -r '.id' <<< "$latest")" != "$run_id" ] ||
+             [ "$(jq -r '.run_attempt' <<< "$latest")" != "$attempt" ] ||
+             [ "$(jq -r '.status' <<< "$latest")" != "completed" ] ||
+             [ "$(jq -r '.conclusion' <<< "$latest")" != "failure" ]; then
+            echo "Skip: workflow state changed"
+            echo "::endgroup::"
+            continue
+          fi
+
+          echo "Retrying failed jobs in run $run_id"
+          gh run rerun "$run_id" --failed
+
+          echo "::endgroup::"
+        done
+
+        echo "CI-Rerun finished"
