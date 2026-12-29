@@ -473,6 +473,9 @@ static token_idx array_element( asm_sym_handle sym, asm_sym_handle struct_sym, t
 #if defined( _STANDALONE_ )
                 case TC_ID:
                     init_sym = AsmLookup( tokbuf->tokens[cur_pos].string_ptr );
+                    if( init_sym == NULL ) {
+                        return( INVALID_IDX );
+                    }
                     data += init_sym->offset;
                     break;
 #endif
@@ -651,6 +654,9 @@ static token_idx array_element( asm_sym_handle sym, asm_sym_handle struct_sym, t
 #if defined( _STANDALONE_ )
                         case TC_ID:
                             init_sym = AsmLookup( tokbuf->tokens[cur_pos].string_ptr );
+                            if( init_sym == NULL ) {
+                                return( INVALID_IDX );
+                            }
                             data += init_sym->offset;
                             break;
 #endif
@@ -846,6 +852,9 @@ bool data_init( token_buffer *tokbuf, token_idx sym_loc, token_idx initializer_l
     case T_STRUCT:
         mem_type = MT_STRUCT;
         struct_sym = AsmLookup( tokbuf->tokens[initializer_loc].string_ptr );
+        if( struct_sym == NULL ) {
+            return( RC_ERROR );
+        }
         no_of_bytes = GetStructSize( struct_sym );
         if( Options.mode & MODE_IDEAL )
             sym->structure = struct_sym;
