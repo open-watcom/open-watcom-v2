@@ -232,12 +232,12 @@ static unsigned long WriteOS2Relocs( group_entry *group )
     unsigned long relocsize;
     unsigned long relocnum;
 
-    relocsize = RelocSize( group->g.reloclist );
+    relocsize = RelocSize( group->u.reloclist );
     relocnum = relocsize / sizeof( os2_reloc_item );
     if( relocnum == 0 )
         return( 0 );
     WriteLoadU16( relocnum );
-    DumpRelocList( group->g.reloclist );
+    DumpRelocList( group->u.reloclist );
     return( relocsize );
 }
 
@@ -668,7 +668,7 @@ static unsigned long WriteEntryTable( void )
     entry_export    *start;
     entry_export    *place;
     entry_export    *prev;
-    ordinal_t       prevord;
+    ordinal_type    prevord;
     unsigned long   size;
     unsigned        gap;
     unsigned        entries;
@@ -841,7 +841,7 @@ void ChkOS2Exports( void )
             LnkMsg( ERR+MSG_EXP_SYM_NOT_FOUND, "s", sym->name );
         } else {
             exp->addr = sym->addr;
-            if( sym->p.seg == NULL
+            if( sym->p.sdata == NULL
               || IS_SYM_IMPORTED( sym ) ) {
                 if( FmtData.type & (MK_OS2_FLAT | MK_WIN_VXD) ) {
                     // MN: Create a forwarder - add a special flag?
@@ -851,7 +851,7 @@ void ChkOS2Exports( void )
                     LnkMsg( ERR+MSG_CANT_EXPORT_ABSOLUTE, "S", sym );
                 }
             } else {
-                group = sym->p.seg->u.leader->group;
+                group = sym->p.sdata->u.leader->group;
                 if( FmtData.type & (MK_OS2_FLAT | MK_WIN_VXD) ) {
                     exp->addr.off -= group->addr.off;
                     if( GET_SEG_PMODE_DPL( group->segflags ) == 2 ) {
@@ -978,6 +978,9 @@ void FiniOS2LoadFile( void )
     FILE                *res_fp;        // Handle for resources file
     ResTable            outRes;         // Resources to go out
 
+    if( FmtData.u.os2fam.segment_shift == -1 ) {
+        FmtData.u.os2fam.segment_shift = 0;
+    }
     stub_len = WriteStubFile( STUB_ALIGN );
     temp = sizeof( os2_exe_header );
     exe_head.segment_off = temp;

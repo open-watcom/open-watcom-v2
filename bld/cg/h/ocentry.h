@@ -103,8 +103,8 @@ typedef byte                cond_no;
 /* aligned */
 
 typedef struct oc_header {
-    obj_length              objlen;
     oc_class                class;
+    obj_length              objlen;
     oc_length               reclen;
 } oc_header;
 

@@ -222,8 +222,8 @@ entry_export *AllocExport( const char *name, size_t len )
 #define EXPDEF_RESIDENT 0x40
 #define EXPDEF_IOPLMASK 0x1F
 
-void MSExportKeyword( const length_name *expname, const length_name *intname, unsigned flags, ordinal_t ordinal )
-/***************************************************************************************************************/
+void MSExportKeyword( const length_name *expname, const length_name *intname, unsigned flags, ordinal_type ordinal )
+/******************************************************************************************************************/
 // Process the Microsoft Export keyword.
 {
     entry_export    *exp;
@@ -287,13 +287,16 @@ static symbol *GetIATSym( symbol *sym )
     return( SymOp( ST_CREATE, iatname, prefixlen ) );
 }
 
-void MSImportKeyword( symbol *sym, const length_name *modname, const length_name *extname, ordinal_t ordinal )
-/************************************************************************************************************/
+void MSImportKeyword( symbol *sym, const length_name *modname, const length_name *extname, ordinal_type ordinal )
+/***************************************************************************************************************/
 /* process the MS import keyword definition */
 {
     dll_sym_info    *dll;
 
     if( (sym->info & SYM_DEFINED) == 0 ) {
+        if( IS_SYM_WEAK_ALIAS( sym ) ) {
+            ClearSymUnion( sym );
+        }
         sym->info |= SYM_DEFINED | SYM_1_DCE_REF;
         if( LinkFlags & LF_STRIP_CODE ) {
             DefStripImpSym( sym );
@@ -307,13 +310,13 @@ void MSImportKeyword( symbol *sym, const length_name *modname, const length_name
             SET_SYM_TYPE( dll->iatsym, SYM_IMPORTED );
             dll->iatsym->p.import_dll = NULL;
         }
-        dll->m.modnum = AddNameTable( modname->name, modname->len, true, &FmtData.u.os2fam.mod_ref_list );
+        dll->u.modnum = AddNameTable( modname->name, modname->len, true, &FmtData.u.os2fam.mod_ref_list );
         if( ordinal == IMP_BY_NAME ) {
             dll->isordinal = false;
-            dll->u.entry = AddNameTable( extname->name, extname->len, false, &FmtData.u.os2fam.imp_tab_list );
+            dll->u1.entry = AddNameTable( extname->name, extname->len, false, &FmtData.u.os2fam.imp_tab_list );
         } else {
             dll->isordinal = true;
-            dll->u.ordinal = ordinal;
+            dll->u1.ordinal = ordinal;
         }
     }
 }
@@ -327,10 +330,11 @@ void KillDependantSyms( symbol *sym )
     }
 }
 
-void CheckExport( const char *name, ordinal_t ordinal, bool cmpcase )
-/*******************************************************************/
-/* check if the name is exported and hasn't been assigned a value, and if so,
- * give it the specified value */
+void CheckExport( const char *name, ordinal_type ordinal, bool cmpcase )
+/***********************************************************************
+ * check if the name is exported and hasn't been assigned a value, and if so,
+ * give it the specified value
+ */
 {
     entry_export    *place;
     entry_export    *prev;
@@ -358,10 +362,10 @@ void CheckExport( const char *name, ordinal_t ordinal, bool cmpcase )
     }
 }
 
-ordinal_t FindEntryOrdinal( addr_type addr, group_entry *group )
-/**************************************************************/
+ordinal_type FindEntryOrdinal( addr_type addr, group_entry *group )
+/*****************************************************************/
 {
-    ordinal_t       max_ord;
+    ordinal_type    max_ord;
     entry_export    **owner;
     entry_export    *exp;
 

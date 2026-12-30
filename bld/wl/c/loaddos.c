@@ -178,17 +178,17 @@ static bool WriteSegData( void *_sdata, void *_start )
 
     if( !sdata->isuninit
       && !sdata->isdead ) {
-        newpos = *start + sdata->a.delta;
+        newpos = *start + sdata->u1.delta;
         if( newpos + (soffset)sdata->length > 0 ) {
             if( newpos > COMAmountWritten ) {
                 pad = newpos - COMAmountWritten;
                 PadLoad( pad );
-                WriteInfoLoad( sdata->u1.vm_ptr, sdata->length );
+                WriteInfoLoad( sdata->vm.ptr, sdata->length );
                 COMAmountWritten += sdata->length + pad;
             } else {
                 pad = COMAmountWritten - newpos;
                 if( sdata->length > 0 ) {
-                    WriteInfoLoad( sdata->u1.vm_ptr + pad, sdata->length - pad );
+                    WriteInfoLoad( sdata->vm.ptr + pad, sdata->length - pad );
                 }
                 COMAmountWritten += sdata->length - pad;
             }

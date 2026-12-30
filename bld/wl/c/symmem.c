@@ -181,7 +181,9 @@ void BasicInitSym( symbol *sym )
     sym->next_by_publist = NULL;
     SET_ADDR_UNDEFINED( sym->addr );
     sym->mod = NULL;
-    sym->p.seg = NULL;
+    sym->p.sdata = NULL;
+    sym->alias.u.ptr = NULL;
+    sym->alias.len = 0;
     sym->info = SYM_REGULAR | SYM_IN_CURRENT;
     sym->u.altdefs = NULL;      // this sets all union members to zero.
     sym->e.def = NULL;          // ditto

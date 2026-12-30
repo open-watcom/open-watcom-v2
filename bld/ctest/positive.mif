@@ -35,6 +35,8 @@ opt_cmp02 = -za99
 opt_float04 = -za99
 opt_init21 = -za99
 opt_init22 = -za99
+opt_init24 = -za99
+opt_init25 = -za99 -aa
 opt_opt09 = -za
 opt_opt41 = -ot -ol+
 opt_opt45 = -za99
@@ -139,6 +141,7 @@ positive_tests = &
     i6405.$(exe) &
     i6407.$(exe) &
     i6408.$(exe) &
+    i6409.$(exe) &
     init01.$(exe) &
     init02.$(exe) &
     init03.$(exe) &
@@ -162,6 +165,8 @@ positive_tests = &
     init21.$(exe) &
     init22.$(exe) &
     init23.$(exe) &
+    init24.$(exe) &
+    init25.$(exe) &
     inline01.$(exe) &
     inline04.$(exe) &
     int01.$(exe) &

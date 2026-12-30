@@ -60,7 +60,7 @@ void SetOS2Fmt( void )
     FmtData.def_ext = E_LOAD;
     FmtData.u.os2fam.flags = MULTIPLE_AUTO_DATA;
     FmtData.u.os2fam.heapsize = 0;
-    FmtData.u.os2fam.segment_shift = 0;
+    FmtData.u.os2fam.segment_shift = -1;
     FmtData.u.os2fam.module_name = NULL;
     FmtData.u.os2fam.stub_file_name = NULL;
     FmtData.u.os2fam.seg_flags = NULL;
@@ -1222,7 +1222,7 @@ static bool ProcPE( void )
 {
     ProcOne( PESubFormats, SEP_NO );
     FmtData.u.os2fam.heapsize = DEF_VALUE;      // another arbitrary non-zero default
-    FmtData.u.os2fam.segment_shift = 9;         // 512 byte arbitrary rounding
+//    FmtData.u.os2fam.segment_shift = DEF_VALUE; // 512 byte arbitrary rounding
     FmtData.u.pe.heapcommit = DEF_VALUE;        // arbitrary non-zero default.
     FmtData.u.pe.stackcommit = DEF_VALUE;
     return( true );

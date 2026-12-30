@@ -415,12 +415,13 @@ static void WipeSym( symbol *sym )
             FreeImport( sym->p.import_dll );
             sym->p.import_dll = NULL;
         }
-    } else if( IS_SYM_ALIAS( sym ) ) {
-        if( sym->p.alias.u.ptr != NULL ) {
-            MemFree( sym->p.alias.u.ptr );
-            sym->p.alias.u.ptr = NULL;
+    } else if( IS_SYM_ALIAS( sym )
+      || IS_SYM_WEAK_ALIAS( sym ) ) {
+        if( sym->alias.u.ptr != NULL ) {
+            MemFree( sym->alias.u.ptr );
+            sym->alias.u.ptr = NULL;
         }
-        sym->u.aliaslen = 0;    // make sure this is nulled again
+        sym->alias.len = 0;    // make sure this is nulled again
     }
 }
 
@@ -620,15 +621,18 @@ symbol *SymOpNWPfx( sym_flags symop, const char *name, size_t length, const char
     return( sym );
 }
 
+#define MAX_ALIAS_DEPTH 64
+
 static void SetSymAlias( symbol *sym, const char *target, size_t targetlen )
 /**************************************************************************/
 {
-    if( IS_SYM_ALIAS( sym ) ) {
+    if( IS_SYM_ALIAS( sym )
+      || IS_SYM_WEAK_ALIAS( sym ) ) {
         WipeSym( sym );
     }
     SET_SYM_TYPE( sym, SYM_ALIAS );
-    sym->p.alias.u.ptr = MemToStringSafe( target, targetlen );
-    sym->u.aliaslen = targetlen;
+    sym->alias.u.ptr = MemToStringSafe( target, targetlen );
+    sym->alias.len = targetlen;
     sym->info |= SYM_DEFINED;           /* an alias can't be undefined */
     sym->info &= ~SYM_WAS_LAZY;
 }
@@ -661,6 +665,105 @@ void MakeSymAlias( const char *name, size_t namelen, const char *target, size_t 
      */
     targ = SymOp( ST_CREATE, target, targetlen );
     SetSymAlias( sym, targ->name.u.ptr, targetlen );
+}
+
+void MakeSymWeakAlias( const char *name, size_t namelen, const char *target, size_t targetlen )
+/**********************************************************************************************
+ * make a symbol table weak alias
+ *
+ * A weak alias is an undefined symbol which remembers the name of its
+ * substitute. Any real definition of the symbol replaces it. The substitute
+ * is used only if the symbol is still undefined after library search.
+ */
+{
+    symbol      *sym;
+
+    if( namelen == targetlen
+      && (*CmpNRtn)( name, target, namelen ) == 0 ) {
+        char    *buff;
+
+        DUPSTR_STACK( buff, target, targetlen );
+        LnkMsg( WRN+MSG_CIRCULAR_ALIAS_FOUND, "s", buff );
+        return;                 // <--------- NOTE: premature return!!!!
+    }
+    sym = SymOp( ST_CREATE | ST_NOALIAS, name, namelen );
+    if( (sym->info & SYM_DEFINED)
+      || IS_SYM_ALIAS( sym ) ) {
+        return;                 // <--------- NOTE: premature return!!!!
+    }
+    if( IS_SYM_WEAK_ALIAS( sym ) ) {
+        /*
+         * the same record is usually present in many modules, so report
+         * only a different substitute; the first one stays in effect
+         */
+        if( sym->alias.len != targetlen
+          || (*CmpNRtn)( sym->alias.u.ptr, target, targetlen ) != 0 ) {
+            LnkMsg( WRN+MSG_MULTIPLE_ALIASES, "S", sym );
+        }
+        return;                 // <--------- NOTE: premature return!!!!
+    }
+    ClearSymUnion( sym );
+    SET_SYM_TYPE( sym, SYM_WEAK_ALIAS );
+    sym->alias.u.ptr = MemToStringSafe( target, targetlen );
+    sym->alias.len = targetlen;
+    sym->info &= ~SYM_WAS_LAZY;
+    /*
+     * the symbol may already be passed by the library search loop,
+     * so another pass is needed to search for the substitute
+     */
+    if( (LinkState & LS_SEARCHING_LIBRARIES)
+      && (sym->info & SYM_CHECKED) ) {
+        LinkState |= LS_LIBRARIES_ADDED;
+    }
+}
+
+void RefWeakAliasTarget( symbol *sym )
+/*************************************
+ * make sure the substitute of a weak alias exists and is referenced,
+ * so it is searched for in libraries
+ */
+{
+    SymOp( ST_CREATE_REFERENCE | ST_NOALIAS, sym->alias.u.ptr, sym->alias.len );
+}
+
+static void ResolveWeakAlias( symbol *sym )
+/******************************************
+ * turn an unresolved weak alias into a normal alias to its substitute
+ */
+{
+    symbol      *targ;
+    symbol      *last;
+    unsigned    depth;
+
+    targ = SymOp( ST_CREATE_REFERENCE | ST_NOALIAS, sym->alias.u.ptr, sym->alias.len );
+    /*
+     * follow the chain of aliases, UnaliasSym() can't cope with a loop
+     */
+    depth = 0;
+    for( last = targ; last != NULL; last = SymOp( ST_FIND | ST_NOALIAS, last->alias.u.ptr, last->alias.len ) ) {
+        if( !IS_SYM_ALIAS( last )
+          && !( IS_SYM_WEAK_ALIAS( last ) && (last->info & SYM_DEFINED) == 0 ) )
+            break;
+        if( last == sym
+          || ++depth > MAX_ALIAS_DEPTH ) {
+            LnkMsg( WRN+MSG_CIRCULAR_ALIAS_FOUND, "s", sym->name.u.ptr );
+            /* leave it as an ordinary undefined symbol */
+            ClearSymUnion( sym );
+            SET_SYM_TYPE( sym, SYM_REGULAR );
+            return;             // <--------- NOTE: premature return!!!!
+        }
+    }
+    if( LinkFlags & LF_STRIP_CODE ) {
+        CleanStripInfo( sym );
+        /* absolute symbols have no segment to keep */
+        if( last != NULL
+          && ( (last->info & SYM_DEFINED) == 0
+          || IS_SYM_IMPORTED( last )
+          || last->p.sdata != NULL ) ) {
+            DataRef( last );    /* substitute must not be removed */
+        }
+    }
+    SetSymAlias( sym, targ->name.u.ptr, strlen( targ->name.u.ptr ) );
 }
 
 void WeldSyms( symbol *src, symbol *targ )
@@ -801,7 +904,7 @@ symbol *UnaliasSym( sym_flags symop, symbol *sym )
     symbol *orig_sym = sym;
     while( sym != NULL
       && IS_SYM_ALIAS( sym ) ) {
-        sym = DoSymOp( symop, sym->p.alias.u.ptr, sym->u.aliaslen );
+        sym = DoSymOp( symop, sym->alias.u.ptr, sym->alias.len );
         /* circular ref, may be a weak symbol ! */
         if( sym == orig_sym ) {
             break;
@@ -859,7 +962,7 @@ void ReportUndefined( void )
 
     for( sym = HeadSym; sym != NULL; sym = sym->next ) {
         sym->info &= ~SYM_CLEAR_ON_P2;  // reset also floatin-point patch flags
-        if( (sym->info & (SYM_DEFINED | SYM_IS_ALTDEF)) == 0 )  {
+        if( (sym->info & (SYM_DEFINED | SYM_IS_ALTDEF)) == 0 ) {
             if( LinkFlags & LF_UNDEFS_ARE_OK ) {
                 level = WRN;
             } else {
@@ -898,7 +1001,7 @@ symbol *HashReplace( symbol *sym )
         return( sym );
     Ring2Prune( &sym->mod->publist, sym );
     if( IS_SYM_COMMUNAL( sym ) ) {
-        sym->p.seg->isdead = true;
+        sym->p.sdata->isdead = true;
     }
     if( (LinkFlags & LF_INC_LINK_FLAG) == 0 )
         return( sym );
@@ -910,7 +1013,7 @@ symbol *HashReplace( symbol *sym )
     Ring2Append( &sym->mod->publist, newsym );
     RingAppend( &sym->u.altdefs, newsym );
     if( IS_SYM_NICOMDEF( sym ) ) {
-        sym->p.cdefsize = sym->p.seg->length;
+        sym->p.cdefsize = sym->p.sdata->length;
     }
     return( sym );
 }
@@ -919,7 +1022,7 @@ static void SetDataSymInfo( symbol *sym, symbol *old )
 /****************************************************/
 {
     sym->u.datasym = NULL;
-    sym->p.seg->u1.vm_ptr = old->p.seg->u1.vm_ptr;
+    sym->p.sdata->vm.ptr = old->p.sdata->vm.ptr;
     sym->info |= SYM_HAS_DATA;
     old->info &= ~SYM_HAS_DATA;
     old->u.datasym = sym;
@@ -1088,6 +1191,9 @@ void ConvertLazyRefs( void )
                     WriteMapLnkMsg( MSG_SYMBOL_DEAD, "S", sym );
                 }
             }
+        } else if( IS_SYM_WEAK_ALIAS( sym )
+          && (sym->info & SYM_DEFINED) == 0 ) {
+            ResolveWeakAlias( sym );
         }
     }
 }
@@ -1164,8 +1270,8 @@ group_entry *SymbolGroup( symbol *sym )
             }
         }
     } else {
-        if( sym->p.seg != NULL ) {
-            group = sym->p.seg->u.leader->group;
+        if( sym->p.sdata != NULL ) {
+            group = sym->p.sdata->u.leader->group;
         } else {
             group = NULL;
         }

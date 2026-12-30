@@ -83,9 +83,15 @@ ExtraRptCtr( ctr_max_length );
 
 const unsigned NameCmpMask[5] = {
     0x00000000,
+#ifdef __BIG_ENDIAN__
+    0xff000000,
+    0xffff0000,
+    0xffffff00,
+#else
     0x000000ff,
     0x0000ffff,
     0x00ffffff,
+#endif
     0xffffffff,
 };
 

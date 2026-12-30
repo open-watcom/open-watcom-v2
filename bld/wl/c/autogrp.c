@@ -257,11 +257,11 @@ static void InitGroup( group_entry *group )
     group->size = 0;
     group->segflags = SEG_READ_ONLY;
     SET_SEG_PMODE_DPL( group->segflags, 3 );
-    group->u.os2flags = 0;
+    group->u1.os2flags = 0;
     group->isfree = false;
     group->isautogrp = false;
     group->isdup = false;
-    group->g.reloclist = NULL;
+    group->u.reloclist = NULL;
 }
 
 group_entry *AllocGroup( const char *name, group_entry **grp_list )

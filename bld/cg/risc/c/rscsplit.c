@@ -101,11 +101,13 @@ instruction     *rDOSET( instruction *ins )
         SuffixIns( ins, new_ins );
         break;
     case OP_SET_GREATER:
-        ins->head.opcode = OP_SET_LESS_EQUAL;
+        // 'a > b' is equivalent to 'b < a'
+        ins->head.opcode = OP_SET_LESS;
         rSWAPOPS( ins );
         break;
     case OP_SET_GREATER_EQUAL:
-        ins->head.opcode = OP_SET_LESS;
+        // likewise, 'a >= b' is equivalent to 'b <= a'
+        ins->head.opcode = OP_SET_LESS_EQUAL;
         rSWAPOPS( ins );
         break;
     case OP_SET_LESS:

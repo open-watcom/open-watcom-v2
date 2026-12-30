@@ -37,6 +37,7 @@
 
 #define DEF_VALUE           0xFFFFFFFFU
 #define PE_DEFAULT_BASE     0x400000U
+#define DEF_SEG_SHIFT       9           /* Corresponds to 2^9 == 512 bytes */
 
 /*
  * NOTE for initial heap setup:

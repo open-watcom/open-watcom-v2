@@ -390,8 +390,8 @@ static void WriteMapSym( symbol * sym, char star )
         star = 's';
     }
     if( (FmtData.type & MK_16BIT)
-      && ( sym->p.seg != NULL )
-      && ( sym->p.seg->bits == BITS_32 ) ) {
+      && ( sym->p.sdata != NULL )
+      && ( sym->p.sdata->bits == BITS_32 ) ) {
         WriteMapColPrintf( 0, "%A%c", &sym->addr, star );
     } else {
         WriteMapColPrintf( 0, "%a%c", &sym->addr, star );
@@ -456,7 +456,7 @@ void WriteMapOvlVectHead( vect_state *VectState )
         OvlGetVecAddr( n++, &addr );
         sym = vectnode->sym;
         WriteMapPrintf( "%a section %d : %S",
-            &addr, sym->p.seg->u.leader->class->section->ovlref, sym );
+            &addr, sym->p.sdata->u.leader->class->section->ovlref, sym );
     }
 }
 #endif
@@ -510,7 +510,7 @@ static void WriteMapImports( void )
                     WriteMapColPrintf( 0, "%s", sym->name );
 #ifdef _OS2
                     if( FmtData.type & (MK_NE | MK_OS2_FLAT | MK_PE | MK_WIN_VXD) ) {
-                        WriteMapColPrintf( 36, "%s", sym->p.import_dll->m.modnum->name.u.ptr );
+                        WriteMapColPrintf( 36, "%s", sym->p.import_dll->u.modnum->name.u.ptr );
                     }
 #endif
                     WriteMapNL();
@@ -557,7 +557,7 @@ static void WriteMapSegment( void *_seg )
     bang = ( seg->bits == BITS_32 ) ? '!' : ' ';
     see = ( seg->iscdat ) ? 'c' : ' ';
     addr = leader->seg_addr;
-    addr.off += seg->a.delta;
+    addr.off += seg->u1.delta;
     if( (FmtData.type & MK_16BIT) && ( seg->bits == BITS_32 ) ) {
         WriteMapColPrintf( 53, "%A%c%c%c", &addr, star, see, bang );
     } else {
@@ -570,11 +570,11 @@ static void WriteMapSegment( void *_seg )
 static void WriteMapModuleSegments( mod_entry *mod )
 /**************************************************/
 {
-    if( (mod->flags_mod & MOD_NEED_PASS_2) && mod->segs != NULL ) {
+    if( (mod->flags_mod & MOD_NEED_PASS_2) && mod->pieces != NULL ) {
         WriteMapColPrintf( 0, "%s", mod->name.u.ptr );
         if( strlen( mod->name.u.ptr ) > 15 )
             WriteMapNL();
-        Ring2Walk( mod->segs, WriteMapSegment );
+        Ring2Walk( mod->pieces, WriteMapSegment );
     }
 }
 

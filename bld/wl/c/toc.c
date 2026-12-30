@@ -178,15 +178,14 @@ static void ConvertTocEntryId( TocEntryId *e )
         // do nothing: already in sdata/offset form
     } else {
         symbol *sym = e->u.sym;
-        segdata *seg = sym->p.seg;
+        segdata *sdata = sym->p.sdata;
 
         if( IS_SYM_IMPORTED( sym )
-          || seg == NULL ) {
+          || sdata == NULL ) {
             // do not convert; keep symbol around
         } else {
-            e->sdata = seg;
-            e->u.off = sym->addr.off - seg->a.delta -
-                       seg->u.leader->seg_addr.off;
+            e->sdata = sdata;
+            e->u.off = sym->addr.off - sdata->u1.delta - sdata->u.leader->seg_addr.off;
         }
     }
     return;
@@ -229,7 +228,7 @@ void PrepareToc( void )
         TocSize += GOT_RESERVED_SIZE;
     }
 #endif
-    if( TocSym != NULL )  {
+    if( TocSym != NULL ) {
         TocSym->info |= SYM_1_DCE_REF | SYM_DEFINED;
         SetAddPubSym( TocSym, SYM_REGULAR, FakeModule, 0, 0 );
         if( LinkFlags & LF_STRIP_CODE ) {
@@ -308,7 +307,7 @@ static void WriteOutTokElem( void *_elem, void *buf )
     if( elem->e.sdata ) {
         sdata = elem->e.sdata;
         leader = sdata->u.leader;
-        addr = elem->e.u.off + sdata->a.delta + leader->group->linear
+        addr = elem->e.u.off + sdata->u1.delta + leader->group->linear
                         + leader->seg_addr.off +  FmtData.base;
     } else {
         addr = SymbolAbsAddr( elem->e.u.sym );

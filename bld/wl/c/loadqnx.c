@@ -162,7 +162,7 @@ static bool WriteSegData( void *_sdata, void *_start )
     long pad;
 
     if( !sdata->isuninit && !sdata->isdead && sdata->length > 0 ) {
-        newpos = *start + sdata->a.delta;
+        newpos = *start + sdata->u1.delta;
         pad = newpos - AmountWritten;
         DbgAssert( pad >= 0 );
         if( pad > 0 ) {
@@ -172,9 +172,9 @@ static bool WriteSegData( void *_sdata, void *_start )
             WriteQNXInfo( ZeroLoad, 0, pad );
         }
         if( InVerifySegment ) {
-            SetVerifyInfo( CopyVerify, sdata->u1.vm_ptr, sdata->length );
+            SetVerifyInfo( CopyVerify, sdata->vm.ptr, sdata->length );
         }
-        WriteQNXInfo( CopyLoad, sdata->u1.vm_ptr, sdata->length );
+        WriteQNXInfo( CopyLoad, sdata->vm.ptr, sdata->length );
     }
     return( false );
 }
@@ -195,7 +195,7 @@ static void WriteQNXGroup( group_entry *group, unsigned_32 *segments )
     segment     seg;
 
     seg = QNX_SEL_NUM( group->addr.seg );
-    segments[seg] = group->totalsize | ((unsigned_32)group->u.qnxflags << 28);
+    segments[seg] = group->totalsize | ((unsigned_32)group->u1.qnxflags << 28);
     if( StackSegPtr != NULL && group == StackSegPtr->group ) {
         segments[seg] -= StackSize;      // stack size gets
     }                                    // added on by QNX loader.
@@ -250,7 +250,7 @@ static void WriteQNXData( unsigned_32 * segments )
     /* write all read/write segment data */
     RWEndRec.signature = 0;
     for( group = Groups; group != NULL; group = group->next ){
-        if( group->u.qnxflags == QNX_READ_WRITE && group->totalsize != 0 ) {
+        if( group->u1.qnxflags == QNX_READ_WRITE && group->totalsize != 0 ) {
             if( first && group->size >= VERIFY_END ) {
                 InVerifySegment = true;
                 first = false;
@@ -269,10 +269,10 @@ static void WriteQNXData( unsigned_32 * segments )
     WriteLoad( &RWEndRec, sizeof( RWEndRec ) );
     /* write all read only segment data */
     for( group = Groups; group != NULL; group = group->next ){
-        if( group->u.qnxflags != QNX_READ_WRITE && group->totalsize != 0 ) {
+        if( group->u1.qnxflags != QNX_READ_WRITE && group->totalsize != 0 ) {
             WriteQNXGroup( group, segments );
         }
-        WriteQNXRelocs( group->g.reloclist, LMF_LINEAR_FIXUP_REC, QNX_SEL_NUM( group->addr.seg ) );
+        WriteQNXRelocs( group->u.reloclist, LMF_LINEAR_FIXUP_REC, QNX_SEL_NUM( group->addr.seg ) );
     }
 }
 
@@ -293,14 +293,14 @@ static bool checkGroupFlags( void *_seg, void *_group )
 
     if( sflags < 0x10 ) {
         if( (sflags & QNX_READ_ONLY) == 0 ) {       // if can read/write or exec/read
-            group->u.qnxflags &= ~QNX_READ_ONLY;    // can for all segments.
+            group->u1.qnxflags &= ~QNX_READ_ONLY;    // can for all segments.
             return( true );                         // no need to check others
         }
     } else {
         // make segments read/write or exec/read unless every segment is specifically
         // set otherwise.
 
-        group->u.qnxflags &= ~QNX_READ_ONLY;
+        group->u1.qnxflags &= ~QNX_READ_ONLY;
         return( true );
     }
     return( false );
@@ -315,9 +315,9 @@ void SetQNXGroupFlags( void )
 
     for( group = Groups; group != NULL; group = group->next ) {
         if( group->segflags & SEG_DATA ) {
-            group->u.qnxflags = QNX_READ_ONLY;      // 1
+            group->u1.qnxflags = QNX_READ_ONLY;      // 1
         } else {
-            group->u.qnxflags = QNX_EXEC_ONLY;      // 3
+            group->u1.qnxflags = QNX_EXEC_ONLY;      // 3
         }
         Ring2Lookup( group->leaders, checkGroupFlags, group );
     }

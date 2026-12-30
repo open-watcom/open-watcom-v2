@@ -766,7 +766,7 @@ static bool write_autodep( void )
         if( len > 255 )
             len = 255;
         objr = ObjNewRec( CMD_COMENT );
-        objr->u.coment.attr = 0x80;
+        objr->u.coment.attr = CMT_TNP;
         objr->u.coment.class = CMT_DEPENDENCY;
         put32le( (uint_8 *)&data.time, timet2dosu( curr->mtime ) );
         data.name[0] = (unsigned char)len;

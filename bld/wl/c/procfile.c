@@ -298,7 +298,7 @@ static void SetAltDefData( void *_sym )
     if( (sym->info & SYM_IS_ALTDEF)
       && IS_SYM_COMDAT( sym )
       && (sym->info & SYM_HAS_DATA) == 0 ) {
-        sym->p.seg->u1.vm_ptr = sym->e.mainsym->p.seg->u1.vm_ptr;
+        sym->p.sdata->vm.ptr = sym->e.mainsym->p.sdata->vm.ptr;
     }
 }
 
@@ -346,7 +346,7 @@ static void FreeModSegments( mod_entry *mod )
 /*******************************************/
 {
     mod->publist = NULL;
-    Ring2CarveFree( CarveSegData, &mod->segs );
+    Ring2CarveFree( CarveSegData, &mod->pieces );
 }
 
 static member_list *FindMember( file_list *file, char *name )
@@ -706,6 +706,11 @@ void ResolveUndefined( void )
               && (sym->info & (SYM_REFERENCED | SYM_LOCAL_REF)) )
               && (sym->info & SYM_IS_ALTDEF) == 0 ) {
                 LibFind( sym->name.u.ptr, (sym->info & SYM_CHECKED) != 0 );
+                /* no definition found, so the substitute is needed */
+                if( IS_SYM_WEAK_ALIAS( sym )
+                  && (sym->info & SYM_DEFINED) == 0 ) {
+                    RefWeakAliasTarget( sym );
+                }
             }
             sym->info |= SYM_CHECKED;
         }

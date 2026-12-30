@@ -69,7 +69,9 @@
 #include "newmem.h"
 #include "dosstub.h"
 #include "posixfp.h"
+#ifdef _OS2
 #include "implcoff.h"
+#endif
 
 #include "clibext.h"
 
@@ -77,7 +79,6 @@
 #ifdef _OS2
 
 #define MINIMUM_SEG_SHIFT       2           /* Corresponds to 2^2 == 4 bytes */
-#define DEFAULT_SEG_SHIFT       9           /* Corresponds to 2^9 == 512 bytes */
 
 #define STUB_ALIGN              8U          /* for PE format */
 
@@ -253,7 +254,7 @@ static void GenPETransferTable( void )
     if( XFerSegData == NULL )
         return;
     group = XFerSegData->u.leader->group;
-    base = XFerSegData->u.leader->seg_addr.off + XFerSegData->a.delta;
+    base = XFerSegData->u.leader->seg_addr.off + XFerSegData->u1.delta;
     if( IDataGroup != NULL ) {
         datalen = GetTransferGlueSize();
         data = GetTransferGlueCode();
@@ -317,14 +318,14 @@ static void GenPETransferTable( void )
                 break;
             }
             off = sym->addr.off - base;
-            PutInfo( XFerSegData->u1.vm_ptr + off, data, datalen );
+            PutInfo( XFerSegData->vm.ptr + off, data, datalen );
         }
     }
     /* dump the local addresses table */
     for( loc_imp = PELocalImpList; loc_imp != NULL; loc_imp = loc_imp->next ) {
         off = loc_imp->iatsym->addr.off - base;
         addr = FindLinearAddr( &loc_imp->locsym->addr ) + FmtData.base;
-        PutInfo( XFerSegData->u1.vm_ptr + off, &addr, sizeof( addr ) );
+        PutInfo( XFerSegData->vm.ptr + off, &addr, sizeof( addr ) );
     }
     if( LinkState & LS_MAKE_RELOCS ) {
         for( loc_imp = PELocalImpList; loc_imp != NULL; loc_imp = loc_imp->next ) {
@@ -519,7 +520,7 @@ static void WriteIAT( virt_mem buf, offset section_rva )
                 iat = PE_IMPORT_BY_NAME | hint_rva;
                 hint_rva += imp->imp->len + ( sizeof( unsigned_16 ) + sizeof( unsigned_8 ) );
             } else {
-                iat = PE_IMPORT_BY_ORDINAL | imp->dll->u.ordinal;
+                iat = PE_IMPORT_BY_ORDINAL | imp->dll->u1.ordinal;
             }
             PutInfo( buf + pos, &iat, sizeof( iat ) );
             pos += sizeof( iat );
@@ -551,7 +552,7 @@ static void WriteImportInfo( void )
     group = IDataGroup;
     section_rva = group->linear;
     group->size = IData.total_size;
-    buf = IData.sdata->u1.vm_ptr;
+    buf = IData.sdata->vm.ptr;
     pos = 0;
     dir.time_stamp = 0;
     dir.major = 0;
@@ -623,8 +624,8 @@ static unsigned WriteExportInfo( pe_object *object, unsigned file_align, pe_dir_
     entry_export        *exp;
     size_t              i;
     pe_va               eat;
-    ordinal_t           next_ord;
-    ordinal_t           high_ord = 0;
+    ordinal_type        next_ord;
+    ordinal_type        high_ord = 0;
     size_t              num_entries;
 
     strncpy( object->name, ".edata", PE_OBJ_NAME_LEN );
@@ -771,7 +772,7 @@ static unsigned WriteFixupInfo( pe_object *object, unsigned file_align, pe_dir_e
      */
     numpages = 0;
     for( group = Groups; group != NULL; group = group->next ) {
-        if( group->g.reloclist_array != NULL ) {
+        if( group->u.reloclist_array != NULL ) {
             numpages += OSF_PAGE_COUNT( ( group->linear & OSF_PAGE_MASK ) + group->size );
         }
     }
@@ -780,7 +781,7 @@ static unsigned WriteFixupInfo( pe_object *object, unsigned file_align, pe_dir_e
     if( numpages > 0 ) {
         pages = MemAllocSafe( numpages * sizeof( page_relocs ) );
         for( group = Groups; group != NULL; group = group->next ) {
-            reloclist_array = group->g.reloclist_array;
+            reloclist_array = group->u.reloclist_array;
             if( reloclist_array != NULL ) {
                 page_rva = group->linear & ~OSF_PAGE_MASK;
                 numpages = OSF_PAGE_COUNT( ( group->linear & OSF_PAGE_MASK ) + group->size );
@@ -974,7 +975,7 @@ static void CheckNumRelocs( void )
     if( (LinkState & LS_MAKE_RELOCS) == 0 )
         return;
     for( group = Groups; group != NULL; group = group->next ) {
-        if( group->g.reloclist_array != NULL ) {
+        if( group->u.reloclist_array != NULL ) {
             return;
         }
     }
@@ -1031,7 +1032,7 @@ static bool SetPDataArray( void *_sdata, void *_array )
     virt_mem        data;
 
     if( !sdata->isdead ) {
-        data = sdata->u1.vm_ptr;
+        data = sdata->vm.ptr;
         for( size = sdata->length; size >= sizeof( procedure_descriptor ); size -= sizeof( procedure_descriptor ) ) {
             **array = data;
             *array += 1;
@@ -1054,7 +1055,7 @@ static void SetMiscTableEntries( pe_exe_header *pehdr )
     sym = FindISymbol( TLSSym );
     if( sym != NULL ) {
         PE_DIRECTORY( *pehdr, PE_TBL_THREAD ).rva = FindLinearAddr( &sym->addr );
-        PE_DIRECTORY( *pehdr, PE_TBL_THREAD ).size = sym->p.seg->length;
+        PE_DIRECTORY( *pehdr, PE_TBL_THREAD ).size = sym->p.sdata->length;
     }
     leader = SetLeaderTable( CoffPDataSegName, &PE_DIRECTORY( *pehdr, PE_TBL_EXCEPTION ) );
     /* The .pdata section may end up being empty if the symbols got optimized out */
@@ -1167,6 +1168,41 @@ void FiniPELoadFile( void )
     unsigned        section_size;
     unsigned        image_size;
 
+    if( isFlatImage() ) {
+        /*
+         * Section alignment is below the page size, so the loader maps the
+         * file as one block: file offsets must be equal to RVAs and the
+         * PE format requires file alignment == section alignment (the lower
+         * limit of 512 bytes doesn't apply here).
+         */
+        if( FmtData.u.os2fam.segment_shift == -1 ) {
+            file_align = FmtData.objalign;
+        } else {
+            file_align = 1UL << FmtData.u.os2fam.segment_shift;
+            if( file_align != FmtData.objalign ) {
+                LnkMsg( WRN+MSG_VALUE_INCORRECT, "s", "ALIGNMENT" );
+                file_align = FmtData.objalign;
+            }
+        }
+    } else {
+        /*
+         * Normal image, sections are mapped one by one. The PE format
+         * requires FileAlignment to be a power of two from 512 bytes up to
+         * 64 KB, not greater than SectionAlignment.
+         */
+        if( FmtData.u.os2fam.segment_shift == -1 ) {
+            file_align = 1UL << DEF_SEG_SHIFT;
+        } else {
+            file_align = 1UL << FmtData.u.os2fam.segment_shift;
+            if( file_align > FmtData.objalign ) {
+                LnkMsg( WRN+MSG_VALUE_INCORRECT, "s", "ALIGNMENT" );
+                file_align = FmtData.objalign;
+            } else if( file_align < 1UL << DEF_SEG_SHIFT ) {
+                LnkMsg( WRN+MSG_VALUE_INCORRECT, "s", "ALIGNMENT" );
+                file_align = 1UL << DEF_SEG_SHIFT;
+            }
+        }
+    }
     CheckNumRelocs();
     num_objects = FindNumObjects();
     memset( &pehdr, 0, sizeof( pehdr ) ); /* zero all header fields */
@@ -1213,22 +1249,6 @@ void FiniPELoadFile( void )
         PE64( pehdr ).image_base.u._32[1] = 0;
         PE64( pehdr ).object_align = FmtData.objalign;
 
-        /*
-         *  I have changed this to allow programmers to control this shift. MS has 0x20 byte segments
-         *  in some drivers! Who are we to argue? Never mind it's against the PE spec.
-         */
-        if( FmtData.u.os2fam.segment_shift < MINIMUM_SEG_SHIFT ) {
-            LnkMsg( WRN+MSG_VALUE_INCORRECT, "s", "ALIGNMENT" );
-            FmtData.u.os2fam.segment_shift = DEFAULT_SEG_SHIFT;
-        }
-
-        file_align = 1UL << FmtData.u.os2fam.segment_shift;
-        if( isFlatImage() ) {
-            /*
-             * the file is a copy of the RVA space, see isFlatImage()
-             */
-            file_align = FmtData.objalign;
-        }
         PE64( pehdr ).file_align = file_align;
 
         if( FmtData.u.pe.osv_specd ) {
@@ -1328,11 +1348,6 @@ void FiniPELoadFile( void )
             image_size += __ROUND_UP_SIZE( section_size, FmtData.objalign );
             ++tbl_obj;
         }
-        if( isFlatImage() ) {
-            SectionFileOffset( image_size, file_align );
-        } else {
-            NullAlign( file_align ); /* pad out last page */
-        }
         PE64( pehdr ).image_size = image_size;
         PE64( pehdr ).headers_size = objects[0].physical_offset;
     } else {
@@ -1398,22 +1413,6 @@ void FiniPELoadFile( void )
         PE32( pehdr ).image_base = FmtData.base;
         PE32( pehdr ).object_align = FmtData.objalign;
 
-        /*
-         *  I have changed this to allow programmers to control this shift. MS has 0x20 byte segments
-         *  in some drivers! Who are we to argue? Never mind it's against the PE spec.
-         */
-        if( FmtData.u.os2fam.segment_shift < MINIMUM_SEG_SHIFT ) {
-            LnkMsg( WRN+MSG_VALUE_INCORRECT, "s", "ALIGNMENT" );
-            FmtData.u.os2fam.segment_shift = DEFAULT_SEG_SHIFT;
-        }
-
-        file_align = 1UL << FmtData.u.os2fam.segment_shift;
-        if( isFlatImage() ) {
-            /*
-             * the file is a copy of the RVA space, see isFlatImage()
-             */
-            file_align = FmtData.objalign;
-        }
         PE32( pehdr ).file_align = file_align;
 
         if( FmtData.u.pe.osv_specd ) {
@@ -1517,14 +1516,10 @@ void FiniPELoadFile( void )
             image_size += __ROUND_UP_SIZE( section_size, FmtData.objalign );
             ++tbl_obj;
         }
-        if( isFlatImage() ) {
-            SectionFileOffset( image_size, file_align );
-        } else {
-            NullAlign( file_align ); /* pad out last page */
-        }
         PE32( pehdr ).image_size = image_size;
         PE32( pehdr ).headers_size = objects[0].physical_offset;
     }
+    SectionFileOffset( image_size, file_align );
     DBIWrite();
     SeekLoad( stub_len );
 
@@ -1647,8 +1642,8 @@ unsigned long GetPEHeaderSize( void )
 
 static void ReadExports( unsigned namestart, unsigned nameend,
                          unsigned ordstart, unsigned numords,
-                         ordinal_t ord_base, f_handle file, const char *fname )
-/*****************************************************************************/
+                         ordinal_type ord_base, f_handle file, const char *fname )
+/********************************************************************************/
 {
     unsigned_16     *ordbuf;
     unsigned_16     *ordptr;
@@ -1734,7 +1729,7 @@ static void CreateIDataSection( void )
         sdata->combine = COMBINE_ADD;
         sdata->isabs = false;
         AddSegment( sdata, class );
-        sdata->u1.vm_ptr = AllocStg( sdata->length );
+        sdata->vm.ptr = AllocStg( sdata->length );
         IData.sdata = sdata;
         AddToGroup( IDataGroup, sdata->u.leader );
     }
@@ -1752,7 +1747,7 @@ static void RegisterImport( dll_sym_info *dll )
     unsigned        len;
 
     for( mod = PEImpList; mod != NULL; mod = mod->next ) {
-        if( mod->mod == dll->m.modnum ) {
+        if( mod->mod == dll->u.modnum ) {
             break;
         }
     }
@@ -1761,12 +1756,12 @@ static void RegisterImport( dll_sym_info *dll )
         mod = _PermAlloc( sizeof( module_import ) );
         mod->next = PEImpList;
         PEImpList = mod;
-        mod->mod = dll->m.modnum;
+        mod->mod = dll->u.modnum;
         mod->imports = NULL;
         mod->num_entries = 0;
     }
     if( !dll->isordinal ) {
-        os2_imp = dll->u.entry;
+        os2_imp = dll->u1.entry;
     } else {
         os2_imp = NULL;
     }
@@ -1828,7 +1823,7 @@ static void CreateTransferSegment( class_entry *class )
         sdata->combine = COMBINE_ADD;
         sdata->isabs = false;
         AddSegment( sdata, class );
-        sdata->u1.vm_ptr = AllocStg( sdata->length );
+        sdata->vm.ptr = AllocStg( sdata->length );
         XFerSegData = sdata;
     }
 }
@@ -1860,8 +1855,8 @@ void AllocPETransferTable( void )
     class_entry     *class;
     group_entry     *group;
     seg_leader      *lead;
-    segdata         *piece;
-    segdata         *save;
+    segdata         *sdata;
+    segdata         *sdata_save;
     offset          off;
     segment         seg;
     int             glue_size;
@@ -1882,7 +1877,7 @@ void AllocPETransferTable( void )
         return;
     }
     lead = RingLast( class->segs );
-    piece = RingLast( lead->pieces );
+    sdata = RingLast( lead->pieces );
     CurrMod = FakeModule;
     group = lead->group;
     seg = group->addr.seg;
@@ -1897,10 +1892,10 @@ void AllocPETransferTable( void )
         WALK_IMPORT_SYMBOLS( sym ) {
             off -= glue_size;
             SET_SYM_ADDR( sym, off, seg );
-            save = sym->p.seg;
-            sym->p.seg = piece;
+            sdata_save = sym->p.sdata;
+            sym->p.sdata = sdata;
             DBIGenGlobal( sym, Root );
-            sym->p.seg = save;
+            sym->p.sdata = sdata_save;
         }
         off = CalcIATAbsOffset();   // now calc addresses for IAT symbols
         WalkImportsMods( CalcImpOff, &off );

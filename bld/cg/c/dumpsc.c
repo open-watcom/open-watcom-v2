@@ -76,7 +76,7 @@ static  void    DumpScList( score_list *curr )
         }
         DumpLong( curr->info.offset );
         DumpChar( '[' );
-        DumpRegName( ScoreList[curr->info.index_reg]->reg );
+        DumpRegName( ScoreList[curr->info.reg_index]->reg );
         DumpChar( ']' );
         break;
     case SC_N_INITIAL:

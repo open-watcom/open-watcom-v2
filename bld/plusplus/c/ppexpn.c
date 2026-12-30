@@ -116,7 +116,7 @@ static carve_t                  carve_ppoperator_stack; // carver: operator stac
 
 /* include _ctokens.h for the precedence values */
 static  int    Prec[] = {   // table of token precedences
-    #define pick(token,string,class,prec) prec,
+    #define pick(token,string,prec) prec,
     #define define_precedence
     #include "_ctokens.h"
     #undef define_precedence

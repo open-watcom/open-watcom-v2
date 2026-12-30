@@ -33,7 +33,7 @@
 typedef struct entry_export {
     struct entry_export *next;
     name_strtab         name;
-    ordinal_t           ordinal;
+    ordinal_type        ordinal;
     unsigned_16         iopl_words;
     boolbit             isresident  : 1;
     boolbit             isexported  : 1;
@@ -47,11 +47,11 @@ typedef struct entry_export {
     addr_type           addr;
 } entry_export;
 
-extern ordinal_t        FindEntryOrdinal( addr_type, group_entry * );
+extern ordinal_type     FindEntryOrdinal( addr_type, group_entry * );
 extern void             FreeExportList( void );
 extern void             AddToExportList( entry_export * );
-extern void             MSExportKeyword( const length_name *, const length_name *, unsigned, ordinal_t );
-extern void             MSImportKeyword( symbol *, const length_name *, const length_name *, ordinal_t );
+extern void             MSExportKeyword( const length_name *, const length_name *, unsigned, ordinal_type );
+extern void             MSImportKeyword( symbol *, const length_name *, const length_name *, ordinal_type );
 extern dll_sym_info     *AllocDLLInfo( void );
 extern void             FreeImport( dll_sym_info * );
 extern entry_export     *AllocExport( const char *, size_t );
@@ -59,4 +59,4 @@ extern bool             IsSymElfImported( symbol * );
 extern bool             IsSymElfExported( symbol * );
 extern bool             IsSymElfImpExp( symbol * );
 extern void             KillDependantSyms( symbol * );
-extern void             CheckExport( const char *, ordinal_t, bool );
+extern void             CheckExport( const char *, ordinal_type, bool );

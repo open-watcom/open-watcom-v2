@@ -132,7 +132,7 @@ jobs:
           suffix:       'osx a64'
           docbuild:     ''
           run_tests:    ''
-          image:        'macos-15'
+          image:        'macos-26'
           owtools:      'CLANG'
           args:         'clang'
           gitpath:      'rel armo64'

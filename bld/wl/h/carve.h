@@ -58,29 +58,29 @@ enum {
 
 typedef unsigned_32     carve_index;
 
-typedef struct cv_t     *carve_t;
+typedef struct cv_type  *carve_type;
 
-extern carve_t  CarveCreate( unsigned elm_size, unsigned how_many );
-extern void     CarveRestart( carve_t carver, unsigned );
-extern void     CarvePurge( carve_t carver );
-extern void     CarveVerifyAllGone( carve_t carver, const char * );
-extern void     CarveDestroy( carve_t carver );
+extern carve_type   CarveCreate( unsigned elm_size, unsigned how_many );
+extern void         CarveRestart( carve_type carver, unsigned );
+extern void         CarvePurge( carve_type carver );
+extern void         CarveVerifyAllGone( carve_type carver, const char * );
+extern void         CarveDestroy( carve_type carver );
 
-extern void     *CarveAlloc( carve_t carver );
-extern void     *CarveZeroAlloc( carve_t carver );
-extern void     CarveFree( carve_t carver, void *elm );
+extern void         *CarveAlloc( carve_type carver );
+extern void         *CarveZeroAlloc( carve_type carver );
+extern void         CarveFree( carve_type carver, void *elm );
 
-extern void     *CarveGetIndex( carve_t, void * );
-extern void     CarveWalkBlocks( carve_t, void (*)(carve_t, void *, void *), void * );
-extern bool     CarveBlockModified( void * );
-extern void     CarveBlockScan( carve_t, void *, void (*)(void *, void *), void *);
-extern unsigned CarveBlockSize( carve_t );
-extern unsigned CarveNumElements( carve_t );
-extern void     *CarveBlockData( void * );
-extern void     *CarveMapIndex( carve_t, void * );
-extern bool     CarveSizeChanged( carve_t );
-extern void     CarveInsertFree( carve_t, void * );
-extern void     CarveWalkAllFree( carve_t carver, void (*rtn)( void * ) );
-extern void     CarveWalkAll( carve_t, void (*)(void *, void *), void * );
+extern void         *CarveGetIndex( carve_type, void * );
+extern void         CarveWalkBlocks( carve_type, void (*)(carve_type, void *, void *), void * );
+extern bool         CarveBlockModified( void * );
+extern void         CarveBlockScan( carve_type, void *, void (*)(void *, void *), void *);
+extern unsigned     CarveBlockSize( carve_type );
+extern unsigned     CarveNumElements( carve_type );
+extern void         *CarveBlockData( void * );
+extern void         *CarveMapIndex( carve_type, void * );
+extern bool         CarveSizeChanged( carve_type );
+extern void         CarveInsertFree( carve_type, void * );
+extern void         CarveWalkAllFree( carve_type carver, void (*rtn)( void * ) );
+extern void         CarveWalkAll( carve_type, void (*)(void *, void *), void * );
 
 #endif

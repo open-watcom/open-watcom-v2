@@ -51,14 +51,14 @@
 
 stringtable             PermStrings;
 stringtable             PrefixStrings;  /* these are NetWare prefix strings of which there could possibly be several */
-carve_t                 CarveLeader;
-carve_t                 CarveModEntry;
-carve_t                 CarveSymbol;
-carve_t                 CarveSegData;
-carve_t                 CarveClass;
-carve_t                 CarveGroup;
-carve_t                 CarveDLLInfo;
-carve_t                 CarveExportInfo;
+carve_type              CarveLeader;
+carve_type              CarveModEntry;
+carve_type              CarveSymbol;
+carve_type              CarveSegData;
+carve_type              CarveClass;
+carve_type              CarveGroup;
+carve_type              CarveDLLInfo;
+carve_type              CarveExportInfo;
 char                    *IncFileName;
 incgroupdef             *IncGroupDefs;
 group_entry             **IncGroups;
@@ -233,9 +233,9 @@ static void WriteDLLInfo( void *_dll, void *info )
     dll_sym_info *dll = _dll;
 
     if( !CheckFree( dll->isfree, info ) ) {
-        dll->m.modname.u.ptr = dll->m.modnum->name.u.ptr;
+        dll->u.modname.u.ptr = dll->u.modnum->name.u.ptr;
         if( !dll->isordinal ) {
-            dll->u.entname.u.ptr = dll->u.entry->name.u.ptr;
+            dll->u1.entname.u.ptr = dll->u1.entry->name.u.ptr;
         }
         BufWritePermFile( info, dll, offsetof( dll_sym_info, iatsym ) );
     }
@@ -263,9 +263,9 @@ static void FixSymAddr( void *_sym )
     if( !IS_SYM_IMPORTED( sym )
       && (sym->info & SYM_DEAD) == 0
       && sym->addr.off > 0
-      && sym->p.seg != NULL ) {
-        sym->addr.off -= sym->p.seg->u.leader->seg_addr.off;
-        sym->addr.off -= sym->p.seg->a.delta;
+      && sym->p.sdata != NULL ) {
+        sym->addr.off -= sym->p.sdata->u.leader->seg_addr.off;
+        sym->addr.off -= sym->p.sdata->u1.delta;
     }
 }
 
@@ -282,7 +282,7 @@ static void PrepModEntry( void *_mod, void *info )
     mod->u.next = CarveGetIndex( CarveModEntry, mod->u.next );
     mod->name.u.offs = GetString( info, mod->name.u.ptr );
     mod->publist = CarveGetIndex( CarveSymbol, mod->publist );
-    mod->segs = CarveGetIndex( CarveSegData, mod->segs );
+    mod->pieces = CarveGetIndex( CarveSegData, mod->pieces );
     mod->flags_mod &= ~MOD_CLEAR_ON_INC;
     if( mod->u1.source != NULL ) {
         mod->u1.fname = mod->u1.source->infile->name;
@@ -302,7 +302,7 @@ static void PrepSegData( void *_sdata, void *info )
     }
     sdata->next = CarveGetIndex( CarveSegData, sdata->next );  // not used
     sdata->next_by_mod = CarveGetIndex( CarveSegData, sdata->next_by_mod );
-    sdata->o.clname.u.ptr = sdata->u.leader->class->name.u.ptr;
+    sdata->u2.clname.u.ptr = sdata->u.leader->class->name.u.ptr;
     sdata->u.name.u.ptr = sdata->u.leader->segname.u.ptr;
     sdata->vm_data = 0;
 }
@@ -333,9 +333,10 @@ static void PrepSymbol( void *_sym, void *info )
         sym->info |= SYM_NAME_XLATED;
     }
     sym->mod = CarveGetIndex( CarveModEntry, sym->mod );
-    if( IS_SYM_ALIAS( sym ) ) {
-        alias = sym->p.alias.u.ptr;
-        sym->p.alias.u.offs = (alias != NULL) ? GetString( info, alias ) : 0;
+    if( IS_SYM_ALIAS( sym )
+      || IS_SYM_WEAK_ALIAS( sym ) ) {
+        alias = sym->alias.u.ptr;
+        sym->alias.u.offs = (alias != NULL) ? GetString( info, alias ) : 0;
         MemFree( alias );
     } else if( IS_SYM_IMPORTED( sym ) ) {
         if( FmtData.type & (MK_NE | MK_OS2_FLAT | MK_PE) ) {
@@ -343,7 +344,7 @@ static void PrepSymbol( void *_sym, void *info )
         }
     } else if( (sym->info & SYM_IS_ALTDEF) == 0
       || IS_SYM_COMDAT( sym ) ) {
-        sym->p.seg = CarveGetIndex( CarveSegData, sym->p.seg );
+        sym->p.sdata = CarveGetIndex( CarveSegData, sym->p.sdata );
         sym->u.altdefs = CarveGetIndex( CarveSymbol, sym->u.altdefs );
     }
     if( sym->info & SYM_EXPORTED ) {
@@ -440,8 +441,8 @@ static void FiniStringBlock( stringtable *strtab, size_t *size, void *info,
     FiniStringTable( strtab );
 }
 
-static void DumpBlock( carve_t carver, void *block, void *_info )
-/***************************************************************/
+static void DumpBlock( carve_type carver, void *block, void *_info )
+/******************************************************************/
 {
     perm_write_info *info = _info;
     size_t          size;
@@ -451,16 +452,16 @@ static void DumpBlock( carve_t carver, void *block, void *_info )
     QWrite( info->incfhdl, CarveBlockData( block ), size, IncFileName );
 }
 
-static void DumpBlockStruct( carve_t carver, void (*markfn)(void *),
+static void DumpBlockStruct( carve_type carver, void (*markfn)(void *),
                              carve_info *loc, perm_write_info *info )
-/*******************************************************************/
+/*********************************************************************/
 {
     CarveWalkAllFree( carver, markfn );
     loc->num = CarveNumElements( carver );
     CarveWalkBlocks( carver, DumpBlock, info );
 }
 
-static unsigned WriteSmallCarve( carve_t carver, void (*markfn)(void *),
+static unsigned WriteSmallCarve( carve_type carver, void (*markfn)(void *),
                                  void (*writefn)(void *, void *),
                                  perm_write_info *info )
 /**************************************************************************/
@@ -500,8 +501,8 @@ static void WriteAltData( perm_write_info *info )
         if( (sym->info & SYM_IS_ALTDEF)
           && (sym->info & SYM_HAS_DATA) ) {
             savepos = info->currpos;
-            VMemWritePermFile( info, sym->p.seg->u1.vm_ptr, sym->p.seg->length );
-            sym->p.seg->u1.vm_offs = savepos;
+            VMemWritePermFile( info, sym->p.sdata->vm.ptr, sym->p.sdata->length );
+            sym->p.sdata->vm.offs = savepos;
         }
     }
     FlushPermBuf( info );
@@ -664,9 +665,9 @@ static void RebuildDLLInfo( void *_dll, perm_read_info *info )
     dll_sym_info *dll = _dll;
 
     BufRead( info, dll, offsetof( dll_sym_info, iatsym ) );
-    dll->m.modname.u.ptr = MapString( dll->m.modname.u.offs );
+    dll->u.modname.u.ptr = MapString( dll->u.modname.u.offs );
     if( !dll->isordinal ) {
-        dll->u.entname.u.ptr = MapString( dll->u.entname.u.offs );
+        dll->u1.entname.u.ptr = MapString( dll->u1.entname.u.offs );
     }
 }
 
@@ -697,7 +698,7 @@ static void RebuildModEntry( void *_mod, void *info )
     mod->u.next = CarveMapIndex( CarveModEntry, mod->u.next );
     mod->name.u.ptr = MapString( mod->name.u.offs );
     mod->publist = CarveMapIndex( CarveSymbol, mod->publist );
-    mod->segs = CarveMapIndex( CarveSegData, mod->segs );
+    mod->pieces = CarveMapIndex( CarveSegData, mod->pieces );
     mod->u1.fname.u.ptr = MapString( mod->u1.fname.u.offs );
 }
 
@@ -715,7 +716,7 @@ static void RebuildSegData( void *_sdata, void *info )
     sdata->next = CarveMapIndex( CarveSegData, sdata->next );  // dont use this?
     sdata->next_by_mod = CarveMapIndex( CarveSegData, sdata->next_by_mod );
     sdata->u.name.u.ptr = MapString( sdata->u.name.u.offs );
-    sdata->o.clname.u.ptr = MapString( sdata->o.clname.u.offs );
+    sdata->u2.clname.u.ptr = MapString( sdata->u2.clname.u.offs );
 }
 
 static void RebuildSymbol( void *_sym, void *info )
@@ -736,16 +737,17 @@ static void RebuildSymbol( void *_sym, void *info )
     sym->name.u.ptr = MapString( sym->name.u.offs );
     sym->info &= ~SYM_CLEAR_ON_INC;
     sym->mod = CarveMapIndex( CarveModEntry, sym->mod );
-    if( IS_SYM_ALIAS( sym ) ) {
-        alias = MapString( sym->p.alias.u.offs );
-        sym->p.alias.u.ptr = (alias != NULL) ? MemToStringSafe( alias, sym->u.aliaslen ) : NULL;
+    if( IS_SYM_ALIAS( sym )
+      || IS_SYM_WEAK_ALIAS( sym ) ) {
+        alias = MapString( sym->alias.u.offs );
+        sym->alias.u.ptr = (alias != NULL) ? MemToStringSafe( alias, sym->alias.len ) : NULL;
     } else if( IS_SYM_IMPORTED( sym ) ) {
         if( FmtData.type & (MK_NE | MK_OS2_FLAT | MK_PE) ) {
             sym->p.import_dll = CarveMapIndex( CarveDLLInfo, sym->p.import_dll );
         }
     } else if( (sym->info & SYM_IS_ALTDEF) == 0
       || IS_SYM_COMDAT( sym ) ) {
-        sym->p.seg = CarveMapIndex( CarveSegData, sym->p.seg );
+        sym->p.sdata = CarveMapIndex( CarveSegData, sym->p.sdata );
         sym->u.altdefs = CarveMapIndex( CarveSymbol, sym->u.altdefs );
     }
     if( sym->info & SYM_EXPORTED ) {
@@ -757,8 +759,8 @@ static void RebuildSymbol( void *_sym, void *info )
     }
 }
 
-static void ReadBlockInfo( carve_t carver, void *blk, void *info )
-/****************************************************************/
+static void ReadBlockInfo( carve_type carver, void *blk, void *info )
+/*******************************************************************/
 {
     QRead( ((perm_read_info *)info)->incfhdl, CarveBlockData( blk ), CarveBlockSize( carver ), IncFileName );
 }
@@ -781,7 +783,7 @@ static void SmallFreeCheck( void *data, void *_info )
     }
 }
 
-static void RebuildSmallCarve( carve_t carver, unsigned num,
+static void RebuildSmallCarve( carve_type carver, unsigned num,
                                void (*fn)(void *,perm_read_info *),
                                perm_read_info * info )
 /*****************************************************************/
@@ -1011,7 +1013,7 @@ void *GetSegContents( segdata *sdata, virt_mem_size off )
 void *GetAltdefContents( segdata *sdata )
 /***********************************************/
 {
-    return( (char *)AltDefData + sdata->u1.vm_offs );
+    return( (char *)AltDefData + sdata->vm.offs );
 }
 
 void FreeSavedRelocs( void )

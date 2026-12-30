@@ -92,7 +92,7 @@ struct perm_read_info_struct {
     char        *buffer;
     unsigned    num;
     void        (*cbfn)(void *, struct perm_read_info_struct *);
-    carve_t     carver;
+    carve_type  carver;
 };
 
 typedef struct perm_read_info_struct perm_read_info;
@@ -108,14 +108,14 @@ typedef struct {
 
 extern stringtable      PermStrings;
 extern stringtable      PrefixStrings;  /* these are NetWare prefix strings of which there could possibly be several */
-extern carve_t          CarveLeader;
-extern carve_t          CarveModEntry;
-extern carve_t          CarveDLLInfo;
-extern carve_t          CarveExportInfo;
-extern carve_t          CarveSymbol;
-extern carve_t          CarveSegData;
-extern carve_t          CarveClass;
-extern carve_t          CarveGroup;
+extern carve_type       CarveLeader;
+extern carve_type       CarveModEntry;
+extern carve_type       CarveDLLInfo;
+extern carve_type       CarveExportInfo;
+extern carve_type       CarveSymbol;
+extern carve_type       CarveSegData;
+extern carve_type       CarveClass;
+extern carve_type       CarveGroup;
 extern char             *IncFileName;
 extern incgroupdef      *IncGroupDefs;
 extern group_entry      **IncGroups;

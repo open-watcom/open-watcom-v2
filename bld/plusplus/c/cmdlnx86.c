@@ -990,6 +990,9 @@ static void macroDefs( void )
     if( CompFlags.emit_names ) {
         DefSwitchMacro( "EN" );
     }
+    if( CompFlags.make_enums_an_int ) {
+        DefSwitchMacro( "EI" );
+    }
     if( CompFlags.save_restore_segregs ) {
         DefSwitchMacro( "R" );
     }

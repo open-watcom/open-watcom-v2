@@ -240,23 +240,23 @@ yydrivr2.gh : ../h/yydrivr.h
 keywordw.gh : ../hash/rcwin.key
     $(noecho)*wsplice -u -kWIN16 -kWIN32 -i$(wrc_dir)/y $[@ kwrcwin.tmp
     @%make echo_findhash
-    $(noecho)findhash -q -s w -m kwrcwin.tmp
+    $(noecho)findhash -q -s w kwrcwin.tmp
 !else
 keyword6.gh : ../hash/rcwin.key
     $(noecho)*wsplice -u -kWIN16 -i$(wrc_dir)/y $[@ kwrcw16.tmp
     @%make echo_findhash
-    $(noecho)findhash -q -s 6 -m kwrcw16.tmp
+    $(noecho)findhash -q -s 6 kwrcw16.tmp
 
 keywordw.gh : ../hash/rcwin.key
     $(noecho)*wsplice -u -kWIN32 -i$(wrc_dir)/y $[@ kwrcwin.tmp
     @%make echo_findhash
-    $(noecho)findhash -q -s w -m kwrcwin.tmp
+    $(noecho)findhash -q -s w kwrcwin.tmp
 !endif
 
 keyword2.gh : ../hash/rcos2.key
     $(noecho)*wsplice -u -kOS2 -i$(wrc_dir)/y $[@ kwrcos2.tmp
     @%make echo_findhash
-    $(noecho)findhash -q -s 2 -m kwrcos2.tmp
+    $(noecho)findhash -q -s 2 kwrcos2.tmp
 
 rcmsg.grh : ../h/rc.msg
     @%make echo_awk

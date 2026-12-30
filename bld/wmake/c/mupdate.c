@@ -612,12 +612,11 @@ STATIC RET_T imply( TARGET *targ, const char *drive, const char *dir,
     }
     PrtMsg( DBG | INF | IMP_ENV_M, targ->node.name, M_CHECKING_IMPLICIT );
     startcount = cListCount;
+    /* allocate a buffer */
+    buf = MemAllocSafe( _MAX_PATH );
 
     for( ; cur != NULL; cur = cur->next ) {
         cursuf = cur->suffix;
-
-        /* allocate a buffer */
-        buf = MemAllocSafe( _MAX_PATH );
         slist = NULL;
         slistDef = NULL;
         slistEmptyTargDepPath = NULL;
@@ -683,7 +682,9 @@ STATIC RET_T imply( TARGET *targ, const char *drive, const char *dir,
              * No Default Slist found so must continue and find
              * another slist
              */
-            MemFree( buf );
+            continue;
+        }
+        if( ok && slist == NULL ) {
             continue;
         }
 
@@ -702,7 +703,6 @@ STATIC RET_T imply( TARGET *targ, const char *drive, const char *dir,
             }
             newtarg = true;
             imptarg = NewTarget( FixName( MemStrdupSafe( buf ) ) );
-            MemFree( buf );        /* don't need any more */
             getStats( imptarg );
             imptarg->busy = true;   /* protect against recursion */
             ret = imply( imptarg, NULL, slist->dep_path, fname, cursuf->node.name, false );
@@ -720,7 +720,6 @@ STATIC RET_T imply( TARGET *targ, const char *drive, const char *dir,
         } else {
             /* We already know about imptarg, so just update it */
             assert( imptarg != NULL );
-            MemFree( buf );        /* don't need any more */
             newtarg = false;        /* this isn't a new target */
             Update( imptarg );
         }
@@ -738,6 +737,7 @@ STATIC RET_T imply( TARGET *targ, const char *drive, const char *dir,
                  */
                 KillTarget( imptarg->node.name );
             }
+            MemFree( buf );
             implyDebugInfo( targ, startcount );
             return( ret );
         } else if( newtarg ) {
@@ -747,6 +747,7 @@ STATIC RET_T imply( TARGET *targ, const char *drive, const char *dir,
 
         /* We couldn't imply with this suffix... try next one */
     }
+    MemFree( buf );
     implyDebugInfo( targ, startcount );
     return( RET_WARN );
 }

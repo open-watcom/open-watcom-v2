@@ -241,7 +241,7 @@ segdata *AllocSegData( void )
     segdata *sdata;
 
     sdata = CarveZeroAlloc( CarveSegData );
-    sdata->o.mod = CurrMod;
+    sdata->u2.mod = CurrMod;
     return( sdata );
 }
 

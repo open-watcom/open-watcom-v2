@@ -87,6 +87,8 @@ bool OrgDirective( token_buffer *tokbuf, token_idx i )
         return( ChangeCurrentLocation( false, tokbuf->tokens[i+1].u.value, false ) );
     } else if( tokbuf->tokens[i+1].class == TC_ID ) {
         sym = AsmLookup( tokbuf->tokens[i+1].string_ptr );
+        if( sym == NULL )
+            return( RC_ERROR );
         if( tokbuf->tokens[i+2].class == TC_OP_SQ_BRACKET &&
             tokbuf->tokens[i+3].class == TC_NUM ) {
             value = tokbuf->tokens[i+3].u.value;

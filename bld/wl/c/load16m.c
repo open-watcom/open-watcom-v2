@@ -88,7 +88,7 @@ static void WriteGDT( unsigned_32 reloc_size )
         } else {
             gdt.gdtlen = 0;
         }
-        gdt.gdtaddr = 0; // group->u.dos_segment;
+        gdt.gdtaddr = 0; // group->u1.dos_segment;
         gdt.gdtreserved = __ROUND_UP_SIZE_TO_PARA( (unsigned_32)group->totalsize );   // mem size in paras
         if( gdt.gdtreserved == 0 && group->size == 0 )
             gdt.gdtreserved |= 0x2000;
@@ -393,7 +393,7 @@ segment Find16MSeg( segment selector )
     result = 0;
     for( group = Groups; group != NULL; group = group->next ) {
         if( group->addr.seg == selector ) {
-            result = group->u.dos_segment;
+            result = group->u1.dos_segment;
             break;
         }
     }
@@ -411,7 +411,7 @@ void CalcGrpSegs( void )
     addr = 0;
     for( group = Groups; group != NULL; group = group->next ) {
         addr = __ROUND_UP_SIZE_PARA( addr );       // addr is paragraph aligned.
-        group->u.dos_segment = addr >> 4;
+        group->u1.dos_segment = addr >> 4;
         addr += group->totalsize;
     }
 }

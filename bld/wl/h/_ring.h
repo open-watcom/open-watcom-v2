@@ -2,6 +2,7 @@
 *
 *                            Open Watcom Project
 *
+* Copyright (c) 2026      The Open Watcom Contributors. All Rights Reserved.
 *    Portions Copyright (c) 1983-2002 Sybase, Inc. All Rights Reserved.
 *
 *  ========================================================================
@@ -37,11 +38,11 @@ void *RINGHNAME(Alloc) (        // ALLOCATE AND APPEND NEW ELEMENT
     size_t size )               // - size of entry to be allocated
 ;
 void* RINGHNAME(CarveAlloc) (   // CARVER ALLOC AND APPEND AN ENTRY
-    carve_t carver,             // - carving control
+    carve_type carver,          // - carving control
     void *hdr )                 // - addr( ring header )
 ;
 void RINGHNAME(CarveFree) (     // CARVER FREE ALL ELEMENTS IN A RING
-    carve_t carver,             // - carving control
+    carve_type carver,          // - carving control
     void *hdr )                 // - addr( ring header )
 ;
 void RINGHNAME(Append) (        // APPEND ELEMENT TO RING

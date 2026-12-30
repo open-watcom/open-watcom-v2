@@ -208,9 +208,9 @@ void NovDBIAddGlobal( void *_sym )
 
     if( !IS_SYM_A_REF( sym )
       && !IS_SYM_ALIAS( sym )
-      && ( sym->p.seg != NULL )
+      && ( sym->p.sdata != NULL )
       && (sym->info & SYM_DEAD) == 0
-      && !sym->p.seg->isabs
+      && !sym->p.sdata->isabs
       && (sym->info & SYM_STATIC) == 0
       && (FmtData.u.nov.flags & DO_NOV_EXPORTS) == 0 ) {
         DbgInfoLen += sizeof( nov_dbg_info ) + strlen( sym->name.u.ptr );
@@ -705,7 +705,7 @@ void FindExportedSyms( void )
             sym = SymOp( ST_FIND, export->name.u.ptr, export->len );
             if( ( sym != NULL )
               && !IS_SYM_IMPORTED( sym ) ) {
-                dinfo->global.curr.u.vm_offs += sizeof( v3_gbl_info ) + strlen( sym->name.u.ptr );
+                dinfo->global.curr.vm.offs += sizeof( v3_gbl_info ) + strlen( sym->name.u.ptr );
             }
         }
     }

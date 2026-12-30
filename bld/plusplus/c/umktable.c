@@ -37,7 +37,7 @@
 #include "xlat.gh"
 
 const char *TokenString[] = {
-    #define pick(token,string,class,prec) string,
+    #define pick(token,string,prec) string,
     #include "_ctokens.h"
     #undef pick
 };
