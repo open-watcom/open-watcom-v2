@@ -1,8 +1,11 @@
 name: CI-Rerun
 
 on:
-  schedule:
-    - cron: '*/15 * * * *'
+  # schedule:
+  #   - cron: '*/15 * * * *'
+  workflow_run:
+    workflows: [CI-Build, Release]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -13,16 +16,31 @@ env:
   GH_TOKEN: ${{ github.token }}
   GH_REPO: ${{ github.repository }}
   WORKFLOWS: ${{ vars.CI_RERUN_WORKFLOWS || 'CI-Build Release' }}
-  RETRY_DELAY: ${{ vars.CI_RERUN_DELAY || '1800' }}
   MAX_ATTEMPTS: ${{ vars.CI_RERUN_MAX_ATTEMPTS || '5' }}
 
-concurrency:
-  group: ci-rerun
-  cancel-in-progress: false
-
 jobs:
-  rerun:
+  delay:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-latest
+    environment: ci-rerun-delay
+
+    steps:
+    - name: Wait timer completed
+      run: echo "Retry delay completed"
+
+  rerun:
+    needs: delay
+    if: |
+      always() &&
+      (
+        (github.event_name == 'workflow_dispatch' && needs.delay.result == 'skipped') ||
+        (github.event_name == 'workflow_run' && needs.delay.result == 'success')
+      )
+    runs-on: ubuntu-latest
+
+    concurrency:
+      group: ci-rerun
+      cancel-in-progress: false
 
     steps:
     - name: Retry workflows with runner allocation failures
@@ -30,7 +48,7 @@ jobs:
       run: |
         set -euo pipefail
 
-        if ! [[ "$RETRY_DELAY" =~ ^[0-9]+$ && "$MAX_ATTEMPTS" =~ ^[0-9]+$ ]]; then
+        if ! [[ "$MAX_ATTEMPTS" =~ ^[0-9]+$ ]]; then
           echo "::error::Invalid retry configuration"
           exit 1
         fi
@@ -89,26 +107,6 @@ jobs:
           jobs=$(gh api --paginate --slurp \
             "repos/$GH_REPO/actions/runs/$run_id/attempts/$attempt/jobs?per_page=100" |
             jq '[.[] | .jobs[]]')
-
-          completed=$(jq -r '
-            [.[] | .completed_at | select(. != null)] | max // empty
-          ' <<< "$jobs")
-
-          if [ -z "$completed" ]; then
-            echo "::warning::No completed_at timestamp available"
-            echo "::endgroup::"
-            continue
-          fi
-
-          now=$(date -u +%s)
-          finished=$(date -u -d "$completed" +%s)
-          elapsed=$((now - finished))
-
-          if [ "$elapsed" -lt "$RETRY_DELAY" ]; then
-            echo "Skip: retry delay not reached ($elapsed/$RETRY_DELAY seconds)"
-            echo "::endgroup::"
-            continue
-          fi
 
           retry=false
 
