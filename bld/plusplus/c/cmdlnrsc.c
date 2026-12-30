@@ -175,6 +175,15 @@ static void setFinalTargetSystem( OPT_STORAGE *data, char *target_name )
         MergeIncludeFromEnv( buff );
     }
     MergeIncludeFromEnv( "INCLUDE" );
+
+    if( (GenSwitches & (CGSW_GEN_OBJ_ELF | CGSW_GEN_OBJ_COFF)) == 0 ) {
+        if( TargetSystem == TS_NT ) {
+            GenSwitches |= CGSW_GEN_OBJ_COFF;
+        } else {
+            GenSwitches |= CGSW_GEN_OBJ_ELF;
+        }
+    }
+
     CMemFree( target_name );
 }
 
