@@ -6,6 +6,7 @@ on:
   workflow_run:
     workflows: [CI-Build, Release]
     types: [completed]
+    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -20,7 +21,7 @@ env:
 
 jobs:
   delay:
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure'
+    if: github.event_name == 'workflow_run' #&& github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-latest
     environment: ci-rerun-delay
 
