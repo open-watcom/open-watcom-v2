@@ -337,3 +337,4 @@ source\diag0105.c(21): Error! E1011: Symbol 'undef_3' has not been declared
 source\diag0105.c(24): Error! E1011: Symbol 'undef_4' has not been declared
 source\diag0105.c(31): Error! E1011: Symbol 'undef_5' has not been declared
 source\diag0105.c(40): Error! E1011: Symbol 'undef_6' has not been declared
+source\diag0107.c(8): Error! E1163: Invalid octal constant

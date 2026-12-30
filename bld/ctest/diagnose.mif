@@ -7,6 +7,7 @@ opt_diag0019  = -za99
 opt_diag0022  = -za99
 opt_diag0103  = -za
 opt_diag0104  = -ze
+opt_diag0107  = -p
 
 
 diags_0099_defn = &
@@ -40,6 +41,7 @@ diags_0099_defn = &
     diag0103$(err_sin) &
     diag0104$(err_sin) &
     diag0105$(err_sin) &
+    diag0107$(err_sin) &
 
 
 err_sin = .err
