@@ -409,7 +409,7 @@ int main( int argc, char *argv[] )
         err_usage();
     }
     p = argv[1];
-    if( *p == '-' || *p == '/' ) {
+    if( is_switch_char( *p ) ) {
         p++;
         if( opt_equals( p, "h" ) || opt_equals( p, "?" ) ) {
             print_usage();

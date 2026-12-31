@@ -25,9 +25,9 @@
     pickm( PMW1 )
 
 #define EXTENDERS(pickm) \
-    pickm( DOS32A, DOS/32A, DOS32A.EXE, /R ) \
-    pickm( STUB32C, STUB/32C, STUB32C.EXE, /RC ) \
-    pickm( STUB32A, STUB/32A, STUB32A.EXE, /RS ) \
+    pickm( DOS32A, DOS/32A, dos32a.exe, /R ) \
+    pickm( STUB32C, STUB/32C, stub32c.exe, /RC ) \
+    pickm( STUB32A, STUB/32A, stub32a.exe, /RS ) \
     pickm( DOS4G, DOS/4G, , ) \
     pickm( PMODEW, PMODE/W, , )
 
@@ -50,6 +50,7 @@ typedef enum {
 } extender_type;
 
 extern file_format  identify_format( const char *data );
+extern bool         is_switch_char( char c );
 extern bool         opt_equals( const char *arg, const char *name );
 extern bool         opt_equals_value( const char **arg, const char *prefix );
 extern long         GetFileSize( const char *name );

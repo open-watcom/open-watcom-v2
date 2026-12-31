@@ -205,7 +205,7 @@ static void err_nametoolong( const char *name )
 #if 0
 static void err_nullname( void )
 {
-    print_fatal_prefix( "you must specify a file name with /BN or /UN options\n" );
+    print_fatal_prefix( "you must specify a file name with -BN or -UN options\n" );
     exit( 1 );
 }
 static void err_environment( void )
@@ -252,22 +252,22 @@ static void print_usage( void )
             "\n"
             "Commands:\n"
             "---------\n"
-            "/B                 Bind DOS/32A to Linear Executable\n"
-            "/BS                Bind STUB/32A to Linear Executable\n"
-            "/BC                Bind STUB/32C to Linear Executable\n"
-            "/R                 Replace existing Stub/Extender with DOS/32A\n"
-            "/RS                Replace existing Stub/Extender with STUB/32A\n"
-            "/RC                Replace existing Stub/Extender with STUB/32C\n"
-            "/U                 Unbind Linear Executable from the existing Stub\n"
+            "-B                 Bind DOS/32A to Linear Executable\n"
+            "-BS                Bind STUB/32A to Linear Executable\n"
+            "-BC                Bind STUB/32C to Linear Executable\n"
+            "-R                 Replace existing Stub/Extender with DOS/32A\n"
+            "-RS                Replace existing Stub/Extender with STUB/32A\n"
+            "-RC                Replace existing Stub/Extender with STUB/32C\n"
+            "-U                 Unbind Linear Executable from the existing Stub\n"
             "\n"
             "Options:\n"
             "--------\n"
-            "/BNfilename.xxx    Specify destination file name when Binding\n"
-            "/UNfilename.xxx    Specify destination file name when Unbinding\n"
-            "/O                 Unconditionally Overwrite existing files\n"
-            "/Q                 Quiet mode (partially disables console output)\n"
-            "/S                 Silent mode (totally disables console output)\n"
-            "/H or /?           This help\n"
+            "-BNfilename.xxx    Specify destination file name when Binding\n"
+            "-UNfilename.xxx    Specify destination file name when Unbinding\n"
+            "-O                 Unconditionally Overwrite existing files\n"
+            "-Q                 Quiet mode (partially disables console output)\n"
+            "-S                 Silent mode (totally disables console output)\n"
+            "-H or -?           This help\n"
         );
     }
 }
@@ -282,14 +282,14 @@ static void ArgInit( int argc, char *argv[] )
     if( argc >= 2 ) {
         for( n = 1; n < argc; n++ ) {
             p = argv[n];
-            if( *p == '-' || *p == '/' ) {
+            if( is_switch_char( *p ) ) {
                 p++;
                 if( opt_equals( p, "bs" ) ) {
                     bind = true;
-                    stubname = "STUB32A.EXE";
+                    stubname = "stub32a.exe";
                 } else if( opt_equals( p, "bc" ) ) {
                     bind = true;
-                    stubname = "STUB32C.EXE";
+                    stubname = "stub32c.exe";
                 } else if( opt_equals_value( &p, "bn" ) ) {
                     bind_name = true;
                     if( !PathCopy( name_bn, p ) ) {
@@ -297,11 +297,11 @@ static void ArgInit( int argc, char *argv[] )
                     }
                 } else if( opt_equals( p, "rs" ) ) {
                     bind = true;
-                    stubname = "STUB32A.EXE";
+                    stubname = "stub32a.exe";
                     overwrite = true;
                 } else if( opt_equals( p, "rc" ) ) {
                     bind = true;
-                    stubname = "STUB32C.EXE";
+                    stubname = "stub32c.exe";
                     overwrite = true;
                 } else if( opt_equals_value( &p, "un" ) ) {
                     unbind_name = true;
@@ -310,10 +310,10 @@ static void ArgInit( int argc, char *argv[] )
                     }
                 } else if( opt_equals( p, "b" ) ) {
                     bind = true;
-                    stubname = "DOS32A.EXE";
+                    stubname = "dos32a.exe";
                 } else if( opt_equals( p, "r" ) ) {
                     bind = true;
-                    stubname = "DOS32A.EXE";
+                    stubname = "dos32a.exe";
                     overwrite = true;
                 } else if( opt_equals( p, "u" ) ) {
                     unbind = true;

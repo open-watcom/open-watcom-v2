@@ -296,22 +296,22 @@ static void print_usage( void )
             "\n"
             "Commands:\n"
             "---------\n"
-            "/B                 Bind DOS/32A to produced LC Executable\n"
-            "/BS                Bind STUB/32A to produced LC Executable\n"
-            "/BC                Bind STUB/32C to produced LC Executable\n"
-            "/U                 Produce Unbound Linear Compressed Executable\n"
+            "-B                 Bind DOS/32A to produced LC Executable\n"
+            "-BS                Bind STUB/32A to produced LC Executable\n"
+            "-BC                Bind STUB/32C to produced LC Executable\n"
+            "-U                 Produce Unbound Linear Compressed Executable\n"
             "\n"
             "Options:\n"
             "--------\n"
-            "/D                 Turn off all optimization features\n"
-            "/DA                Disable Advanced preprocessing of Executable\n"
-            "/DE                Disable Encoding of LC Executable (no compression)\n"
-            "/DR                Disable Removing of post-zero areas from Executable\n"
-            "/DS                Disable Smart Encoding when compressing Executable\n"
-            "/V[0|1|2]          Verbose mode (displays additional information)\n"
-            "/Q                 Quiet mode (partially disables console output)\n"
-            "/S                 Silent mode (totally disables console output)\n"
-            "/H or /?           This help\n"
+            "-D                 Turn off all optimization features\n"
+            "-DA                Disable Advanced preprocessing of Executable\n"
+            "-DE                Disable Encoding of LC Executable (no compression)\n"
+            "-DR                Disable Removing of post-zero areas from Executable\n"
+            "-DS                Disable Smart Encoding when compressing Executable\n"
+            "-V[0|1|2]          Verbose mode (displays additional information)\n"
+            "-Q                 Quiet mode (partially disables console output)\n"
+            "-S                 Silent mode (totally disables console output)\n"
+            "-H or -?           This help\n"
         );
     }
 }
@@ -326,8 +326,7 @@ static void ArgInit( int argc, char *argv[] )
     if( argc >= 2 ) {
         for( n = 1; n < argc; n++ ) {
             p = argv[n];
-            if( *p == '-'
-              || *p == '/' ) {
+            if( is_switch_char( *p ) ) {
                 p++;
                 if( opt_equals( p, "bs" ) ) {
                     bindtype = EXTENDER_STUB32A;
