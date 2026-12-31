@@ -32,6 +32,12 @@ extender_type check_extender_type( const char *data, size_t data_size, size_t he
 {
     if( string_at( data, data_size, header_size + 0x1cU, "DOS/32A" ) ) {
         *version = data + header_size + 0x24U;
+        /*
+         * version 8.x has one more zero byte before the version string
+         */
+        if( **version == '\0' ) {
+            ++*version;
+        }
         return( EXTENDER_DOS32A );
     }
     if( string_at( data, data_size, header_size + 0x0cU, "STUB/32C" ) ) {
