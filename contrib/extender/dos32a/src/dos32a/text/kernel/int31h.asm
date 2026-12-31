@@ -601,8 +601,8 @@ int31h_000C:
 	add	edi,ebx				; adjust EDI to descriptor in GDT
 	movs	dptr es:[edi],ds:[esi]		; copy descriptor
 	lods	dptr ds:[esi]
-	or	al,10h				; set descriptor AVL bit
-	stos	wptr es:[edi]
+	or	eax,100000h			; set descriptor AVL bit
+	stos	dptr es:[edi]
 	jmp	int31ok				; return ok
 
 
