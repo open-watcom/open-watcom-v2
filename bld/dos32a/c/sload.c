@@ -52,6 +52,7 @@ static int              relocated_fixups;
 static long             app_obj_seekattr[APP_MAXOBJECTS + 1];
 static file_format      app_filefmt;
 static int              app_num_objects;
+static uint32_t         app_num_pages;
 static uint32_t         app_off_objects;
 static uint32_t         app_off_objpagetab;
 static uint32_t         app_off_fixpagetab;
@@ -75,6 +76,7 @@ static void clear_struct( void )
 
     app_filefmt = FORMAT_UNKNOWN;
     app_num_objects = 0;
+    app_num_pages = 0;
     app_off_objects = 0;
     app_off_objpagetab = 0;
     app_off_fixpagetab = 0;
@@ -152,6 +154,7 @@ static int load_header( void )
     if( value == 0 )
         return( ERR_APP_FILE );
     app_num_objects = value;
+    app_num_pages = MGET_LE_U32( header + 0x14U );
 
     app_off_objects = MGET_LE_U32( header + 0x40U );
     app_off_objpagetab = MGET_LE_U32( header + 0x48U );
@@ -201,7 +204,13 @@ static int load_object( int object )
     pages_size = info->page_count << 12;
     if( info->page_count != 0 ) {
         read_size = pages_size < virtual_size ? pages_size : virtual_size;
-        if( object == app_num_objects ) {
+        /*
+         * The last page of an LE file may be short. It usually belongs to
+         * the last object, but objects without any pages can follow it.
+         */
+        if( object == app_num_objects
+          || ( app_filefmt == FORMAT_LE
+          && info->page_index + info->page_count - 1U == app_num_pages ) ) {
             switch( app_filefmt ) {
             case FORMAT_LE:
                 read_size = ( info->page_count - 1U ) * PAGE_SIZE + app_siz_lastpage;

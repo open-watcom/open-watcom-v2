@@ -53,6 +53,7 @@ static uint32_t         app_obj_virtsize;
 static uint32_t         obj_old_size;
 static uint32_t         obj_new_size;
 static int              app_num_objects;
+static uint32_t         app_num_pages;
 static bool             app_obj_iscode;
 static bool             app_obj_is32bit;
 
@@ -224,6 +225,7 @@ int create_lc_header( void )
     if( value > APP_MAXOBJECTS )
         return( -5 );
     app_num_objects = value;
+    app_num_pages = MGET_LE_U32( source + 0x14U );
     app_off_objects = MGET_LE_U32( source + 0x40U );
     app_off_objpagetab = MGET_LE_U32( source + 0x48U );
     app_off_fixpagetab = MGET_LE_U32( source + 0x68U );
@@ -289,7 +291,13 @@ static int create_lc_object( int object )
         value = page_count << 12;
         read_size = value < virtual_size ? value : virtual_size;
 
-        if( tmp_cur_object == app_num_objects ) {
+        /*
+         * The last page of an LE file may be short. It usually belongs to
+         * the last object, but objects without any pages can follow it.
+         */
+        if( tmp_cur_object == app_num_objects
+          || ( Exec_Type == FORMAT_LE
+          && MGET_LE_U32( source + 0x0cU ) + page_count - 1U == app_num_pages ) ) {
             if( Exec_Type == FORMAT_LE ) {
                 read_size = ( page_count - 1U ) * 0x1000U + app_siz_lastpage;
             } else {
