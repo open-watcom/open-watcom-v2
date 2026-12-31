@@ -595,7 +595,7 @@ pointer GenFar16Thunk( pointer label, uint_16 parms_size, bool remove_parms )
         OutDataByte( 0xb9 );                /* mov cx,# */
         OutDataShort( parms_size );
         OutDataByte( 0x9a );
-        OutRTImport( RT_Far32Func, F_FAR16 );
+        OutRTImportRel( RT_Far32Func, F_FAR16, false );
         OutDataShort( 0 );
         OutDataShort( 0 );
         if( remove_parms ) {
