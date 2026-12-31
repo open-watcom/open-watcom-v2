@@ -55,6 +55,8 @@ typedef enum special_macros {
 #define MACRO_LAST          MACRO_TIME
 #define MACRO_COMP_FIRST    MACRO_FUNCTION
 #define MACRO_COMP_LAST     MACRO_FUNC
+#define MACRO_C11_FIRST     MACRO_STDC_NO_ATOMICS
+#define MACRO_C11_LAST      MACRO_STDC_NO_THREADS
 
 typedef struct macro_parm {
     struct macro_parm   *next;

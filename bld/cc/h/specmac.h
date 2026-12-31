@@ -38,6 +38,11 @@ pick( "__STDC_HOSTED__",    MACRO_STDC_HOSTED,  MFLAG_NONE )
 pick( "__STDC_VERSION__",   MACRO_STDC_VERSION, MFLAG_NONE )
 pick( "__TIME__",           MACRO_TIME,         MFLAG_NONE )
 /*
+ * C11 feature test macros - defined only in C11 and later modes
+ */
+pick( "__STDC_NO_ATOMICS__", MACRO_STDC_NO_ATOMICS, MFLAG_NONE )
+pick( "__STDC_NO_THREADS__", MACRO_STDC_NO_THREADS, MFLAG_NONE )
+/*
  * compile time macros
  */
 pick( "__FUNCTION__",       MACRO_FUNCTION,     MFLAG_NONE )

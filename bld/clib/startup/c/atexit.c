@@ -34,6 +34,7 @@
 #include "variety.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <process.h>
 #include "rtdata.h"
 #include "extfunc.h"
 #include "rtinit.h"
@@ -48,6 +49,8 @@ typedef void    __exit_fn( void );
 
 static __exit_fn    * _HUGEDATA _ExitList[EXIT_LIMIT];
 static int          _ExitCount;
+static __exit_fn    * _HUGEDATA _QuickExitList[EXIT_LIMIT];
+static int          _QuickExitCount;
 
 _WRTLFCONV int atexit( void (_WCCALLBACK * func)( void ) )
 {
@@ -56,6 +59,28 @@ _WRTLFCONV int atexit( void (_WCCALLBACK * func)( void ) )
         return( 0 );                /* indicate added successfully */
     }
     return( -1 );                   /* indicate no room */
+}
+
+_WRTLFCONV int at_quick_exit( void (_WCCALLBACK * func)( void ) )
+{
+    if( _QuickExitCount < EXIT_LIMIT ) {
+        _QuickExitList[_QuickExitCount++] = (__exit_fn *)func;
+        return( 0 );                /* indicate added successfully */
+    }
+    return( -1 );                   /* indicate no room */
+}
+
+_WCRTLINK _WCNORETURN void quick_exit( int status )
+{
+    int         count;
+
+    count = _QuickExitCount;
+    _QuickExitCount = EXIT_LIMIT + 1;    /* prevent others being registered */
+    /* call functions in reverse order of their registration */
+    while( count-- > 0 ) {
+        (*_QuickExitList[count])();     /* invoke user quick exit routine */
+    }
+    _exit( status );
 }
 
 static void _WCNEAR _Full_at_exit_rtn( void )

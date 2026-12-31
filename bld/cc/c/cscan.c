@@ -99,6 +99,8 @@ static struct {
     '|',        SCAN_DELIM2,        // |, |=, ||
     '_',        SCAN_NAME,
     'L',        SCAN_WIDE,
+    'u',        SCAN_U,
+    'U',        SCAN_BIG_U,
     LCHR_EOF,   SCAN_EOF,
 #ifdef CHAR_MACRO
     LCHR_MACRO, SCAN_MACRO,
@@ -237,6 +239,14 @@ TOKEN KwLookup( const char *buf, size_t len )
     case T__NORETURN:
         if( CompVars.cstd >= STD_C23
           || CompVars.cstd < STD_C11
+          && !CompFlags.extensions_enabled )
+            return( T_ID );
+        break;
+    case T__STATIC_ASSERT:
+    case T__THREAD_LOCAL:
+    case T__ALIGNOF:
+    case T__GENERIC:
+        if( CompVars.cstd < STD_C11
           && !CompFlags.extensions_enabled )
             return( T_ID );
         break;
@@ -1249,6 +1259,34 @@ int ESCChar( escinp_fn ifn, escout_fn ofn, msg_codes *perr_msg )
         if( err_msg != ERR_NONE )
             *perr_msg = err_msg;
         n = U32FetchTrunc( val64 );
+    } else if( c == 'u' || c == 'U' ) {
+        uint_32     val;
+        int         digits;
+
+        /*
+         * universal character name: \uXXXX or \UXXXXXXXX
+         */
+        digits = ( c == 'u' ) ? 4 : 8;
+        if( ofn != NULL )
+            ofn( c );
+        val = 0;
+        while( digits-- > 0 ) {
+            c = ifn();
+            if( ( CharSet[c] & ( C_HX | C_DI ) ) == 0 ) {
+                *perr_msg = ERR_INVALID_HEX_CONSTANT;
+                break;
+            }
+            if( ofn != NULL )
+                ofn( c );
+            val = ( val << 4 ) + HEXBIN( c );
+        }
+        if( digits < 0 ) {
+            /*
+             * the caller un-reads one character after an escape
+             */
+            ifn();
+        }
+        n = val;
     } else {
         if( ofn != NULL )
             ofn( c );
@@ -1387,8 +1425,22 @@ static TOKEN doScanCharConst( DATA_TYPE char_type )
 {
     int         c;
     int         i;
+    int         n;
+    int         char_size;
     TOKEN       token;
 
+    switch( char_type ) {
+    case TYP_WCHAR:
+    case TYP_USHORT:
+        char_size = 2;
+        break;
+    case TYP_UINT:
+        char_size = 4;
+        break;
+    default:
+        char_size = 1;
+        break;
+    }
     Set64ValZero( Constant64 );
     c = NextChar();
     if( c == '\'' ) {
@@ -1418,11 +1470,13 @@ static TOKEN doScanCharConst( DATA_TYPE char_type )
                         CWarn1( BadTokenInfo );
                     }
                 }
-                if( char_type == TYP_WCHAR ) {
+                if( char_size > 1 ) {
                     ++i;
-                    /* value = (value << 8) + ((c & 0xFF00) >> 8); */
-                    U64ShiftLEq( &Constant64, 8 );
-                    U64AddI32( &Constant64, ((c & 0xFF00) >> 8) );
+                    for( n = char_size - 1; n > 0; --n ) {
+                        /* value = (value << 8) + next byte */
+                        U64ShiftLEq( &Constant64, 8 );
+                        U64AddI32( &Constant64, ( (unsigned)c >> ( n * 8 ) ) & 0xFF );
+                    }
                     c &= 0x00FF;
                 }
             } else {
@@ -1433,24 +1487,26 @@ static TOKEN doScanCharConst( DATA_TYPE char_type )
                      * if double-byte char
                      */
                     c = (c << 8) + (CurrChar & 0x00FF);
-                    if( char_type == TYP_WCHAR ) {
-                        if( CompFlags.jis_to_unicode ) {
-                            c = JIS2Unicode( c );
-                        }
+                    if( char_size > 1 && CompFlags.jis_to_unicode ) {
+                        c = JIS2Unicode( c );
                     }
                     ++i;
-                    /* value = (value << 8) + ((c & 0xFF00) >> 8); */
-                    U64ShiftLEq( &Constant64, 8 );
-                    U64AddI32( &Constant64, ((c & 0xFF00) >> 8) );
+                    for( n = char_size - 1; n > 0; --n ) {
+                        /* value = (value << 8) + next byte */
+                        U64ShiftLEq( &Constant64, 8 );
+                        U64AddI32( &Constant64, ( (unsigned)c >> ( n * 8 ) ) & 0xFF );
+                    }
                     c &= 0x00FF;
                     Buffer[TokenLen++] = CurrChar;
                     NextChar();
-                } else if( char_type == TYP_WCHAR ) {
+                } else if( char_size > 1 ) {
                     c = EncodeWchar( c );
                     ++i;
-                    /* value = (value << 8) + ((c & 0xFF00) >> 8); */
-                    U64ShiftLEq( &Constant64, 8 );
-                    U64AddI32( &Constant64, ((c & 0xFF00) >> 8) );
+                    for( n = char_size - 1; n > 0; --n ) {
+                        /* value = (value << 8) + next byte */
+                        U64ShiftLEq( &Constant64, 8 );
+                        U64AddI32( &Constant64, ( (unsigned)c >> ( n * 8 ) ) & 0xFF );
+                    }
                     c &= 0x00FF;
 #if _CPU == 370
                 } else {
@@ -1520,7 +1576,7 @@ static TOKEN ScanCharConst( void )
     return( doScanCharConst( TYP_CHAR ) );
 }
 
-static TOKEN doScanString( bool wide )
+static TOKEN doScanString( int size )
 /************************************/
 {
     int         c;
@@ -1529,6 +1585,7 @@ static TOKEN doScanString( bool wide )
     ok = false;
     BadTokenInfo = ERR_NONE;
     CompFlags.wide_char_string = false;
+    LitCharSize = size;
     CompFlags.trigraph_alert = false;
     TokenLen = 0;
     c = NextChar();
@@ -1579,8 +1636,8 @@ static TOKEN doScanString( bool wide )
     if( CompFlags.trigraph_alert ) {
         CWarn1( ERR_EXPANDED_TRIGRAPH );
     }
-    if( wide )
-        CompFlags.wide_char_string = wide;
+    if( size > 1 )
+        CompFlags.wide_char_string = true;
     if( ok )
         return( T_STRING );
     BadTokenInfo = ERR_MISSING_QUOTE;
@@ -1590,7 +1647,7 @@ static TOKEN doScanString( bool wide )
 static TOKEN ScanString( void )
 /*****************************/
 {
-    return( doScanString( false ) );
+    return( doScanString( 1 ) );
 }
 
 static TOKEN ScanWide( void )
@@ -1606,7 +1663,7 @@ static TOKEN ScanWide( void )
         /*
          * L"abc"
          */
-        token = doScanString( true );
+        token = doScanString( 2 );
     } else {
         /*
          * regular identifier
@@ -1625,6 +1682,89 @@ static TOKEN ScanWide( void )
              */
             token = doScanName();
         }
+    }
+    return( token );
+}
+
+static TOKEN ScanU( void )
+/*************************
+ * scan something that starts with u
+ */
+{
+    int         c;
+    int         c2;
+    TOKEN       token;
+
+    c = NextChar();
+    if( c == '"' ) {
+        /*
+         * u"abc"
+         */
+        token = doScanString( 2 );
+    } else if( c == '\'' ) {
+        /*
+         * u'a'
+         */
+        Buffer[0] = 'u';
+        Buffer[1] = '\'';
+        TokenLen = 2;
+        token = doScanCharConst( TYP_USHORT );
+    } else if( c == '8' ) {
+        c2 = NextChar();
+        if( c2 == '"' ) {
+            /*
+             * u8"abc"
+             */
+            token = doScanString( 1 );
+        } else {
+            /*
+             * regular identifier
+             */
+            Buffer[0] = 'u';
+            Buffer[1] = '8';
+            TokenLen = 2;
+            token = doScanName();
+        }
+    } else {
+        /*
+         * regular identifier
+         */
+        Buffer[0] = 'u';
+        TokenLen = 1;
+        token = doScanName();
+    }
+    return( token );
+}
+
+static TOKEN ScanBigU( void )
+/****************************
+ * scan something that starts with U
+ */
+{
+    int         c;
+    TOKEN       token;
+
+    c = NextChar();
+    if( c == '"' ) {
+        /*
+         * U"abc"
+         */
+        token = doScanString( 4 );
+    } else if( c == '\'' ) {
+        /*
+         * U'a'
+         */
+        Buffer[0] = 'U';
+        Buffer[1] = '\'';
+        TokenLen = 2;
+        token = doScanCharConst( TYP_UINT );
+    } else {
+        /*
+         * regular identifier
+         */
+        Buffer[0] = 'U';
+        TokenLen = 1;
+        token = doScanName();
     }
     return( token );
 }

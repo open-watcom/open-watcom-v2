@@ -478,6 +478,17 @@ static void DeclSpecifiers( bool *plain_int, decl_info *info )
         case T_REGISTER:
             stg_class = SC_REGISTER;
             break;
+        case T__THREAD_LOCAL:
+            /*
+             * C11 _Thread_local is handled the same way as
+             * the __declspec(thread) extension
+             */
+            if( info->decl != DECLSPEC_NONE ) {
+                CErr1( ERR_REPEATED_MODIFIER );
+            } else {
+                info->decl = DECLSPEC_THREAD;
+            }
+            break;
         case T_STRUCT:
             if( typ != NULL )
                 CErr1( ERR_INV_TYPE );
@@ -785,9 +796,10 @@ static FIELDPTR NewField( FIELDPTR new_field, TYPEPTR decl )
     if( new_field->name[0] == '\0' ) {
         /*
          * allow nameless structs and unions
+         * (standard in C11, an extension before that)
          */
         if( (typ->decl_type != TYP_STRUCT && typ->decl_type != TYP_UNION)
-          || !CompFlags.extensions_enabled ) {
+          || ( !CompFlags.extensions_enabled && CompVars.cstd < STD_C11 ) ) {
             CErr1( ERR_INVALID_DECLARATOR );
         }
     }
@@ -1051,6 +1063,12 @@ static target_size GetFields( TYPEPTR decl )
     struct_size = start;
     next_offset = start;
     for(;;) {
+        if( CurToken == T__STATIC_ASSERT ) {
+            StaticAssertDecl();
+            if( CurToken == T_RIGHT_BRACE )
+                break;
+            continue;
+        }
         if( CurToken == T_SEMI_COLON && CompFlags.extensions_enabled ) {
             NextToken();
             if( CurToken == T_RIGHT_BRACE )
@@ -1058,6 +1076,10 @@ static target_size GetFields( TYPEPTR decl )
             continue;
         }
         GetFieldTypeSpecifier( &plain_int, &info );
+        if( info.decl == DECLSPEC_THREAD ) {
+            CErr1( ERR_THREAD_LOCAL_NOT_ALLOWED );
+            info.decl = DECLSPEC_NONE;
+        }
         typ = info.typ;
         state = DECL_STATE_NONE;
         if( typ == NULL ) {

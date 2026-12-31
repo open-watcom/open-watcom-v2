@@ -63,6 +63,13 @@
 
 :include ptrdifft.sp
 
+:include extc11.sp
+#ifndef _MAX_ALIGN_T_DEFINED
+ #define _MAX_ALIGN_T_DEFINED
+ typedef long double max_align_t;
+#endif
+:include extepi.sp
+
 ::
 :: Thread symbols section.
 ::

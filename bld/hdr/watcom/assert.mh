@@ -60,4 +60,10 @@
 
 #endif
 
+:segment !CNAME
+:include extc11.sp
+#define static_assert _Static_assert
+:include extepi.sp
+:endsegment
+
 :include cplusepi.sp

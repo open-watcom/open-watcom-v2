@@ -133,6 +133,7 @@ static target_size RemoveEscapes( char *buf, const char *inbuf, target_size ilen
  */
 {
     int                 c;
+    int                 n;
     target_size         olen;
     const unsigned char *pend;
 
@@ -157,7 +158,7 @@ static target_size RemoveEscapes( char *buf, const char *inbuf, target_size ilen
                 }
             }
             pbuf--; // move pointer to first character after Escape sequence
-            if( CompFlags.wide_char_string ) {
+            for( n = LitCharSize - 1; n > 0; --n ) {
                 WRITE_BYTE( c );
                 c = c >> 8;
             }
@@ -166,16 +167,20 @@ static target_size RemoveEscapes( char *buf, const char *inbuf, target_size ilen
                 if( CompFlags.jis_to_unicode && CompFlags.wide_char_string ) {
                     c = (c << 8) + read_inp();
                     c = JIS2Unicode( c );
-                    WRITE_BYTE( c );
-                    c = c >> 8;
+                    for( n = LitCharSize - 1; n > 0; --n ) {
+                        WRITE_BYTE( c );
+                        c = c >> 8;
+                    }
                 } else {
                     WRITE_BYTE( c );
                     c = read_inp();
                 }
             } else if( CompFlags.wide_char_string ) {
                 c = EncodeWchar( c );
-                WRITE_BYTE( c );
-                c = c >> 8;
+                for( n = LitCharSize - 1; n > 0; --n ) {
+                    WRITE_BYTE( c );
+                    c = c >> 8;
+                }
 #if _CPU == 370
             } else {
                 _ASCIIOUT( c );
@@ -195,6 +200,7 @@ STR_HANDLE GetLiteral( void )
     STR_HANDLE          str_lit;
     STR_HANDLE          p;
     STR_HANDLE          q;
+    int                 lit_size;
     bool                is_wide;
 
     /*
@@ -204,12 +210,15 @@ STR_HANDLE GetLiteral( void )
     p = str_lit = CMemAlloc( sizeof( STRING_LITERAL ) );
     q = NULL;
     is_wide = false;
+    lit_size = 1;
     do {
         /*
          * if one component is wide then the whole string is wide
          */
         if( CompFlags.wide_char_string )
             is_wide = true;
+        if( LitCharSize > lit_size )
+            lit_size = LitCharSize;
         if( q != NULL ) {
             p = CMemAlloc( sizeof( STRING_LITERAL ) );
             q->next_string = p;
@@ -220,6 +229,7 @@ STR_HANDLE GetLiteral( void )
         p->literal = ToStringDup( Buffer, TokenLen );
     } while( NextToken() == T_STRING );
     CompFlags.wide_char_string = is_wide;
+    LitCharSize = lit_size;
     /*
      * then remove escapes (C99: translation phase 5), and only then
      * concatenate (translation phase 6), not the other way around!
@@ -255,7 +265,10 @@ static TYPEPTR StringLeafType( void )
 {
     TYPEPTR     typ;
 
-    if( CompFlags.wide_char_string ) {
+    if( LitCharSize == 4 ) {
+        typ = ArrayNode( GetType( TYP_UINT ) );
+        typ->u.array->dimension = CLitLength >> 2;
+    } else if( LitCharSize == 2 ) {
         typ = ArrayNode( GetType( TYP_USHORT ) );
         typ->u.array->dimension = CLitLength >> 1;
     } else if( StringArrayType != NULL ) {
