@@ -197,3 +197,16 @@ int pp17c_line2;
 #line 8 "pp17.c"
 
 int line9;
+@@@ pp18.i @@@
+#line 1 "pp18.c"
+
+
+
+ 146 Node010c 008 ;
+08 0x 1i5 1i65 1ui5 1ui65 1ui15 1ui35 99999999999999999999999
+0x+1 '\x' "\x" '\777'
+a @ b ` c
+ __asm  { mov al,08h }
+
+
+0x (0x)

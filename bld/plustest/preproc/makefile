@@ -51,6 +51,7 @@ all_tests = &
     pp15.i0 &
     pp16.i1 &
     pp17.i1 &
+    pp18.i &
 
 
 test : .SYMBOLIC start start_test $(all_tests)

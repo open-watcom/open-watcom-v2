@@ -555,6 +555,20 @@ static void unGetChar( int c )
     }
 }
 
+static void unGetSuffixChar( int c )
+{
+    /*
+     * Lexer errors are off in #pragma and #elif. A bad suffix, as in
+     * '#pragma pack(1i6)' or '#elif (1i6)', is an error there only because
+     * the character after it is read twice, so keep that. With -p it would
+     * be printed twice, except in #elif and skipped text, where SkipLevel
+     * differs from NestLevel.
+     */
+    if( !CompFlags.cpp_mode || ( SkipLevel != NestLevel ) ) {
+        unGetChar( c );
+    }
+}
+
 bool DoScanOptionalComment( void )
 /********************************/
 {
@@ -874,7 +888,8 @@ static TOKEN doScanNum( bool expanding )
             } else {
                 if( diagnose_lex_error( expanding ) ) {
                     CErr1( ERR_INVALID_HEX_CONSTANT );
-                } else {
+                } else if( expanding || (PPControl & PPCTL_EOL) ) {
+                    /* only in macros and directives, plain text keeps 0x together */
                     unGetChar( CurrChar );      /* put character after 'x' back */
                     CurrChar = c;               /* set current character to 'x' */
                     --TokenLen;                 /* remove character 'x' from Buffer */
@@ -945,7 +960,7 @@ static TOKEN doScanNum( bool expanding )
                 if( diagnose_lex_error( expanding ) ) {
                     CErr1( ERR_INVALID_CONSTANT_SUFFIX );
                 }
-                unGetChar( c );
+                unGetSuffixChar( c );
             }
             break;
         case '1':
@@ -978,7 +993,7 @@ static TOKEN doScanNum( bool expanding )
             if( diagnose_lex_error( expanding ) ) {
                 CErr1( ERR_INVALID_CONSTANT_SUFFIX );
             }
-            unGetChar( c );
+            unGetSuffixChar( c );
         }
         break;
     case ONE_CASE( 'L' ):
@@ -1021,7 +1036,7 @@ static TOKEN doScanNum( bool expanding )
                     if( diagnose_lex_error( expanding ) ) {
                         CErr1( ERR_INVALID_CONSTANT_SUFFIX );
                     }
-                    unGetChar( c );
+                    unGetSuffixChar( c );
                 }
                 break;
             case '1':
@@ -1033,7 +1048,7 @@ static TOKEN doScanNum( bool expanding )
                     if( diagnose_lex_error( expanding ) ) {
                         CErr1( ERR_INVALID_CONSTANT_SUFFIX );
                     }
-                    unGetChar( c );
+                    unGetSuffixChar( c );
                 }
                 break;
             case '3':
@@ -1045,7 +1060,7 @@ static TOKEN doScanNum( bool expanding )
                     if( diagnose_lex_error( expanding ) ) {
                         CErr1( ERR_INVALID_CONSTANT_SUFFIX );
                     }
-                    unGetChar( c );
+                    unGetSuffixChar( c );
                 }
                 break;
             case '8':
@@ -1056,7 +1071,7 @@ static TOKEN doScanNum( bool expanding )
                 if( diagnose_lex_error( expanding ) ) {
                     CErr1( ERR_INVALID_CONSTANT_SUFFIX );
                 }
-                unGetChar( c );
+                unGetSuffixChar( c );
             }
             break;
         case ONE_CASE( 'L' ):

@@ -297,6 +297,7 @@ static int doCCompile(          // COMPILE C++ PROGRAM
             if( CompFlags.cpp_output ) {
                 CtxSetCurrContext( CTX_SOURCE );
                 ExitPointAcquire( cpp_preproc_only );
+                PPCTL_DISABLE_LEX_ERRORS(); /* numbers are checked only in #if */
                 CompFlags.cpp_output = false;
                 if( ForcePreInclude != NULL ) {
                     CtxSetCurrContext( CTX_PREINCL );

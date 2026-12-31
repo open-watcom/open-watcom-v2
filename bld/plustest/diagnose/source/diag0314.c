@@ -14,3 +14,9 @@
 #pragma pack(3);
 #pragma pack(__WATCOMC__)
 #pragma pack(__WATCOMC__);
+#pragma pack(1i6)
+#pragma pack(1i)
+#pragma pack(1ui6)
+#pragma pack(1ui1)
+#pragma pack(1ui3)
+#pragma pack(1ui)

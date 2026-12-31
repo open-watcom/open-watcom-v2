@@ -1067,6 +1067,7 @@ static void DoCCompile( char **cmdline )
 #endif
             if( CompFlags.cpp_mode ) {
                 PrintWhiteSpace = true;
+                PPCTL_DISABLE_LEX_ERRORS(); /* numbers are checked only in #if */
                 if( ForcePreInclude != NULL ) {
                     if( CppFile == NULL )
                         OpenCppFile();
