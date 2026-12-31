@@ -649,7 +649,15 @@ void StoreFixup( offset off, fix_type type, frame_spec *frame, target_spec *targ
     TraceFixup( fixtype, target );
     if( CurrRec.data != NULL ) {
         memcpy( CurrRec.data + off, data, size );
-    } else {
+    }
+    /* Pass2 reads the patched bytes back from the VM buffer
+       (Relocate), so store the addend there as well as in
+       CurrRec.data. Skip segments without an allocated VM
+       buffer: dead/uninitialized ones, and comdats whose buffer
+       is allocated only later from the updated CurrRec.data
+       (ORL: DefNosymComdats; OMF: StoreInfoData). */
+    if( ( !CurrRec.sdata->isdead && !CurrRec.sdata->isuninit )
+      && ( !CurrRec.sdata->iscdat || CurrRec.sdata->hascdatsym ) ) {
         PutInfo( CurrRec.sdata->vm.ptr + save.u.fixup.off, data, size );
     }
 }
