@@ -86,7 +86,16 @@ static void writeFileHeader( owl_file_handle file )
     header.e_entry = 0;                 // fixme - should allow client to set this
     header.e_phoff = 0;
     header.e_shoff = sizeof( header );  // follows immediately after the file header
-    header.e_flags = 0;                 // FIXME - get right stuff from IBM buttheads
+    switch( file->info->cpu ) {
+    case OWL_CPU_ARM:
+        /* EABI5 hard-float (AAPCS-VFP), matching the ARM codegen (there is no
+         * soft-float variant to distinguish). */
+        header.e_flags = EF_ARM_EABI_VER5 | EF_ARM_ABI_FLOAT_HARD;
+        break;
+    default:
+        header.e_flags = 0;             // FIXME - get right stuff from IBM buttheads
+        break;
+    }
     header.e_ehsize = sizeof( header );
     header.e_phentsize = sizeof( Elf32_Phdr );
     header.e_phnum = 0;
@@ -379,10 +388,24 @@ static void emitReloc( owl_section_handle sec, owl_reloc_info *reloc, Elf32_Rela
     unsigned_32         data;
     unsigned_32         bit_mask;
     size_t              data_size;
+    bool                arm_branch_reloc = false;
 
     elf_reloc->r_offset = reloc->location;
     elf_reloc->r_info = ELF32_R_INFO( reloc->symbol->index, ElfRelocType( reloc->type, sec->file->info->cpu ) );
     bit_mask = OWLRelocBitMask( sec->file, reloc );
+    if( sec->file->info->cpu == OWL_CPU_ARM
+      && ( reloc->type == OWL_RELOC_BRANCH_REL
+        || reloc->type == OWL_RELOC_BRANCH_ABS
+        || reloc->type == OWL_RELOC_JUMP_REL
+        || reloc->type == OWL_RELOC_JUMP_ABS ) ) {
+        /*
+         * A32 branches are PC+8 based, while R_ARM_JUMP24/R_ARM_CALL use
+         * S + A - P with P the address of the instruction.  The embedded
+         * addend is the signed 24-bit instruction field (in words) scaled
+         * to bytes, minus 8.
+         */
+        arm_branch_reloc = true;
+    }
     if( sec->file->info->cpu == OWL_CPU_X86 && reloc->type == OWL_RELOC_BRANCH_REL ) {
         /*
          * An x86 relative branch is based at the end of its four-byte
@@ -419,7 +442,15 @@ static void emitReloc( owl_section_handle sec, owl_reloc_info *reloc, Elf32_Rela
         if( data_size > 4 )
             data_size = 4;
         OWLBufferRead( sec->buffer, reloc->location, (char *)&data, data_size );
-        elf_reloc->r_addend = ( data & bit_mask );
+        if( arm_branch_reloc ) {
+            signed_32 field = (signed_32)( data & bit_mask );
+            if( field & 0x00800000 ) {
+                field -= 0x01000000;
+            }
+            elf_reloc->r_addend = field * 4 - 8;
+        } else {
+            elf_reloc->r_addend = ( data & bit_mask );
+        }
         data &= ~bit_mask;
         OWLBufferWrite( sec->buffer, (char *)&data, data_size );
         OWLBufferSeek( sec->buffer, old_loc );

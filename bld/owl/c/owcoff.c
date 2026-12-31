@@ -724,12 +724,37 @@ static void emitStringTable( owl_file_handle file ) {
     _ClientFree( file, file->x.coff.string_table );
 }
 
-static void emitReloc( owl_file_handle file, owl_reloc_info *reloc, _WCUNALIGNED coff_reloc *buffer ) {
-//*****************************************************************************************************
+static void emitReloc( owl_file_handle file, owl_section_handle sec,
+                       owl_reloc_info *reloc,
+                       _WCUNALIGNED coff_reloc *buffer ) {
+//******************************************************************
 
     buffer->offset = reloc->location;
     buffer->sym_tab_index = symRelocRefIndex( reloc->symbol );
     buffer->type = CoffRelocType( reloc->type, file->info->cpu );
+    if( file->info->cpu == OWL_CPU_ARM
+      && buffer->type == COFF_IMAGE_REL_ARM_BRANCH24
+      && ( reloc->type == OWL_RELOC_BRANCH_REL
+        || reloc->type == OWL_RELOC_BRANCH_ABS
+        || reloc->type == OWL_RELOC_JUMP_REL
+        || reloc->type == OWL_RELOC_JUMP_ABS ) ) {
+        /* COFF has no explicit addend: the branch field in the section
+           buffer carries it.  A32 branches are PC+8 relative while the
+           linker's FIX_NOADJ patch computes S - P, so store -2 in the
+           field (the field is in words), mirroring the ELF writer's
+           -8 byte RELA addend. */
+        unsigned_32     bit_mask = OWLRelocBitMask( file, reloc );
+        unsigned_32     data = 0;
+        owl_offset      old_loc = OWLBufferTell( sec->buffer );
+
+        OWLBufferSeek( sec->buffer, reloc->location );
+        OWLBufferRead( sec->buffer, reloc->location,
+                       (char *)&data, sizeof( data ) );
+        data = ( data & ~bit_mask )
+             | ( ( ( data & bit_mask ) - 2 ) & bit_mask );
+        OWLBufferWrite( sec->buffer, (const char *)&data, sizeof( data ) );
+        OWLBufferSeek( sec->buffer, old_loc );
+    }
 }
 
 static void emitSectionPadding( owl_section_info *curr ) {
@@ -757,18 +782,25 @@ static void emitSectionData( owl_file_handle file ) {
     coff_reloc          *reloc_buffer;
 
     for( curr = file->sections; curr != NULL; curr = curr->next ) {
-        emitSectionPadding( curr );
-        if( !_OwlSectionBSS( curr ) ) {
-            OWLBufferEmit( curr->buffer );
-        }
+        /* Build relocs (and apply in-buffer addends) before emitting
+           the section bytes, mirroring the ELF writer. */
         if( curr->first_reloc != NULL ) {
             relocs_size = sizeof( coff_reloc ) * curr->num_relocs;
             reloc_buffer = _ClientAlloc( file, relocs_size );
             next_reloc = reloc_buffer;
             for( reloc = curr->first_reloc; reloc != NULL; reloc = reloc->next ) {
-                emitReloc( file, reloc, next_reloc );
+                emitReloc( file, curr, reloc, next_reloc );
                 next_reloc++;
             }
+        } else {
+            reloc_buffer = NULL;
+            relocs_size = 0;
+        }
+        emitSectionPadding( curr );
+        if( !_OwlSectionBSS( curr ) ) {
+            OWLBufferEmit( curr->buffer );
+        }
+        if( reloc_buffer != NULL ) {
             _ClientWrite( file, (const char *)reloc_buffer, relocs_size );
             _ClientFree( file, reloc_buffer );
         }
