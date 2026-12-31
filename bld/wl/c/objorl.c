@@ -232,6 +232,10 @@ static bool CheckFlags( orl_file_handle filehdl )
     case ORL_MACHINE_TYPE_R4000: /* TODO */
         typemask = LS_HAVE_MIPS_CODE;
         break;
+    case ORL_MACHINE_TYPE_ARM:
+    case ORL_MACHINE_TYPE_ARMNT:
+        typemask = LS_HAVE_ARM_CODE;
+        break;
     case ORL_MACHINE_TYPE_NONE:
         typemask = 0;
         break;
@@ -768,7 +772,14 @@ static orl_return DoReloc( orl_reloc reloc )
         /* NYI: do we need this? */
         return( ORL_OKAY );
     case ORL_RELOC_TYPE_JUMP:
-        type = FIX_OFFSET_32 | FIX_REL;
+        /* ARM branches are a 24-bit shifted field in the low bits of
+           the instruction word; other targets keep the plain 32-bit
+           relative form. */
+        if( LinkState & LS_HAVE_ARM_CODE ) {
+            type = FIX_OFFSET_24 | FIX_REL | FIX_SHIFT | FIX_NOADJ;
+        } else {
+            type = FIX_OFFSET_32 | FIX_REL;
+        }
         break;
     case ORL_RELOC_TYPE_REL_21_SH:
         type = FIX_OFFSET_21 | FIX_REL | FIX_SHIFT;
@@ -836,7 +847,7 @@ static orl_return DoReloc( orl_reloc reloc )
                 unsigned_64 val64;
 
                 ORLSymbolGetValue( reloc->symbol, &val64 );
-                addend = U64Low( val64 );
+                addend = U64Low( val64 ) + reloc->addend;
                 target.u.sdata = targ_snode->sdata;
                 target.type = FIX_TARGET_SEG;
                 if( istoc ) {
@@ -846,6 +857,7 @@ static orl_return DoReloc( orl_reloc reloc )
         } else {
             target.u.sym = EXT_NODE( extidx ).entry;
             target.type = FIX_TARGET_EXT;
+            addend = reloc->addend;
             if( istoc ) {
                 AddSymToToc( target.u.sym );
             }

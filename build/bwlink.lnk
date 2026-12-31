@@ -739,6 +739,18 @@ system begin linuxmips
     op norelocs
 end
 
+system begin linuxarm
+    option osname='Linux ARM'
+    libpath '%OWROOT%/bld/clib/library/linux.arm/_s'
+    libpath '%OWROOT%/bld/mathlib/library/linux.arm/_s'
+    libpath '%OWROOT%/bld/cpplib/library/linux.arm/_s'
+    libpath '%OWROOT%/bld/cpplib/complex/linux.arm/_s'
+    format elf
+    runtime linux
+    op exportall
+    op norelocs
+end
+
 system begin win386
     option osname='Windows 32-bit'
     libpath '%OWROOT%/bld/fpuemu/386/stub386'
