@@ -510,7 +510,7 @@ extern void         SetDiagPop( void );
 
 /* cexpr.c */
 extern void         ExprInit( void );
-extern void         CheckCallNode( TREEPTR tree );
+extern void         CheckCallNode( TREEPTR tree, TREEPTR new_tree );
 extern TREEPTR      Expr( void );
 extern TREEPTR      AddrExpr( void );
 extern TREEPTR      BoolExpr( TREEPTR );

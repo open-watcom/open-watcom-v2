@@ -95,7 +95,7 @@ void FreeExprNode( TREEPTR node )
             }
             CMemFree( sw );
         } else if ( node->op.opr == OPR_CALL ) {
-            CheckCallNode( node );
+            CheckCallNode( node, NULL );
         }
         --NodeCount;
         node->left = ExprNodeList;

@@ -960,6 +960,20 @@ static bool IsConstantZero( TREEPTR tree )
 }
 
 
+static void MoveNode( TREEPTR tree, TREEPTR node )
+/*************************************************
+ * replace tree by node and free node
+ */
+{
+    if( node->op.opr == OPR_CALL ) {
+        CheckCallNode( node, tree );
+    }
+    *tree = *node;
+    node->op.opr = OPR_NOP;
+    FreeExprNode( node );
+}
+
+
 static void FoldQuestionTree( TREEPTR tree )
 {
     TREEPTR     node;
@@ -980,9 +994,7 @@ static void FoldQuestionTree( TREEPTR tree )
     }
     ops = tree->op.flags;
     FreeExprNode( tree->left );
-    *tree = *node;
-    node->op.opr = OPR_NOP;
-    FreeExprNode( node );
+    MoveNode( tree, node );
     if( ops & OPFLAG_RVALUE ) {
         if( tree->op.opr == OPR_PUSHADDR ) {
           tree->op.opr = OPR_PUSHSYM;
@@ -1039,10 +1051,7 @@ static bool FoldableTree( TREEPTR tree )
         opnd = tree->left;
         if( IsConstLeaf( opnd ) ) {
             FreeExprNode( opnd );
-            opnd = tree->right;
-            *tree = *opnd;
-            opnd->op.opr = OPR_NOP;
-            FreeExprNode( opnd );
+            MoveNode( tree, tree->right );
         }
         break;
     case OPR_QUESTION:
