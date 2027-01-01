@@ -2,7 +2,7 @@
 *
 *                            Open Watcom Project
 *
-* Copyright (c) 2026      The Open Watcom Contributors. All Rights Reserved.
+* Copyright (c) 2026-2027 The Open Watcom Contributors. All Rights Reserved.
 *    Portions Copyright (c) 1983-2002 Sybase, Inc. All Rights Reserved.
 *
 *  ========================================================================
@@ -105,8 +105,6 @@ typedef enum {
     FIX_FRAME_TARG,     /* frame same as target */
     FIX_FRAME_FLAT      /* frame is flat group */
 } frame_type;
-
-#define FRAME_HAS_DATA( fix ) ((fix) == FIX_FRAME_SEG || (fix) == FIX_FRAME_GRP || (fix) == FIX_FRAME_EXT || (fix) == FIX_FRAME_ABS)
 
 typedef enum {
     FIX_TARGET_SEG,      /* segdata */
