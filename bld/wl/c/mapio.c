@@ -2,7 +2,7 @@
 *
 *                            Open Watcom Project
 *
-* Copyright (c) 2002-2026 The Open Watcom Contributors. All Rights Reserved.
+* Copyright (c) 2002-2027 The Open Watcom Contributors. All Rights Reserved.
 *    Portions Copyright (c) 1983-2002 Sybase, Inc. All Rights Reserved.
 *
 *  ========================================================================
@@ -534,36 +534,36 @@ static void WriteMapImportsHead( void )
     WriteMapNL();
 }
 
-static void WriteMapSegment( void *_seg )
-/****************************************
+static void WriteMapSegment( void *_sdata )
+/******************************************
  * NYI: completely broken for absolute segments
  */
 {
-    segdata         *seg = _seg;
+    segdata         *sdata = _sdata;
     char            star;
     char            bang;
     char            see;
     addr_type       addr;
     seg_leader      *leader;
 
-    if( seg->isdead )
+    if( sdata->isdead )
         return;
-    leader = seg->u.leader;
+    leader = sdata->u.leader;
     if( leader->class->flags & CLASS_DEBUG_INFO )
         return;
     WriteMapColPrintf( 16, "%s", leader->segname );
     WriteMapColPrintf( 38, "%s", leader->class->name );
     star = ( leader->info & SEGINF_ABSOLUTE ) ? '*' : ' ';
-    bang = ( seg->bits == BITS_32 ) ? '!' : ' ';
-    see = ( seg->iscdat ) ? 'c' : ' ';
+    bang = ( sdata->bits == BITS_32 ) ? '!' : ' ';
+    see = ( sdata->iscdat ) ? 'c' : ' ';
     addr = leader->seg_addr;
-    addr.off += seg->u1.delta;
-    if( (FmtData.type & MK_16BIT) && ( seg->bits == BITS_32 ) ) {
+    addr.off += sdata->u1.delta;
+    if( (FmtData.type & MK_16BIT) && ( sdata->bits == BITS_32 ) ) {
         WriteMapColPrintf( 53, "%A%c%c%c", &addr, star, see, bang );
     } else {
         WriteMapColPrintf( 53, "%a%c%c%c", &addr, star, see, bang );
     }
-    WriteMapColPrintf( 70, "%h", seg->length );
+    WriteMapColPrintf( 70, "%h", sdata->length );
     WriteMapNL();
 }
 

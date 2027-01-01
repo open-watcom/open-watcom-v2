@@ -2,7 +2,7 @@
 *
 *                            Open Watcom Project
 *
-* Copyright (c) 2002-2026 The Open Watcom Contributors. All Rights Reserved.
+* Copyright (c) 2002-2027 The Open Watcom Contributors. All Rights Reserved.
 *    Portions Copyright (c) 1983-2002 Sybase, Inc. All Rights Reserved.
 *
 *  ========================================================================
@@ -567,23 +567,23 @@ static bool CheckClassName( void *_seg, void *_sdata )
 static void AddToLeader( seg_leader *seg, segdata *sdata )
 /********************************************************/
 {
-    segdata     *first;
+    segdata     *sdata_first;
     offset      length;
 
     sdata->u.leader = seg;
     if( sdata->combine == COMBINE_COMMON ) {
-        first = RingFirst( seg->pieces );
-        length = first->length;
+        sdata_first = RingFirst( seg->pieces );
+        length = sdata_first->length;
         if( length < sdata->length )
             length = sdata->length;
-        if( first->isuninit ) {
-            first->isdead = true;
+        if( sdata_first->isuninit ) {
+            sdata_first->isdead = true;
             RingPush( &seg->pieces, sdata );
             sdata->length = length;
         } else {
             sdata->isdead = true;
             RingAppend( &seg->pieces, sdata );
-            first->length = length;
+            sdata_first->length = length;
         }
     } else {    // it must be COMBINE_ADD or COMBINE_STACK
         RingAppend( &seg->pieces, sdata );
@@ -645,31 +645,31 @@ seg_leader *InitLeader( const char *segname )
     return( seg );
 }
 
-void AddSegment( segdata *sd, class_entry *class )
+void AddSegment( segdata *sdata, class_entry *class )
 /************************************************/
 /* Add a segment to the segment list for an object file */
 {
     seg_info_type   info;
     seg_leader      *leader;
 
-    DEBUG((DBG_OLD,"- adding segment %s, class %s",sd->u.name.u.ptr, class->name.u.ptr ));
+    DEBUG((DBG_OLD,"- adding segment %s, class %s", sdata->u.name.u.ptr, class->name.u.ptr ));
     DEBUG(( DBG_OLD, "- - size = %h, comb = %x, alignment = %x",
-                      sd->length, sd->combine, sd->align ));
-    info = ( sd->bits == BITS_16 ) ? SEGINF_NONE : SEGINF_USE_32;
+                      sdata->length, sdata->combine, sdata->align ));
+    info = ( sdata->bits == BITS_16 ) ? SEGINF_NONE : SEGINF_USE_32;
     if( class->flags & CLASS_CODE ) {
         info |= SEGINF_CODE;
     }
-    if( sd->isabs ) {
+    if( sdata->isabs ) {
         info |= SEGINF_ABSOLUTE;
-        sd->isdefd = true;
+        sdata->isdefd = true;
     }
-    if( sd->isabs
-      || sd->combine == COMBINE_INVALID ) {
-        leader = MakeNewLeader( sd, class, info );
+    if( sdata->isabs
+      || sdata->combine == COMBINE_INVALID ) {
+        leader = MakeNewLeader( sdata, class, info );
     } else {
-        const char  *seg_name = sd->u.name.u.ptr;
+        const char  *seg_name = sdata->u.name.u.ptr;
 
-        leader = FindALeader( sd, class, info );
+        leader = FindALeader( sdata, class, info );
         if( ( (leader->info & SEGINF_USE_32) != (info & SEGINF_USE_32) )
           && !( (FmtData.type & (MK_OS2_FLAT | MK_WIN_VXD))
           && FmtData.u.os2fam.mixed1632 )
@@ -689,7 +689,7 @@ void AddSegment( segdata *sd, class_entry *class )
     }
     leader->dbgtype = DBIColSeg( class );
     if( !IS_DBG_INFO( leader ) ) {
-        if( sd->bits == BITS_32 ) {
+        if( sdata->bits == BITS_32 ) {
             Set32BitMode();
 #ifdef _QNX
             CheckQNXSegMismatch( LS_HAVE_16BIT_CODE );
@@ -702,13 +702,13 @@ void AddSegment( segdata *sd, class_entry *class )
         }
     }
     if( DBISkip( leader ) ) {
-        sd->isdead = true;
+        sdata->isdead = true;
     }
-    if( sd->isabs ) {
+    if( sdata->isabs ) {
         leader->seg_addr.off = 0;
-        leader->seg_addr.seg = sd->frame;
-    } else if( !sd->isdead ) {
-        DBIAddLocal( leader, sd->length );
+        leader->seg_addr.seg = sdata->frame;
+    } else if( !sdata->isdead ) {
+        DBIAddLocal( leader, sdata->length );
     }
 }
 
@@ -897,23 +897,23 @@ static void NearAllocCommunal( symbol *sym, unsigned size )
 static void FarAllocCommunal( symbol *sym, unsigned size )
 /********************************************************/
 {
-    segdata     *seg;
-    segdata     *first;
+    segdata     *sdata;
+    segdata     *sdata_first;
 
-    first = NULL;
+    sdata_first = NULL;
     for( ;; ) {
-        seg = GetSegment( sym->name.u.ptr, FarDataClassName, NULL, 0, COMBINE_INVALID, sym );
-        if( first == NULL )
-            first = seg;
+        sdata = GetSegment( sym->name.u.ptr, FarDataClassName, NULL, 0, COMBINE_INVALID, sym );
+        if( sdata_first == NULL )
+            sdata_first = sdata;
         if( size < MAX_SEGMENT ) {
-            seg->length = size;
+            sdata->length = size;
             break;
         } else {
-            seg->length = MAX_SEGMENT;
+            sdata->length = MAX_SEGMENT;
             size -= MAX_SEGMENT;
         }
     }
-    sym->p.sdata = first;
+    sym->p.sdata = sdata_first;
     sym->info |= SYM_DEFINED;
 }
 

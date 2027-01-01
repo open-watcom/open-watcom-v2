@@ -2,7 +2,7 @@
 *
 *                            Open Watcom Project
 *
-* Copyright (c) 2002-2026 The Open Watcom Contributors. All Rights Reserved.
+* Copyright (c) 2002-2027 The Open Watcom Contributors. All Rights Reserved.
 *    Portions Copyright (c) 1983-2002 Sybase, Inc. All Rights Reserved.
 *
 *  ========================================================================
@@ -277,8 +277,8 @@ void DBIAddrInfoScan( seg_leader *seg,
                          void *cookie )
 /********************************************************************************/
 {
-    segdata         *prev;
-    segdata         *curr;
+    segdata         *sdata_prev;
+    segdata         *sdata;
     offset          size;
     bool            isnewmod;
 
@@ -294,29 +294,29 @@ void DBIAddrInfoScan( seg_leader *seg,
             }
         }
     }
-    prev = RingStep( seg->pieces, NULL );
+    sdata_prev = RingStep( seg->pieces, NULL );
     for( ;; ) {
-        if( prev == NULL )
+        if( sdata_prev == NULL )
             return;
-        if( !prev->isdead )
+        if( !sdata_prev->isdead )
             break;
-        prev = RingStep( seg->pieces, prev );
+        sdata_prev = RingStep( seg->pieces, sdata_prev );
     }
-    initfn( prev, cookie );
+    initfn( sdata_prev, cookie );
     size = 0;
-    for( curr = prev; (curr = RingStep( seg->pieces, curr )) != NULL; ) {
-        if( !curr->isdead ) {
-            size += curr->u1.delta - prev->u1.delta;
-            isnewmod = ( ( curr->u2.mod != prev->u2.mod ) && ( size != 0 ) );
-            addfn( prev, curr->u1.delta, size, cookie, isnewmod );
+    for( sdata = sdata_prev; (sdata = RingStep( seg->pieces, sdata )) != NULL; ) {
+        if( !sdata->isdead ) {
+            size += sdata->u1.delta - sdata_prev->u1.delta;
+            isnewmod = ( ( sdata->u2.mod != sdata_prev->u2.mod ) && ( size != 0 ) );
+            addfn( sdata_prev, sdata->u1.delta, size, cookie, isnewmod );
             if( isnewmod ) {
                 size = 0;
             }
-            prev = curr;
+            sdata_prev = sdata;
         }
     }
-    size += prev->length;
-    addfn( prev, 0, size, cookie, size != 0 );
+    size += sdata_prev->length;
+    addfn( sdata_prev, 0, size, cookie, size != 0 );
 }
 
 void DBIComment( void )

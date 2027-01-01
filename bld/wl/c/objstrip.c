@@ -2,7 +2,7 @@
 *
 *                            Open Watcom Project
 *
-* Copyright (c) 2002-2026 The Open Watcom Contributors. All Rights Reserved.
+* Copyright (c) 2002-2027 The Open Watcom Contributors. All Rights Reserved.
 *    Portions Copyright (c) 1983-2002 Sybase, Inc. All Rights Reserved.
 *
 *  ========================================================================
@@ -216,7 +216,7 @@ void AddSymEdge( symbol * srcsym, symbol *targ_sym )
     }
 }
 
-void AddSymSegEdge( symbol *srcsym, segdata *targ_sdata )
+void AddSymSegEdge( symbol *srcsym, segdata *sdata_targ )
 /********************************************************
  * make a reference from symbol to segment
  */
@@ -224,15 +224,15 @@ void AddSymSegEdge( symbol *srcsym, segdata *targ_sdata )
     edgelist *  edge;
 
     if( IS_SYM_IMPORTED( srcsym ) ) {
-        RefSeg( targ_sdata );
+        RefSeg( sdata_targ );
         return;
     }
     edge = AllocEdge();
-    edge->u.sdata = targ_sdata;
+    edge->u.sdata = sdata_targ;
     edge->issym = false;
     if( srcsym->info & SYM_DEFINED ) {
-        edge->next = targ_sdata->u1.refs;
-        targ_sdata->u1.refs = edge;
+        edge->next = sdata_targ->u1.refs;
+        sdata_targ->u1.refs = edge;
     } else {
         edge->next = srcsym->p.edges;
         srcsym->p.edges = edge;

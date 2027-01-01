@@ -2,7 +2,7 @@
 *
 *                            Open Watcom Project
 *
-* Copyright (c) 2002-2026 The Open Watcom Contributors. All Rights Reserved.
+* Copyright (c) 2002-2027 The Open Watcom Contributors. All Rights Reserved.
 *    Portions Copyright (c) 1983-2002 Sybase, Inc. All Rights Reserved.
 *
 *  ========================================================================
@@ -115,7 +115,7 @@ typedef struct {
     union {
         fixupf_type fixupf;
         fixup_type  fixup;
-        sdata_type  sdata;
+        sdata_type  sdatatype;
         unsigned_8  buff[40];   /* must be enought for 4 * 64-bit (32 bytes) */
     } u;
 } save_fixup;
@@ -476,10 +476,10 @@ size_t RelocMarkSyms( void *_save )
     frame_type  frame;
     target_type target;
     symbol      *sym;
-    fix_type    fixtype = save->u.sdata.flags;
+    fix_type    fixtype = save->u.sdatatype.flags;
 
     if( fixtype & FIX_CHANGE_SEG ) {
-        save->u.sdata.sdata = CarveMapIndex( CarveSegData, save->u.sdata.sdata );
+        save->u.sdatatype.sdata = CarveMapIndex( CarveSegData, save->u.sdatatype.sdata );
     } else {
         frame = FIX_GET_FRAME( fixtype );
         if( FRAME_HAS_DATA( frame ) ) {
@@ -613,8 +613,8 @@ void StoreFixup( offset off, fix_type type, frame_spec *frame, target_spec *targ
     if( LastSegData != CurrRec.sdata ) {
         DbgAssert( CurrRec.sdata != NULL );
         LastSegData = CurrRec.sdata;
-        save.u.sdata.flags = FIX_CHANGE_SEG;
-        save.u.sdata.sdata = CurrRec.sdata;
+        save.u.sdatatype.flags = FIX_CHANGE_SEG;
+        save.u.sdatatype.sdata = CurrRec.sdata;
         PermSaveFixup( save.u.buff, __ROUND_UP_SIZE( sizeof( sdata_type ), sizeof( void * ) ) );
     }
     fixtype = type | FIX_SET_TARGET( target->type ) | FIX_SET_FRAME( frame->type );
@@ -671,11 +671,11 @@ size_t IncSaveRelocs( void *_save )
     size_t      fixsize;
     unsigned    datasize;
     unsigned_8  *data;
-    fix_type    fixtype = save->u.sdata.flags;
+    fix_type    fixtype = save->u.sdatatype.flags;
 
     fixsize = CalcSavedFixSize( fixtype );
     if( fixtype & FIX_CHANGE_SEG ) {
-        sdata = save->u.sdata.sdata;
+        sdata = save->u.sdatatype.sdata;
         if( !sdata->isdead ) {
             LastSegData = sdata;
         } else {
@@ -1494,7 +1494,7 @@ static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *s
         }
         return( true );
     } else if( FmtData.type & (MK_OS2_FLAT | MK_WIN_VXD) ) {
-        segdata         *targ_sdata;
+        segdata         *sdata_targ;
         byte            flags;
         byte            fixtype;
         byte            *fixptr;
@@ -1519,12 +1519,12 @@ static bool formatBaseReloc( fix_relo_data *fix, target_spec *target, segdata *s
             fixtype = MapOS2FixType( fix->type );
         }
         if( IS_SYM_IMPORTED( target->u.sym ) ) {
-            targ_sdata = NULL;
+            sdata_targ = NULL;
         } else {
-            targ_sdata = GetTargetSegData( target );
+            sdata_targ = GetTargetSegData( target );
         }
-        if( ( targ_sdata != NULL )
-          && ( targ_sdata->bits == BITS_16 ) ) {
+        if( ( sdata_targ != NULL )
+          && ( sdata_targ->bits == BITS_16 ) ) {
             switch( fixtype ) {
             case OSF_SOURCE_SEG:        // 16-bit selector
             case OSF_SOURCE_PTR_48:     // 16:32 pointer
@@ -1948,7 +1948,7 @@ static void BuildReloc( save_fixup *save, target_spec *target, frame_spec *frame
 {
     fix_relo_data   fix;
     addr_type       frame_addr;
-    fix_type        fixtype = save->u.sdata.flags;
+    fix_type        fixtype = save->u.sdatatype.flags;
     offset          off = save->u.fixup.off;
 
     frame_addr.off = 0;
@@ -2046,12 +2046,12 @@ size_t IncExecRelocs( void *_save )
     segdata     *sdata;
     target_spec target;
     frame_spec  frame;
-    fix_type    fixtype = save->u.sdata.flags;
+    fix_type    fixtype = save->u.sdatatype.flags;
 
     if( fixtype & FIX_CHANGE_SEG ) {
-        sdata = save->u.sdata.sdata;
+        sdata = save->u.sdatatype.sdata;
         if( LinkFlags & LF_INC_LINK_FLAG ) {
-            save->u.sdata.sdata = CarveGetIndex( CarveSegData, sdata );
+            save->u.sdatatype.sdata = CarveGetIndex( CarveSegData, sdata );
         }
         if( !sdata->isdead ) {
             LoadObj( sdata );

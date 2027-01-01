@@ -2,7 +2,7 @@
 *
 *                            Open Watcom Project
 *
-* Copyright (c) 2002-2026 The Open Watcom Contributors. All Rights Reserved.
+* Copyright (c) 2002-2027 The Open Watcom Contributors. All Rights Reserved.
 *    Portions Copyright (c) 1983-2002 Sybase, Inc. All Rights Reserved.
 *
 *  ========================================================================
@@ -173,11 +173,11 @@ static unsigned_32 GetLeaf( void )
 static byte COMDEF_bits( void )
 /*****************************/
 {
-    segdata *pieces = CurrMod->pieces;
-    segdata *sdata = NULL;
+    segdata *sdata;
 
+    sdata = NULL;
     for( ;; ) {
-        sdata = Ring2Step( pieces, sdata );
+        sdata = Ring2Step( CurrMod->pieces, sdata );
         if( sdata == NULL )
             break;
         // none of these are generated for Dwarf debug info so

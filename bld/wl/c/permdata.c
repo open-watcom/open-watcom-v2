@@ -2,7 +2,7 @@
 *
 *                            Open Watcom Project
 *
-* Copyright (c) 2002-2026 The Open Watcom Contributors. All Rights Reserved.
+* Copyright (c) 2002-2027 The Open Watcom Contributors. All Rights Reserved.
 *    Portions Copyright (c) 1983-2002 Sybase, Inc. All Rights Reserved.
 *
 *  ========================================================================
@@ -209,7 +209,7 @@ static unsigned WriteGroupsList( perm_write_info *info )
         if( !group->isautogrp
           && group->leaders != NULL ) {
             num++;
-            U32WritePermFile( info, (unsigned_32)Ring2Count( group->leaders ) );
+            U32WritePermFile( info, Ring2Count( group->leaders ) );
             group->sym->name.u.offs = GetString( info, group->sym->name.u.ptr );
             U32WritePermFile( info, group->sym->name.u.offs );
             Ring2Lookup( group->leaders, WriteLeaderName, info );

@@ -2,7 +2,7 @@
 *
 *                            Open Watcom Project
 *
-* Copyright (c) 2002-2026 The Open Watcom Contributors. All Rights Reserved.
+* Copyright (c) 2002-2027 The Open Watcom Contributors. All Rights Reserved.
 *    Portions Copyright (c) 1983-2002 Sybase, Inc. All Rights Reserved.
 *
 *  ========================================================================
@@ -529,8 +529,8 @@ static void DefBSSStartSize( const char *name, class_entry *class )
     sym = FindISymbol( name );
     if( IS_ADDR_UNDEFINED( sym->addr ) ) {
         /* if the symbol was defined internally */
-        seg = (seg_leader *)RingFirst( class->segs );
-        sym->p.sdata = (segdata *)RingFirst( seg->pieces );
+        seg = RingFirst( class->segs );
+        sym->p.sdata = RingFirst( seg->pieces );
         sym->addr = seg->seg_addr;
         ConvertToFrame( &sym->addr, seg->group->addr.seg, ( (seg->info & SEGINF_USE_32) == 0 ) );
     } else if( LinkState & LS_DOSSEG_FLAG ) {
@@ -552,9 +552,9 @@ static void DefBSSEndSize( const char *name, class_entry *class )
          * if the symbol was defined internally
          * find last segment in BSS class
          */
-        seg = (seg_leader *)RingLast( class->segs );
+        seg = RingLast( class->segs );
         /* set end of BSS class */
-        sym->p.sdata = (segdata *)RingLast( seg->pieces );
+        sym->p.sdata = RingLast( seg->pieces );
         SET_SYM_ADDR( sym, seg->seg_addr.off + seg->size, seg->seg_addr.seg );
         ConvertToFrame( &sym->addr, seg->group->addr.seg, ( (seg->info & SEGINF_USE_32) == 0 ) );
     } else if( LinkState & LS_DOSSEG_FLAG ) {

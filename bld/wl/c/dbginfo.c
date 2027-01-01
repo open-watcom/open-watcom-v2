@@ -2,7 +2,7 @@
 *
 *                            Open Watcom Project
 *
-* Copyright (c) 2002-2026 The Open Watcom Contributors. All Rights Reserved.
+* Copyright (c) 2002-2027 The Open Watcom Contributors. All Rights Reserved.
 *    Portions Copyright (c) 1983-2002 Sybase, Inc. All Rights Reserved.
 *
 *  ========================================================================
@@ -607,15 +607,15 @@ static int CmpLn286( const void *a, const void *b )
     return( ((ln_off_286 *)a)->off - ((ln_off_286 *)b)->off );
 }
 
-static bool CheckFirst( void *_seg, void *_firstseg )
-/***************************************************/
+static bool CheckFirst( void *_sdata, void *_sdata_first )
+/********************************************************/
 {
-    segdata *seg = _seg;
-    segdata **firstseg = _firstseg;
+    segdata *sdata = _sdata;
+    segdata **sdata_first = _sdata_first;
 
-    if( ( seg->u1.delta < (*firstseg)->u1.delta )
-            && ( seg->addrinfo == (*firstseg)->addrinfo ) ) {
-        *firstseg = seg;
+    if( ( sdata->u1.delta < (*sdata_first)->u1.delta )
+            && ( sdata->addrinfo == (*sdata_first)->addrinfo ) ) {
+        *sdata_first = sdata;
     }
     return( false );
 }
@@ -630,7 +630,7 @@ void ODBIGenLines( lineinfo *info )
     size_t              lineqty;
     debug_info          *dinfo;
     lineseg             lseg;
-    segdata             *firstseg;
+    segdata             *sdata_first;
     unsigned_32         prevoff;
     offset              adjust;
     bool                needsort;
@@ -656,9 +656,9 @@ void ODBIGenLines( lineinfo *info )
     also when we have multiple segdefs for the same segment, we collapse the
     addr infos, so we have to adjust the line # offset to account for this.
 */
-    firstseg = Ring2Step( CurrMod->pieces, NULL );
-    Ring2Lookup( CurrMod->pieces, CheckFirst, &firstseg );
-    adjust = sdata->u1.delta - firstseg->u1.delta;
+    sdata_first = Ring2Step( CurrMod->pieces, NULL );
+    Ring2Lookup( CurrMod->pieces, CheckFirst, &sdata_first );
+    adjust = sdata->u1.delta - sdata_first->u1.delta;
     pair = (ln_off_pair *)info->data;
     prevoff = 0;
     needsort = false;
