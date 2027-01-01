@@ -2,7 +2,7 @@
 *
 *                            Open Watcom Project
 *
-* Copyright (c) 2002-2026 The Open Watcom Contributors. All Rights Reserved.
+* Copyright (c) 2002-2027 The Open Watcom Contributors. All Rights Reserved.
 *    Portions Copyright (c) 1983-2002 Sybase, Inc. All Rights Reserved.
 *
 *  ========================================================================
@@ -403,16 +403,6 @@ static void write_seg( void )
         objr->u.segdef.idx = seg_idx;
         write_record( objr, false );
 
-        if( dir->e.seginfo->iscode == SEGTYPE_ISCODE ) {
-            objr = ObjNewRec( CMD_COMENT );
-            objr->u.coment.attr = CMT_TNP;
-            objr->u.coment.class = CMT_LINKER_DIRECTIVE;
-            ObjAllocData( objr, 3  );
-            ObjPut8( objr, LDIR_OPT_FAR_CALLS );
-            ObjPutIndex( objr, seg_idx );
-            ObjTruncRec( objr );
-            write_record( objr, true );
-        }
         dir->e.seginfo->idx = seg_idx;
     }
 }
