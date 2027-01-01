@@ -56,6 +56,15 @@ file_format identify_format( const char *data )
     return( FORMAT_UNKNOWN );
 }
 
+bool is_switch_char( char c )
+{
+#ifdef __UNIX__
+    return( c == '-' );
+#else
+    return( c == '-' || c == '/' );
+#endif
+}
+
 bool opt_equals( const char *arg, const char *name )
 {
     while( *arg != '\0' && *name != '\0' ) {

@@ -125,7 +125,11 @@ static void print_usage( FILE *fp )
         "\n"
         "Usage: ss <executable> [operation ...] [--item=value ...]\n"
         "\n"
+#ifdef __UNIX__
+        "Operations:\n"
+#else
         "Operations (both '-' and '/' prefixes are accepted):\n"
+#endif
         "  -i, -info                 print the complete resulting configuration\n"
         "  -d, -defaults             start with the built-in defaults\n"
         "  -c=<file>, -config=<file> start with a 24-byte .d32 configuration\n"
@@ -190,14 +194,14 @@ static bool is_header_id( const struct header *header )
 
 static const char *control_argument( const char *arg )
 {
-    if( arg[0] == '/' ) {
-        return( arg + 1 );
+    if( !is_switch_char( arg[0] ) ) {
+        return( NULL );
     }
     if( arg[0] == '-'
-      && arg[1] != '-' ) {
-        return( arg + 1 );
+      && arg[1] == '-' ) {
+        return( NULL );
     }
-    return( NULL );
+    return( arg + 1 );
 }
 
 
@@ -348,7 +352,7 @@ static bool parse_controls( int argc, char *argv[], cli_options *options )
                 print_fatal_prefix( "unknown option \"%s\"\n", arg );
                 return( false );
             }
-            /* An unrecognized slash-prefixed argument can be a Unix path. */
+            /* An unrecognized slash-prefixed argument can be a path. */
         }
         if( !set_source( options, SOURCE_D32, arg ) ) {
             return( false );
