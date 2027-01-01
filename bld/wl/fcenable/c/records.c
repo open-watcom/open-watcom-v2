@@ -2,7 +2,7 @@
 *
 *                            Open Watcom Project
 *
-* Copyright (c) 2002-2026 The Open Watcom Contributors. All Rights Reserved.
+* Copyright (c) 2002-2027 The Open Watcom Contributors. All Rights Reserved.
 *    Portions Copyright (c) 1983-2002 Sybase, Inc. All Rights Reserved.
 *
 *  ========================================================================
@@ -198,11 +198,19 @@ static void proccoment( void )
     WriteRecord();
 }
 
+static bool SameName( const char *listname, const char *name, size_t name_len )
+/*****************************************************************************/
+// name comes from an LNAMES record and is not null terminated
+{
+    return( strnicmp( listname, name, name_len ) == 0
+      && listname[name_len] == '\0' );
+}
+
 static bool FindName( name_list *list, const char *name, size_t name_len )
 /************************************************************************/
 {
     for( ; list != NULL; list = list->next ) {
-        if( strnicmp( list->name, name, name_len ) == 0 ) {
+        if( SameName( list->name, name, name_len ) ) {
             list->lnameidx = NameIndex;
             return( true );
         }
@@ -216,7 +224,7 @@ static void SetExLnames( const char *name, size_t name_len )
     exclude_list *  list;
 
     for( list = ExcludeList; list != NULL; list = list->next ) {
-        if( strnicmp( list->name, name, name_len ) == 0 ) {
+        if( SameName( list->name, name, name_len ) ) {
             list->lnameidx = NameIndex;
         }
     }
@@ -516,11 +524,9 @@ void IndexRecord( omf_index index )
     if( index >= 128 ) {
         twobytes = index;
         twobytes = (twobytes << 8) | (twobytes >> 8) | 0x80;
-        AddToSubTotal( &twobytes, 2 );
         BuildRecord( &twobytes, 2 );
     } else {
         onebyte = (byte)index;
-        AddToSubTotal( &onebyte, 1 );
         BuildRecord( &onebyte, 1 );
     }
 }
