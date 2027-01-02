@@ -1040,6 +1040,20 @@ static SE* dtorAutoSymbol(      // SIGNAL DTOR OF AUTO SYMBOL
 }
 
 
+static void markCtored(         // REGISTER OBJECT AFTER SUCCESSFUL CONSTRUCTION
+    FN_CTL* fctl,               // - current function information
+    SE* se )                    // - state entry for object
+{
+    cg_name expr;               // - initialization expression
+    cg_type type = TY_POINTER;  // - type if there is no expression
+
+    fctl->ctored_obj = se;
+    expr = CgExprPopType( &type );
+    expr = CgCallBackAutoCtor( expr, type, se );
+    CgExprPush( expr, type );
+}
+
+
 static void cdArgTest(          // TESTING CODE FOR CDARG
     FN_CTL* fctl,               // - function information
     unsigned mask,              // - test mask
@@ -2315,13 +2329,13 @@ static FN_CTL* emit_virtual_file(   // EMIT A VIRTUAL FILE
             TYPE array_element;             // - type of array element
             init = ObjInitTop();
             init->offset = ins_value.uvalue;
+            init->pre_init = FstabCurrPosn();
             array_element = ObjInitArrayBaseType( init );
             if( NULL == array_element ) {
                 init->defn = buildObjectStateTable( init->type );
             } else {
                 init = ObjInitArray();
                 if( init->se == NULL ) {
-                    fctl->pre_init = FstabCurrPosn();
                     se = SeAlloc( DTC_ARRAY_INIT );
                     se->array_init.reg = NULL;
                     init->se = se;
@@ -2346,8 +2360,15 @@ static FN_CTL* emit_virtual_file(   // EMIT A VIRTUAL FILE
             }
           } break;
         case IC_DTOBJ_POP :                 // DTORABLE OBJECT: POP IT
+          { OBJ_INIT* init;                 // - completed object
+            init = ObjInitTop();
+            if( init->sym != NULL && init->se != NULL ) {
+                FstabSetSvSe( init->pre_init );
+                BlkPosnUpdate( init->pre_init );
+                FstabEmitStateVarExpr( init->pre_init, fctl );
+            }
             ObjInitPop();
-            break;
+          } break;
         case IC_DTARRAY_INDEX :             // CTOR'ED ARRAY ELEMENT
             if( DtmTabular( fctl ) ) {
                 OBJ_INIT* init;             // - top initialization object
@@ -2413,21 +2434,11 @@ static FN_CTL* emit_virtual_file(   // EMIT A VIRTUAL FILE
             break;
         case IC_INIT_SYM_END :              // END OF SYMBOL INITIALIZATION
           { SYMBOL sym = SymTrans( ins_value.pvalue );
-            if( ArrayType( sym->sym_type ) ) {
-               FstabSetSvSe( fctl->pre_init );
-            }
-            ObjInitDtorAuto( fctl->pre_init, sym );
+            ObjInitSymEnd( sym );
           } break;
         case IC_DTOR_AUTO :                 // NON-TEMPORARY AUTO SYMBOL NEEDS DTOR
-          { SE* se;                         // - state entry for non-temp
-            cg_name top_expr;               // - top expression
-            cg_type top_type;               // - top type
-            se = dtorAutoSymbol( fctl, ins_value.pvalue );
-            fctl->ctored_obj = se;
-            top_expr = CgExprPopType( &top_type );
-            top_expr = CgCallBackAutoCtor( top_expr, top_type, se );
-            CgExprPush( top_expr, top_type );
-          } break;
+            markCtored( fctl, dtorAutoSymbol( fctl, ins_value.pvalue ) );
+            break;
         case IC_DTOR_TEMP :                 // TEMPORARY AUTO SYMBOL NEEDS DTOR
           { SE* se;                         // - state entry for temp
             cg_name top_expr;               // - top expression
@@ -2887,11 +2898,21 @@ static FN_CTL* emit_virtual_file(   // EMIT A VIRTUAL FILE
                 if( NULL != dtor_last_reqd ) {
                     SE* se;
                     cg_name expr;
+                    if( init->sym != NULL && init->reg == NULL && DtmTabular( fctl ) ) {
+                        expr = CgSymbolPlusOffset( init->sym, init->offset );
+                        expr = ObjInitRegisterObj( fctl, expr, false );
+                        CgCommaBefore( expr, TY_POINTER );
+                    }
                     se = cgAddSeComponent( dtor_kind, ins_value.uvalue, dtor_last_reqd );
-                    fctl->ctored_obj = se;
                     BlkPosnTempEndSet( se );
-                    expr = CgCallBackCtorStart( NULL, TY_POINTER, se );
-                    CgCommaBefore( expr, TY_POINTER );
+                    if( init->sym != NULL ) {
+                        // Both callbacks must run before IC_EXPR_DONE destroys temporaries.
+                        markCtored( fctl, se );
+                    } else {
+                        fctl->ctored_obj = se;
+                        expr = CgCallBackCtorStart( NULL, TY_POINTER, se );
+                        CgCommaBefore( expr, TY_POINTER );
+                    }
                     if( dtor_kind == DTC_ACTUAL_DBASE || dtor_kind == DTC_ACTUAL_VBASE ) {
                         if( DtmTabular( fctl ) ) {
                             expr = ObjInitRegActualBase( se );
@@ -2908,7 +2929,7 @@ static FN_CTL* emit_virtual_file(   // EMIT A VIRTUAL FILE
             if( NULL == init ) {
                 CFatal( "ObjInitClass returned NULL\nPossible: http://bugzilla.openwatcom.org/show_bug.cgi?id=63" );
             }
-            if( init->defn != NULL && init->se != NULL ) {
+            if( init->sym == NULL && init->defn != NULL && init->se != NULL ) {
                 expr = CgCallBackCtorDone( NULL, TY_POINTER, init->se );
                 CgCommaOptional( expr, TY_POINTER );
             }

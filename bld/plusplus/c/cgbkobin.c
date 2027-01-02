@@ -232,7 +232,7 @@ OBJ_INIT* ObjInitPush(          // PUSH INITIALIZATION OBJECT (HAS COMPONENTS)
     init = VstkPush( &stack_object_init );
     init->type = arrayOrClassType( type );
     init->se = NULL;
-    init->ctor_test = NULL;
+    init->pre_init = NULL;
     init->reg = NULL;
     init->defn = NULL;
     init->sym = NULL;
@@ -333,8 +333,7 @@ cg_name ObjInitRegActualBase    // REGISTER FOR AN ACTUAL BASE
 }
 
 
-SE* ObjInitDtorAuto(            // UPDATE OBJ_INIT FOR AUTO DTOR
-    SE* se,                     // - entry for symbol
+void ObjInitSymEnd(             // END INITIALIZATION BEFORE OBJECT POP
     SYMBOL sym )                // - symbol needing dtor
 {
     OBJ_INIT* init;             // - current initialization object
@@ -346,10 +345,10 @@ SE* ObjInitDtorAuto(            // UPDATE OBJ_INIT FOR AUTO DTOR
             zap = init;
         }
     }
-    if( zap != NULL ) {
-        zap->se = se;
+    if( zap != NULL && zap->se != NULL ) {
+        FstabSetSvSe( zap->pre_init );
+        zap->se = NULL;
     }
-    return( se );
 }
 
 
