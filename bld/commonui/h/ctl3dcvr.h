@@ -36,7 +36,7 @@
 
 #include <ctl3d.h>
 
-#define C3D_EXPORT  WINAPI
+#define C3D_EXPORT
 
 extern int C3D_EXPORT       CvrCtl3DInit( HINSTANCE );
 extern void C3D_EXPORT      CvrCtl3DFini( HINSTANCE );
