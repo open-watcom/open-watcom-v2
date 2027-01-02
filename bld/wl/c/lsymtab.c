@@ -2,7 +2,7 @@
 *
 *                            Open Watcom Project
 *
-* Copyright (c) 2002-2026 The Open Watcom Contributors. All Rights Reserved.
+* Copyright (c) 2002-2027 The Open Watcom Contributors. All Rights Reserved.
 *    Portions Copyright (c) 1983-2002 Sybase, Inc. All Rights Reserved.
 *
 *  ========================================================================
@@ -664,7 +664,12 @@ void MakeSymAlias( const char *name, size_t namelen, const char *target, size_t 
      * hauled in from libraries
      */
     targ = SymOp( ST_CREATE, target, targetlen );
-    SetSymAlias( sym, targ->name.u.ptr, targetlen );
+    if( targ == sym ) {         /* the target chain leads back to the alias */
+        LnkMsg( WRN+MSG_CIRCULAR_ALIAS_FOUND, "s", sym->name.u.ptr );
+        return;                 // <--------- NOTE: premature return!!!!
+    }
+    /* targ can be the end of an alias chain, its name differs from target */
+    SetSymAlias( sym, targ->name.u.ptr, strlen( targ->name.u.ptr ) );
 }
 
 void MakeSymWeakAlias( const char *name, size_t namelen, const char *target, size_t targetlen )
@@ -901,12 +906,19 @@ static symbol *DoSymOp( sym_flags symop, const char *symname, size_t length )
 symbol *UnaliasSym( sym_flags symop, symbol *sym )
 /************************************************/
 {
-    symbol *orig_sym = sym;
+    symbol      *orig_sym = sym;
+    unsigned    depth = 0;
+
     while( sym != NULL
       && IS_SYM_ALIAS( sym ) ) {
         sym = DoSymOp( symop, sym->alias.u.ptr, sym->alias.len );
         /* circular ref, may be a weak symbol ! */
         if( sym == orig_sym ) {
+            break;
+        }
+        /* a loop which doesn't pass through the original symbol */
+        if( ++depth > MAX_ALIAS_DEPTH ) {
+            LnkMsg( WRN+MSG_CIRCULAR_ALIAS_FOUND, "s", orig_sym->name.u.ptr );
             break;
         }
     }
