@@ -79,16 +79,11 @@ static void         PopNestedParms( TYPEPTR **plistptr );
 static void         IncSymWeight( SYMPTR sym );
 static void         AddCallNode( TREEPTR tree );
 
-static call_list    **LastCallLnk;
-static call_list    **FirstCallLnk;
-
 void ExprInit( void )
 {
     ExprLevel = 0;
     NestedParms = NULL;
     CallNodeList = NULL;
-    LastCallLnk = &CallNodeList;
-    FirstCallLnk = LastCallLnk;
     InitExprTree();
 }
 
@@ -1174,14 +1169,11 @@ static TREEPTR IncDec( TREEPTR tree, TOKEN opr )
 bool ConstExprAndType( const_val *val )
 {
     TREEPTR     tree;
-    call_list   **save;
     bool        ret;
 
-    save = FirstCallLnk;
     ++ExprLevel;                    /* allow for nested expressions */
     tree = SingleExpr();
     --ExprLevel;                    /* put Level back */
-    FirstCallLnk = save;
     val->type = TYP_INT;
     switch( tree->op.opr ) {
     case OPR_PUSHINT:
@@ -1257,7 +1249,6 @@ static TREEPTR GetExpr( void )
     TYPEPTR     *plist;
 
     CompFlags.useful_side_effect = false;
-    FirstCallLnk = LastCallLnk;
     tree = NULL;
     plist = NULL;
     for( ;; ) {
@@ -1930,24 +1921,27 @@ static void AddCallNode( TREEPTR tree )
 {
     call_list   *new;
 
-    if( tree->left != NULL ) {  /* could be errors */
+    if( tree->op.opr == OPR_CALL ) {    /* could be a math function */
         new = CMemAlloc( sizeof( call_list ) );
-        new->next = NULL;
+        new->next = CallNodeList;   /* last call first, it is found faster */
         new->callnode = tree;
         new->src_loc = SrcLoc;
-        *LastCallLnk = new;
-        LastCallLnk = &new->next;
+        CallNodeList = new;
     }
 }
 
-void CheckCallNode( TREEPTR tree )
+void CheckCallNode( TREEPTR tree, TREEPTR new_tree )
+/***************************************************
+ * a call is about to be freed, if it is waiting for
+ * the check then wait with its copy new_tree instead
+ * or drop it if there is no copy
+ */
 {
-    call_list   **lnk;
     call_list   *curr;
 
-    for( lnk = FirstCallLnk; (curr = *lnk) != NULL; lnk = &curr->next ) {
+    for( curr = CallNodeList; curr != NULL; curr = curr->next ) {
         if( curr->callnode == tree ) {
-            curr->callnode = NULL;
+            curr->callnode = new_tree;
             break;
         }
     }

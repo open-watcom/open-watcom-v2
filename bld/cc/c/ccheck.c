@@ -666,7 +666,16 @@ void CheckCallParms( void )
     call_list   *nextcall;
     call_list   *next;
 
-    for( nextcall = CallNodeList; nextcall != NULL; nextcall = next ) {
+    /*
+     * the list starts with the last call, put it in source order
+     */
+    nextcall = NULL;
+    while( (next = CallNodeList) != NULL ) {
+        CallNodeList = next->next;
+        next->next = nextcall;
+        nextcall = next;
+    }
+    for( ; nextcall != NULL; nextcall = next ) {
         TREEPTR     callnode;
         TREEPTR     callsite;
         SYM_ENTRY   sym;
