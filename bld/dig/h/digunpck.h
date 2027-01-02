@@ -31,7 +31,7 @@
 
 /* See comment in digpck.h */
 #ifndef __SUNPRO_C
-#ifdef _M_IX86
+#if defined( _M_IX86 ) || defined( _M_X64 )
 #include "poppck.h"
 #endif
 #endif

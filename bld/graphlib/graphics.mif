@@ -1,4 +1,5 @@
 proj_name = graph
+rtl_project = 1
 
 crwatpro_gsp = crwatpro.gsp
 

@@ -1,6 +1,7 @@
 tree_depth = 4
 
 proj_name = emu386
+rtl_project = 1
 
 emu386_autodepends = .AUTODEPEND
 emu386_distrib_lib = 1

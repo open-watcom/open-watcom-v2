@@ -5,6 +5,7 @@
 tree_depth = 4
 
 proj_name = emui86
+rtl_project = 1
 
 emui86_autodepends = .AUTODEPEND
 emui86_distrib_lib = 1

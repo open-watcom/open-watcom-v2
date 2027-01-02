@@ -122,6 +122,9 @@ void TrieFini( void )
         free_subtrie( KeyTrie.child[i].trie );
     }
     MemFree( KeyTrie.child );
+    KeyTrie.child = NULL;
+    KeyTrie.num_child = 0;
+    KeyTrie.alc_child = 0;
 }
 
 /* Search for children. Will return position

@@ -100,6 +100,19 @@ as_mps          = *bwasmps
 !ifndef debug
 !ifeq $(proj_name)_debug 0
 debug = 0
+!else ifdef rtl_project
+# run-time libraries are built optimized unless OWDEBUGRTL is set
+! ifeq %OWDEBUGRTL 1
+!  ifeq %OWDEVBUILD 1
+debug = 2
+!  else ifeq %OWDEBUGBUILD 2
+debug = 2
+!  else
+debug = 1
+!  endif
+! else
+debug = 0
+! endif
 !else ifeq %OWDEVBUILD 1
 debug = 2
 !else ifeq %OWDEBUGBUILD 2

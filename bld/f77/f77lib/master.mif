@@ -1,6 +1,7 @@
 tree_depth = 5
 
 proj_name = flib
+rtl_project = 1
 
 !ifndef flib_autodepends
 flib_autodepends = .AUTODEPEND

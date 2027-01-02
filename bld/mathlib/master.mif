@@ -1,4 +1,5 @@
 proj_name = mathlib
+rtl_project = 1
 
 .EXTENSIONS: .gas
 

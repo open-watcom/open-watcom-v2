@@ -49,6 +49,8 @@ set PROJDIR=<CWD>
 
     <CCCMD> ntx64/<PROJNAME>.dll      "<OWRELROOT>/binnt64/"
 
+    <CCCMD> linuxx64/<PROJNAME>.so    "<OWRELROOT>/binl64/"
+
 [ BLOCK . . ]
 
 [ INCLUDE "<OWROOT>/build/epilog.ctl" ]

@@ -1635,6 +1635,10 @@ void PointFini( void )
     while( BrkList != NULL ) {
         RemovePoint( BrkList );
     }
+    /* clear out the temporary breakpoint before program exit. */
+    NullStatus( &UserTmpBrk );
+    FiniMappableAddr( &UserTmpBrk.loc );
+    InitMappableAddr( &UserTmpBrk.loc );
 }
 
 

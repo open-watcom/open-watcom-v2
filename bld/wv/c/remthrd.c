@@ -60,8 +60,12 @@ dtid_t RemoteGetNextThread( dtid_t tid, unsigned *state )
     thread_get_next_req acc;
     thread_get_next_ret ret;
 
-    if( SuppThreadId == 0 )
+    if( SuppThreadId == 0 ) {
+        /* no threads on this target */
+        if( state != NULL )
+            *state = THD_THAW;
         return( tid == 0 ? DEFAULT_TID : 0 );
+    }
     SUPP_THREAD_SERVICE( acc, REQ_THREAD_GET_NEXT );
     acc.thread = tid;
     TrapSimpleAccess( sizeof( acc ), &acc, sizeof( ret ), &ret );

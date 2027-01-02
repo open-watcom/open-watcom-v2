@@ -47,7 +47,7 @@
 #define RIGHT_ARROW             {CHAR_VALUE( PC_arrowright ),0}
 #define LEFT_ARROW              {CHAR_VALUE( PC_arrowleft ),0}
 
-#define LongMulDiv(a,b,c,d)       ((a)(((long)b * (long)c) / (long)d))
+#define LongMulDiv(a,b,c,d)       ((a)(((long)(b) * (long)(c)) / (long)(d)))
 
 char    VertScrollFrame[2]  = {CHAR_VALUE( PC_sparseblock ),0};
 char    HorzScrollFrame[2]  = {CHAR_VALUE( PC_sparseblock ),0};

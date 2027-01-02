@@ -49,6 +49,13 @@ export OWDOCBUILD=0
 # Set OWDISTRBUILD variable to 1 to enable build all installers
 
 export OWDISTRBUILD=0
+#
+# Set OWDEBUGBUILD to 1 to build the compiler and tools in debug mode
+# run-time libraries are still built in release mode
+# export OWDEBUGBUILD=1
+
+# Set OWDEBUGRTL to 1 to build the run-time libraries in debug mode
+# export OWDEBUGRTL=1
 
 # Documentation related variables
 ##################################
