@@ -115,8 +115,6 @@ typedef struct {
     reloc_item      item;
 } base_reloc;
 
-static offset           LastOptimized;  /* offset last optimized. */
-static fix_type         LastOptType;
 static segdata          *LastSegData;
 static offset           FixupOverflow;
 
@@ -124,8 +122,6 @@ void ResetObj2Supp( void )
 /************************/
 {
     FixupOverflow = 0;
-    LastOptType   = 0;
-    LastOptimized = 0xFFFFFFFF;
 }
 
 static void DCERelocRef( symbol *sym, bool isdata )
@@ -431,8 +427,8 @@ static bool IsTargAbsolute( target_spec *target )
         || ( target->type == FIX_TARGET_EXT ) && (target->u.sym->info & SYM_ABSOLUTE) );
 }
 
-static void RebuildFixFrameValue( frame_type type, save_fixup *save )
-/*******************************************************************/
+static void RebuildFixFrameValue( fix_frame_type type, save_fixup *save )
+/***********************************************************************/
 {
     switch( type ) {
     case FIX_FRAME_SEG:
@@ -444,8 +440,8 @@ static void RebuildFixFrameValue( frame_type type, save_fixup *save )
     }
 }
 
-static void RebuildFixTargetValue( target_type type, save_fixup *save )
-/*********************************************************************/
+static void RebuildFixTargetValue( fix_target_type type, save_fixup *save )
+/*************************************************************************/
 {
     switch( type ) {
     case FIX_TARGET_SEG:
@@ -460,21 +456,21 @@ static void RebuildFixTargetValue( target_type type, save_fixup *save )
 size_t RelocMarkSyms( void *_save )
 /*********************************/
 {
-    save_fixup  *save = _save;
-    frame_type  frame;
-    target_type target;
-    symbol      *sym;
-    fix_type    fixtype;
+    save_fixup      *save = _save;
+    fix_frame_type  frame_type;
+    fix_target_type target_type;
+    symbol          *sym;
+    fix_type        fixtype;
 
     fixtype = save->u.sdatatype.flags;
     if( fixtype & FIX_CHANGE_SEG ) {
         save->u.sdatatype.sdata = CarveMapIndex( CarveSegData, save->u.sdatatype.sdata );
     } else {
-        frame = FIX_GET_FRAME( fixtype );
-        RebuildFixFrameValue( frame, save );
-        target = FIX_GET_TARGET( fixtype );
-        RebuildFixTargetValue( target, save );
-        if( target == FIX_TARGET_EXT ) {
+        frame_type = FIX_GET_FRAME( fixtype );
+        RebuildFixFrameValue( frame_type, save );
+        target_type = FIX_GET_TARGET( fixtype );
+        RebuildFixTargetValue( target_type, save );
+        if( target_type == FIX_TARGET_EXT ) {
             sym = (symbol *)save->u.fixup.target;
             sym->info |= SYM_RELOC_REFD;
             sym = UnaliasSym( ST_FIND, sym );
@@ -1215,34 +1211,28 @@ static void PatchData( fix_relo_data *fix )
 
 #define FAR_CALL_ID     0x9A
 #define FAR_JMP_ID      0xEA
-#define NOP_ID          0x90
-#define SS_OVERRIDE     0x36
 #define CS_OVERRIDE     0x3e
 #define PUSHCS_ID       0x0e
 #define NEAR_CALL_ID    0xe8
 #define NEAR_JMP_ID     0xE9
 #define MOV_AXAX_ID     0xC089
 
-static bool FarCallOpt( fix_relo_data *fix )
+static bool FarCallOpt( fix_relo_data *fix, target_spec *target )
 /******************************************/
 {
     byte        *code;
     unsigned_16 temp16 = 0;
-    unsigned_32 temp32 = 0;
     byte        instruction;
-    bool        is32bit;
+    segdata     *sdata_targ;
 
     /*
-     * the sequence of instructions NOP  PUSH CS (near)CALL offset is much
+     * the sequence of instructions PUSH CS, (near)CALL offset is much
      * faster than (far)CALL segment:offset. So whenever a far call ends up in
      * the same segment as the thing that it is calling, replace the far call
      * with the near call sequence. Note this can potentially wreck jump tables,
      * so rely on the code generator to say when it is safe to do so.
-     * this also positions the call so that it returns on an even address
-     * to make things go slightly faster. This uses segment overrides rather than
-     * NOP's where possible since they are faster, and if there are two far
-     * calls in a row, it detects this and uses segment overrides on both the
-     * push and the call to avoid the pair of NOP's
+     * The call is padded with a segment override prefix, which keeps the
+     * return address unchanged.
      * this also replaces far JMP's with (near) JMP MOV AX,AX
      */
 
@@ -1257,13 +1247,15 @@ static bool FarCallOpt( fix_relo_data *fix )
         return( false );
     if( fix->type & FIX_ABS )
         return( false );
-    if( (fix->type & FIX_POINTER_MASK) == FIX_BASE_OFFSET_16 ) {
-        is32bit = false;
-    } else if( (fix->type & FIX_POINTER_MASK) == FIX_BASE_OFFSET_32 ) {
-        is32bit = true;
-    } else {
+    /*
+     * Only 16:16 pointers in 16-bit code are optimized. In 32-bit code a far
+     * transfer is usually intentional (thunks, call gates, CS reload). A 16:32
+     * pointer in 16-bit code means the instruction has a 66h prefix.
+     */
+    if( (fix->type & FIX_POINTER_MASK) != FIX_BASE_OFFSET_16 )
         return( false );
-    }
+    if( CurrRec.sdata->bits != BITS_16 )
+        return( false );
     if( fix->data == CurrRec.data )  // can we assume this?
         return( false );
     if( fix->loc_addr.seg != fix->target_addr.seg )
@@ -1271,70 +1263,37 @@ static bool FarCallOpt( fix_relo_data *fix )
     if( !(CurrRec.sdata->canfarcall
       || CurrRec.sdata->iscode) )
         return( false );
+    /*
+     * never turn a transfer to 32-bit code into a near one
+     */
+    sdata_targ = GetTargetSegData( target );
+    if( sdata_targ != NULL
+      && sdata_targ->bits != BITS_16 )
+        return( false );
     code = fix->data - 1;
     instruction = MGET_U8( code );
     if( ( instruction == FAR_CALL_ID )
       || ( instruction == FAR_JMP_ID ) ) {
         fix->done = true;
-        if( is32bit ) {
-            temp32 = MGET_U32_UN( code + 1 );
-        } else {
-            temp16 = MGET_U16_UN( code + 1 );
-        }
+        temp16 = MGET_U16_UN( code + 1 );
         if( FmtData.type & (MK_NE | MK_OS2_FLAT | MK_WIN_VXD) ) {
-            if( is32bit ) {
-                temp32 += fix->target_addr.off;     // haven't done this for OS/2
-            } else {
-                temp16 += fix->target_addr.off;     // haven't done this for OS/2
-            }
+            temp16 += fix->target_addr.off;     // haven't done this for OS/2
         }
         if( instruction == FAR_JMP_ID ) {
             MPUT_8( code, NEAR_JMP_ID );
-            if( is32bit ) {
-                temp32 -= fix->loc_addr.off + 4;   //fix the offset
-                MPUT_32_UN( code + 1, temp32 );
-                MPUT_16_UN( code + 5, MOV_AXAX_ID );
-            } else {
-                temp16 -= fix->loc_addr.off + 2;   //fix the offset
-                MPUT_16_UN( code + 1, temp16 );
-                MPUT_16_UN( code + 3, MOV_AXAX_ID );
-            }
+            temp16 -= fix->loc_addr.off + 2;    //fix the offset
+            MPUT_16_UN( code + 1, temp16 );
+            MPUT_16_UN( code + 3, MOV_AXAX_ID );
         } else {
+            /*
+             * The near CALL must end where the far CALL did, so that the
+             * return address doesn't move. The filler byte goes before it.
+             */
+            temp16 -= fix->loc_addr.off + 4;    //fix the offset
             MPUT_8( code, PUSHCS_ID );
-            if( is32bit ) {
-                temp32 -= fix->loc_addr.off + 6; //fix the offset
-            } else {
-                temp16 -= fix->loc_addr.off + 4; //fix the offset
-            }
-            if( fix->loc_addr.off & 0x1 ) {  // odd address, so put nop last
-                MPUT_8( code + 1, NEAR_CALL_ID );
-                if( is32bit ) {
-                    MPUT_8( code + 6, NOP_ID );
-                    temp32 += 1;            // adjust for different call loc.
-                } else {
-                    MPUT_8( code + 4, NOP_ID );
-                    temp16 += 1;            // adjust for different call loc.
-                }
-                code -= 1;
-                LastOptimized = fix->loc_addr.off;
-                LastOptType = fix->type & FIX_POINTER_MASK;
-            } else {
-                if( ( LastOptType == FIX_BASE_OFFSET_16 )
-                  && ( fix->loc_addr.off >= 5 )
-                  && ( LastOptimized == fix->loc_addr.off - 5 )
-                  || ( LastOptType == FIX_BASE_OFFSET_32 )
-                  && ( fix->loc_addr.off >= 7 )
-                  && ( LastOptimized == fix->loc_addr.off - 7 ) ) {
-                    MPUT_8( code - 1, SS_OVERRIDE );
-                }
-                MPUT_8( code + 1, CS_OVERRIDE );
-                MPUT_8( code + 2, NEAR_CALL_ID );
-            }
-            if( is32bit ) {
-                MPUT_32_UN( code + 3, temp32 );
-            } else {
-                MPUT_16_UN( code + 3, temp16 );
-            }
+            MPUT_8( code + 1, CS_OVERRIDE );
+            MPUT_8( code + 2, NEAR_CALL_ID );
+            MPUT_16_UN( code + 3, temp16 );
         }
         return( true );
     }
@@ -1925,7 +1884,7 @@ static void Relocate( offset off, fix_relo_data *fix, target_spec *target )
         PatchData( fix );
         if( (LinkFlags & LF_FAR_CALLS_FLAG)
           && (LinkState & LS_HAVE_X86_CODE) )
-            FarCallOpt( fix );
+            FarCallOpt( fix, target );
         FmtReloc( fix, target );
     }
     PutInfo( CurrRec.sdata->vm.ptr + off - shift, fix->data - shift, datasize );

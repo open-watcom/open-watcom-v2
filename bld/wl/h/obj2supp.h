@@ -104,23 +104,23 @@ typedef enum {
     FIX_FRAME_LOC,      /* frame containing location */
     FIX_FRAME_TARG,     /* frame same as target */
     FIX_FRAME_FLAT      /* frame is flat group */
-} frame_type;
+} fix_frame_type;
 
 typedef enum {
     FIX_TARGET_SEG,      /* segdata */
     FIX_TARGET_GRP,      /* group_entry */
     FIX_TARGET_EXT,      /* symbol * */
     FIX_TARGET_ABS,      /* absolute value */
-} target_type;
+} fix_target_type;
 
 typedef struct {
-    fix_data    u;
-    frame_type  type;
+    fix_data        u;
+    fix_frame_type  type;
 } frame_spec;
 
 typedef struct {
-    fix_data    u;
-    target_type type;
+    fix_data        u;
+    fix_target_type type;
 } target_spec;
 
 // functions external to obj2supp
