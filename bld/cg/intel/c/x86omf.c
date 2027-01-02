@@ -2707,7 +2707,8 @@ static void DoFix( omf_idx idx, bool rel, base_type base, fix_class class, omf_i
     byte        b;
 
     b = rel ? LOCAT_REL : LOCAT_ABS;
-    if( F_CLASS( class ) == F_PTR && CurrSeg->data_in_code ) {
+    if( ( F_CLASS( class ) == F_PTR && CurrSeg->data_in_code ) || ( class & F_FAR16 ) ) {
+        /* a __far16 call's 16:16 fixup must not be optimised by the linker */
         CurrSeg->data_ptr_in_code = true;
     }
     obj = CurrSeg->obj;
