@@ -85,9 +85,9 @@ typedef struct {
      * first two members are shared
      */
     void            *target;
-    void            *frame;
     fix_type        flags;
     offset          off;
+    void            *frame;
     unsigned_8      data[];
 } fixup_type;
 
@@ -245,11 +245,12 @@ static unsigned CalcSavedFixSize( fix_type fixtype )
     return( __ROUND_UP_SIZE( retval, sizeof( void  * ) ) );
 }
 
-static void UpdateFramePtr( frame_spec *frame )
-/**********************************************
+static void UpdateFramePtr( frame_spec *frame, save_fixup *save )
+/****************************************************************
  * do any necessary work to get frame pointing to the right place
  */
 {
+    frame->u.ptr = save->u.fixup.frame;
     switch( frame->type ) {
     case FIX_FRAME_GRP:
         if( CurrMod->flags_fmt == FILE_FMT_INCREMENTAL ) {
@@ -264,11 +265,12 @@ static void UpdateFramePtr( frame_spec *frame )
     }
 }
 
-static void UpdateTargetPtr( target_spec *target )
-/*************************************************
+static void UpdateTargetPtr( target_spec *target, save_fixup *save )
+/*******************************************************************
  * do any necessary work to get target pointing to the right place
  */
 {
+    target->u.ptr = save->u.fixup.target;
     switch( target->type ) {
     case FIX_TARGET_GRP:
         if( CurrMod->flags_fmt == FILE_FMT_INCREMENTAL ) {
@@ -336,34 +338,34 @@ static void GetTargetAddr( target_spec *target, addr_type *target_addr )
     }
 }
 
-static void MapFramePtr( frame_spec *frame, void **targ )
-/*******************************************************/
+static void MapFramePtr( frame_spec *frame, save_fixup *save )
+/************************************************************/
 {
     switch( frame->type ) {
     case FIX_FRAME_SEG:
-        *targ = CarveGetIndex( CarveSegData, *targ );
+        save->u.fixup.frame = CarveGetIndex( CarveSegData, save->u.fixup.frame );
         break;
     case FIX_FRAME_GRP:
-        *targ = (void *)(pointer_uint)frame->u.group->num;
+        save->u.fixup.frame = (void *)(pointer_uint)frame->u.group->num;
         break;
     case FIX_FRAME_EXT:
-        *targ = CarveGetIndex( CarveSymbol, *targ );
+        save->u.fixup.frame = CarveGetIndex( CarveSymbol, save->u.fixup.frame );
         break;
     }
 }
 
-static void MapTargetPtr( target_spec *target, void **targ )
-/**********************************************************/
+static void MapTargetPtr( target_spec *target, save_fixup *save )
+/***************************************************************/
 {
     switch( target->type ) {
     case FIX_TARGET_SEG:
-        *targ = CarveGetIndex( CarveSegData, *targ );
+        save->u.fixup.target = CarveGetIndex( CarveSegData, save->u.fixup.target );
         break;
     case FIX_TARGET_GRP:
-        *targ = (void *)(pointer_uint)target->u.group->num;
+        save->u.fixup.target = (void *)(pointer_uint)target->u.group->num;
         break;
     case FIX_TARGET_EXT:
-        *targ = CarveGetIndex( CarveSymbol, *targ );
+        save->u.fixup.target = CarveGetIndex( CarveSymbol, save->u.fixup.target );
         break;
     }
 }
@@ -429,28 +431,28 @@ static bool IsTargAbsolute( target_spec *target )
         || ( target->type == FIX_TARGET_EXT ) && (target->u.sym->info & SYM_ABSOLUTE) );
 }
 
-static void FixFrameValue( frame_type type, void **frame )
-/********************************************************/
+static void RebuildFixFrameValue( frame_type type, save_fixup *save )
+/*******************************************************************/
 {
     switch( type ) {
     case FIX_FRAME_SEG:
-        *frame = CarveMapIndex( CarveSegData, *frame );
+        save->u.fixup.frame = CarveMapIndex( CarveSegData, save->u.fixup.frame );
         break;
     case FIX_FRAME_EXT:
-        *frame = CarveMapIndex( CarveSymbol, *frame );
+        save->u.fixup.frame = CarveMapIndex( CarveSymbol, save->u.fixup.frame );
         break;
     }
 }
 
-static void FixTargetValue( target_type type, void **target )
-/***********************************************************/
+static void RebuildFixTargetValue( target_type type, save_fixup *save )
+/*********************************************************************/
 {
     switch( type ) {
     case FIX_TARGET_SEG:
-        *target = CarveMapIndex( CarveSegData, *target );
+        save->u.fixup.target = CarveMapIndex( CarveSegData, save->u.fixup.target );
         break;
     case FIX_TARGET_EXT:
-        *target = CarveMapIndex( CarveSymbol, *target );
+        save->u.fixup.target = CarveMapIndex( CarveSymbol, save->u.fixup.target );
         break;
     }
 }
@@ -462,15 +464,16 @@ size_t RelocMarkSyms( void *_save )
     frame_type  frame;
     target_type target;
     symbol      *sym;
-    fix_type    fixtype = save->u.sdatatype.flags;
+    fix_type    fixtype;
 
+    fixtype = save->u.sdatatype.flags;
     if( fixtype & FIX_CHANGE_SEG ) {
         save->u.sdatatype.sdata = CarveMapIndex( CarveSegData, save->u.sdatatype.sdata );
     } else {
         frame = FIX_GET_FRAME( fixtype );
-        FixFrameValue( frame, &save->u.fixup.frame );
+        RebuildFixFrameValue( frame, save );
         target = FIX_GET_TARGET( fixtype );
-        FixTargetValue( target, &save->u.fixup.target );
+        RebuildFixTargetValue( target, save );
         if( target == FIX_TARGET_EXT ) {
             sym = (symbol *)save->u.fixup.target;
             sym->info |= SYM_RELOC_REFD;
@@ -660,8 +663,9 @@ size_t IncSaveRelocs( void *_save )
     target_spec target;
     size_t      fixsize;
     unsigned    datasize;
-    fix_type    fixtype = save->u.sdatatype.flags;
+    fix_type    fixtype;
 
+    fixtype = save->u.sdatatype.flags;
     fixsize = CalcSavedFixSize( fixtype );
     if( fixtype & FIX_CHANGE_SEG ) {
         sdata = save->u.sdatatype.sdata;
@@ -1932,9 +1936,11 @@ static void BuildReloc( save_fixup *save, target_spec *target, frame_spec *frame
 {
     fix_relo_data   fix;
     addr_type       frame_addr;
-    fix_type        fixtype = save->u.sdatatype.flags;
-    offset          off = save->u.fixup.off;
+    fix_type        fixtype;
+    offset          off;
 
+    fixtype = save->u.sdatatype.flags;
+    off = save->u.fixup.off;
     frame_addr.off = 0;
     frame_addr.seg = 0;
     memset( &fix, 0, sizeof( fix_relo_data ) );        // to get all bitfields 0
@@ -2036,8 +2042,9 @@ size_t IncExecRelocs( void *_save )
     segdata     *sdata;
     target_spec target;
     frame_spec  frame;
-    fix_type    fixtype = save->u.sdatatype.flags;
+    fix_type    fixtype;
 
+    fixtype = save->u.sdatatype.flags;
     if( fixtype & FIX_CHANGE_SEG ) {
         sdata = save->u.sdatatype.sdata;
         if( LinkFlags & LF_INC_LINK_FLAG ) {
@@ -2051,17 +2058,15 @@ size_t IncExecRelocs( void *_save )
         }
     } else {
         target.type = FIX_GET_TARGET( fixtype );
-        target.u.ptr = save->u.fixup.target;
         frame.type = FIX_GET_FRAME( fixtype );
-        frame.u.ptr = save->u.fixup.frame;
-        UpdateTargetPtr( &target );
-        UpdateFramePtr( &frame );
+        UpdateTargetPtr( &target, save );
+        UpdateFramePtr( &frame, save );
         if( LastSegData != NULL ) {
             BuildReloc( save, &target, &frame );
         }
         if( LinkFlags & LF_INC_LINK_FLAG ) {
-            MapTargetPtr( &target, &save->u.fixup.target );
-            MapFramePtr( &frame, &save->u.fixup.frame );
+            MapTargetPtr( &target, save );
+            MapFramePtr( &frame, save );
         }
     }
     return( CalcSavedFixSize( fixtype ) );
